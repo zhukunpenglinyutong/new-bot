@@ -133,6 +133,11 @@ function save(file: string, content: string, modifiedAt: number | null) {
   return { result, events }
 }
 
+it('keeps a PDF out of the text editor even when all its bytes are ASCII', () => {
+  workspace.write('proposal.PDF', '%PDF-1.4\n%%EOF')
+  expect(readLibraryFile(workspace, 'proposal.PDF').text).toBeNull()
+})
+
 it('reads a text file with its modified time, and no text from a binary one', () => {
   workspace.write('notes/a.md', '# 标题')
   workspace.write('shot.png', new Uint8Array([137, 80, 0, 71]))

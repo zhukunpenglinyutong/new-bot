@@ -1,3 +1,4 @@
+import { isPdf, PDF_TYPE } from '../../shared/attachment'
 import { MAIN_BOT_ID, secretary } from '../../shared/bot'
 import {
   type Entry,
@@ -215,7 +216,8 @@ export function createDemoBridge(): AppBridge {
     async send(botId, text, files, quoteSeq, miniAppId) {
       const attachments = files.map((file) => {
         const path = `uploads/${attachmentUrls.size}/${file.name}`
-        attachmentUrls.set(path, URL.createObjectURL(new Blob([new Uint8Array(file.data)])))
+        const type = isPdf(file.name) ? PDF_TYPE : ''
+        attachmentUrls.set(path, URL.createObjectURL(new Blob([new Uint8Array(file.data)], { type })))
         return path
       })
       const entries = transcripts.get(botId) ?? []

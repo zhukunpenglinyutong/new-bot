@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
+import { createDemoBridge } from '../demo/demoBridge'
 import { renderDemoApp } from '../demo/renderDemoApp'
 
 afterEach(() => {
@@ -20,6 +21,28 @@ it('opens a library file in the app, its Markdown laid out as a document', async
   const { dialog } = await openSyncPlan()
   expect(await within(dialog).findByRole('heading', { name: '冲突怎么处理' })).toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: /同步相关反馈清单\.md/ })).toBeInTheDocument()
+})
+
+it('shows a PDF in the library dialog without offering the source editor', async () => {
+  const path = '合作方案 #1.PDF'
+  const bridge = createDemoBridge()
+  const { user } = renderDemoApp({
+    ...bridge,
+    panel: async (botId) => ({
+      ...(await bridge.panel(botId)),
+      library: [{ path, kind: 'file', writtenAt: 1 }],
+    }),
+    attachmentUrl: (file) => `attachment:${encodeURIComponent(file)}`,
+  })
+  await user.click(screen.getByRole('button', { name: '展开面板' }))
+  const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+  await user.click(panel.getByRole('button', { name: '资料库' }))
+  await user.click(await panel.findByRole('button', { name: /合作方案/ }))
+  const dialog = within(await screen.findByRole('dialog', { name: /的资料库/ }))
+  const preview = within(await dialog.findByRole('region', { name: path }))
+  expect(preview.getByTitle(path).getAttribute('src')).toContain(`attachment:${encodeURIComponent(path)}`)
+  expect(dialog.queryByRole('textbox')).not.toBeInTheDocument()
+  expect(dialog.queryByRole('button', { name: '版本历史' })).not.toBeInTheDocument()
 })
 
 it('edits the source and saves it as a version of the user', async () => {

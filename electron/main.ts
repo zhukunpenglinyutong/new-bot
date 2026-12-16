@@ -5,6 +5,7 @@ import { createStore, type Store } from '../harness/store'
 import type { Workspace } from '../harness/workspace'
 import type { HarnessEvent } from '../shared/bridge'
 import { APP_ID, APP_NAME } from '../shared/appIdentity'
+import { isPdf } from '../shared/attachment'
 import { strings } from '../shared/strings'
 import { DATABASE_FILE, installationDir, LIBRARY_DIR, moveOutOfApp } from './dataDir'
 import { createBackups } from './backups'
@@ -13,7 +14,7 @@ import { createHandlers, type Handler } from './handlers'
 import { configureProfile, loadPage, startup, warnIfPreviousRunning } from './startup'
 import { offerPreviousCleanup } from './upgradePrompt'
 import { createLanAccess, type LanAccess } from './lanAccess'
-import { imageResponse, miniAppResponse } from './libraryResponses'
+import { imageResponse, miniAppResponse, pdfResponse } from './libraryResponses'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
 const ATTACHMENT_SCHEME = 'new-bot-attachment' // preload.ts builds the URLs
@@ -87,7 +88,10 @@ function registerIpc(home: string, dataDir: string, store: Store, previousLibrar
 }
 
 function serveAttachments(workspace: Workspace) {
-  protocol.handle(ATTACHMENT_SCHEME, (request) => imageResponse(workspace, new URL(request.url).pathname.slice(1)))
+  protocol.handle(ATTACHMENT_SCHEME, (request) => {
+    const file = new URL(request.url).pathname.slice(1)
+    return isPdf(file) ? pdfResponse(workspace, file) : imageResponse(workspace, file)
+  })
 }
 
 // new-bot-app://page/<botId>/<miniAppId>/<version>
@@ -165,6 +169,16 @@ const openOutside = (url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url)
 }
 
+// Chromium's PDF viewer opens the document stream in a child frame on its own extension origin.
+const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/'
+
+function isPdfNavigation({ url, frame, initiator }: Electron.WebContentsWillFrameNavigateEventParams) {
+  if (!initiator || initiator !== frame?.parent) return false
+  if (initiator === win?.webContents.mainFrame)
+    return url.startsWith(`${ATTACHMENT_SCHEME}://library/`) && isPdf(new URL(url).pathname)
+  return initiator.url === `${PDF_VIEWER}index.html` && url.startsWith(PDF_VIEWER)
+}
+
 function createWindow(hasMigrated = false) {
   win = new BrowserWindow({
     width: 1440,
@@ -201,7 +215,7 @@ function createWindow(hasMigrated = false) {
   // a mini app's page stays its own: a link in it opens in the browser instead of replacing it. Any other frame (a
   // library page previewed from srcdoc) just stays put: its script could otherwise open the browser unasked, again and again
   win.webContents.on('will-frame-navigate', (e) => {
-    if (e.isMainFrame || e.url.startsWith(`${MINI_APP_SCHEME}:`)) return
+    if (e.isMainFrame || e.url.startsWith(`${MINI_APP_SCHEME}:`) || isPdfNavigation(e)) return
     e.preventDefault()
     if (e.frame?.url.startsWith(`${MINI_APP_SCHEME}:`)) openOutside(e.url)
   })

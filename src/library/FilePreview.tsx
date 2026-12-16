@@ -32,6 +32,7 @@ export function FilePreview({ type, path, text }: { type: FileType; path: string
           />
         </div>
       )
+    case 'pdf':
     case 'image':
     case 'text':
       return null

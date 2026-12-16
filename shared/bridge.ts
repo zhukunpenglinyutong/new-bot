@@ -32,7 +32,7 @@ export interface AppBridge {
     quoteSeq: number | null,
     miniAppId: string | null,
   ) => Promise<void>
-  attachmentUrl: (path: string) => string // where an <img> loads an attachment from
+  attachmentUrl: (path: string) => string // images, plus PDF previews on desktop
   miniAppUrl: (botId: string, miniAppId: string, version: number, dataAt: number | null) => string // a sandboxed iframe's src
   askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // newbot.ask: sent to its bot as the user
   saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // newbot.save

@@ -4,7 +4,7 @@ import { libraryFile } from '../harness/library'
 import { miniAppHtml } from '../harness/miniApps'
 import type { Store } from '../harness/store'
 import type { Workspace } from '../harness/workspace'
-import { imageType, mediaType } from '../shared/attachment'
+import { imageType, isPdf, mediaType, PDF_TYPE } from '../shared/attachment'
 import { BotId } from '../shared/bot'
 import { strings } from '../shared/strings'
 
@@ -54,6 +54,19 @@ export async function imageResponse(workspace: Workspace, path: string): Promise
     // outside the library, or gone: the same answer, so a probe learns nothing about the disk
     return new Response(null, { status: 404 })
   }
+}
+
+export async function pdfResponse(workspace: Workspace, path: string): Promise<Response> {
+  try {
+    const { absolute } = libraryFile(workspace, decodeURIComponent(path))
+    if (isPdf(absolute)) {
+      const pdf = await fs.openAsBlob(absolute, { type: PDF_TYPE })
+      return new Response(pdf, { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
+    }
+  } catch {
+    // A missing file and a path outside the library must give the same answer.
+  }
+  return text(404, strings().main.library.missing)
 }
 
 /** A document or a picture in the library, to look at on a device; other files open only on this computer. */
