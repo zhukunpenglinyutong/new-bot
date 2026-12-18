@@ -1,0 +1,6 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "console-shell",
+  "windows": ["main"],
+  "permissions": ["core:window:allow-show", "core:window:allow-hide", "notification:default", "shell:allow-open"]
+}

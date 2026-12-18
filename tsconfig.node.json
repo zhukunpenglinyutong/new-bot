@@ -4,5 +4,16 @@
     "lib": ["ES2024"],
     "types": ["node", "vite/client"]
   },
-  "include": ["harness", "electron", "shared", "vite.config.ts", "vite.electron.config.ts", "conventions.test.ts"]
+  "include": [
+    "harness",
+    "electron",
+    "shared",
+    "platform",
+    "vite.config.ts",
+    "vite.electron.config.ts",
+    "vite.platform.config.ts",
+    "drizzle.config.ts",
+    "conventions.test.ts"
+  ],
+  "exclude": ["platform/console"]
 }

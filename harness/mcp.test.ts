@@ -26,7 +26,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (line) 
 })`
 
 const echoConfig = (name: string) =>
-  JSON.stringify({ mcpServers: { [name]: { command: process.execPath, args: ['-e', ECHO_SERVER] } } })
+  JSON.stringify({ mcpServers: { [name]: { command: process.execPath, args: [serverFile] } } })
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
@@ -45,10 +45,14 @@ const callsEcho = (toolName: string) =>
   })
 
 let dir: string
+let serverFile: string
 let opened: ReturnType<typeof createMcp>[]
 let servers: http.Server[]
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-'))
+  // a file, not `node -e <script>`: the MCP SDK refuses command args with line breaks on Windows
+  serverFile = path.join(dir, 'echo-server.cjs')
+  fs.writeFileSync(serverFile, ECHO_SERVER)
   opened = []
   servers = []
   vi.stubEnv('SHELL', '/bin/sh') // the login shell is only read for PATH; the user's own one may take seconds to start
@@ -89,7 +93,7 @@ it('connects to a local server and hands its tools to tasks, named after the ser
 
 it('hands a task only the tools of the servers it asks for', async () => {
   const mcp = open()
-  const server = { command: process.execPath, args: ['-e', ECHO_SERVER] }
+  const server = { command: process.execPath, args: [serverFile] }
   await mcp.add(JSON.stringify({ mcpServers: { browser: server, files: server } }))
   const { servers, tools } = await mcp.toolbox(['files', 'gone'])
   expect(servers).toEqual(['files'])
@@ -144,7 +148,7 @@ it('connects a server again when asked', async () => {
 it('shows each server as configured, with what its headers and variables are set to hidden', async () => {
   const config = {
     mcpServers: {
-      echo: { command: process.execPath, args: ['-e', ECHO_SERVER], env: { API_KEY: 'sk-1234567890abcd' } },
+      echo: { command: process.execPath, args: [serverFile], env: { API_KEY: 'sk-1234567890abcd' } },
     },
   }
   const [server] = (await open().add(JSON.stringify(config))).servers
@@ -153,8 +157,9 @@ it('shows each server as configured, with what its headers and variables are set
 })
 
 it('starts a local server in the app directory unless its config says otherwise', async () => {
-  const printsCwd = `require('fs').writeFileSync('cwd.txt', process.cwd());${ECHO_SERVER}`
-  await open().add(JSON.stringify({ mcpServers: { echo: { command: process.execPath, args: ['-e', printsCwd] } } }))
+  const printsCwd = path.join(dir, 'prints-cwd.cjs')
+  fs.writeFileSync(printsCwd, `require('fs').writeFileSync('cwd.txt', process.cwd());${ECHO_SERVER}`)
+  await open().add(JSON.stringify({ mcpServers: { echo: { command: process.execPath, args: [printsCwd] } } }))
   expect(fs.realpathSync(fs.readFileSync(path.join(dir, 'cwd.txt'), 'utf8'))).toBe(fs.realpathSync(dir))
 })
 
@@ -162,7 +167,7 @@ it('says how to fix a command that is not installed, and still connects the othe
   const config = {
     mcpServers: {
       missing: { command: 'new-bot-no-such-command' },
-      echo: { command: process.execPath, args: ['-e', ECHO_SERVER] },
+      echo: { command: process.execPath, args: [serverFile] },
     },
   }
   const { servers } = await open().add(JSON.stringify(config))
