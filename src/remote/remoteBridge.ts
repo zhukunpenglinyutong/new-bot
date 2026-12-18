@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { HarnessEvent, AppBridge } from '../../shared/bridge'
+import { EMPTY_PLATFORM_VIEW } from '../platform/platformState'
 import { BYTES_KEY, REMOTE_API, RemoteSession } from '../../shared/devices'
 import { strings } from '../../shared/strings'
 
@@ -186,6 +187,12 @@ export function createRemoteBridge(): { bridge: AppBridge; connection: Connectio
     removeDevice: desktopOnly,
     answerPairing: desktopOnly,
     checkForUpdate: desktopOnly,
+    // 设备端没有平台：设置、名录、任务板都在电脑上（DEVICE_METHODS 白名单不给）
+    getPlatform: async () => EMPTY_PLATFORM_VIEW(),
+    installPlatform: desktopOnly,
+    uninstallPlatform: desktopOnly,
+    applyPlatform: desktopOnly,
+    setPlatformPrefs: desktopOnly,
     installUpdate: desktopOnly,
     onEvent(listener) {
       listeners.add(listener)

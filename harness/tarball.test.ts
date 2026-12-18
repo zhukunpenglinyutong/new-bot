@@ -22,7 +22,8 @@ function tarballOf(files: Record<string, string>, links: Record<string, string> 
   for (const [link, target] of Object.entries(links)) fs.symlinkSync(target, path.join(root, link))
   const archive = path.join(dir, 'out.tar.gz')
   // COPYFILE_DISABLE: macOS's tar would add an AppleDouble ._ file next to every file
-  execFileSync('tar', ['-czf', archive, '-C', dir, 'repo-main'], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
+  // cwd + a bare name: GNU tar would read `C:\...` as the host of a remote archive
+  execFileSync('tar', ['-czf', 'out.tar.gz', 'repo-main'], { cwd: dir, env: { ...process.env, COPYFILE_DISABLE: '1' } })
   return fs.readFileSync(archive)
 }
 

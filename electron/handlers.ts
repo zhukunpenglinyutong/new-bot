@@ -53,6 +53,9 @@ import { saveLanguage } from './language'
 import { MiniAppId, Version } from './libraryResponses'
 import { createMcpLoginStore } from './mcpLogins'
 import { createModelServices } from './modelServices'
+import { createPlatformLink } from './platformLink'
+import { createPlatformStore } from './platformStore'
+import { createPlatformHandlers } from './platformHandlers'
 import { createNotifier } from './notifications'
 import { pickSkill } from './pickSkill'
 import { createUpdates } from './updates'
@@ -85,6 +88,13 @@ const SkillFilePath = z.string().min(1).max(1000)
  */
 export function createHandlers({ home, dataDir, previousLibrary, store, emit, window, onLanguageChange }: Context) {
   const modelServices = createModelServices(home)
+  const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR), previousLibrary)
+  const platformStore = createPlatformStore(home)
+  const platformLink = createPlatformLink({
+    store: platformStore,
+    clientVersion: app.getVersion(),
+    emit,
+  })
   const limits = createLimits(home)
   const okrMode = createOkrMode(home, store, emit)
   const mcpAuth = createMcpAuth({ store: createMcpLoginStore(home), openUrl: (url) => void shell.openExternal(url) })
@@ -104,7 +114,6 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
       })),
     }
   }
-  const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR), previousLibrary)
   const catalog = createModelCatalog()
   const prices = createPrices(home)
   const priceOf = (model: string): ModelPrice => {
@@ -146,6 +155,12 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     harness.modelsChanged()
     return view
   }
+
+  // ---- 平台协作：安装、准入与偏好（桥方法在 platformHandlers.ts）----
+
+  const platform = createPlatformHandlers({ platformLink })
+  // 有许可就接上 SSE；审批中的申请接着轮询。启动路径只有这里走
+  platformLink.start()
 
   const handlers = {
     getLanguage: () => currentLanguage(),
@@ -311,7 +326,14 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     installUpdate: updates.installUpdate,
   } satisfies Partial<Record<keyof AppBridge, Handler>>
 
-  return { handlers, harness, workspace, limits: limits.get }
+  return {
+    handlers: { ...handlers, ...platform.handlers },
+    harness,
+    workspace,
+    limits: limits.get,
+    /** 窗口（重）加载后把平台域的缓存快照重发一遍：渲染层订阅晚于事件发的那些靠它补齐。 */
+    resendPlatform: platformLink.resend,
+  }
 }
 
 function messageOf({ attachmentsPerMessage, attachmentMegabytes }: Limits) {

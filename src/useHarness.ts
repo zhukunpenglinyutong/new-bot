@@ -6,6 +6,8 @@ import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '..
 import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
 import type { Tasks } from './TasksContext'
+import { INITIAL_PLATFORM, platformState, EMPTY_PLATFORM_VIEW } from './platform/platformState'
+import { platformActions, type PlatformActions } from './platform/usePlatform'
 import { ipcErrorMessage } from './ipcErrorMessage'
 import type { Drafts } from './chat/drafts'
 import { createStreamedReplies } from './chat/streamedReplies'
@@ -32,6 +34,7 @@ interface Options {
 /** The bots behind the bridge, on the computer and on a device: per-bot threads kept up to date by its events, and saving the sidebar. */
 export function useHarness(bridge: AppBridge, options: Options) {
   const [threads, dispatch] = useReducer(harnessState, {})
+  const [platformUi, dispatchPlatform] = useReducer(platformState, INITIAL_PLATFORM)
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const [isOkrOn, setIsOkrOn] = useState(false)
   const [streamedReplies] = useState(createStreamedReplies)
@@ -122,6 +125,9 @@ export function useHarness(bridge: AppBridge, options: Options) {
       case 'update-error':
       case 'backup':
         return
+      // 平台域有自己的 reducer（src/platform/platformState.ts）
+      case 'platform':
+        return dispatchPlatform(event)
       default:
         return event satisfies never
     }
@@ -179,6 +185,10 @@ export function useHarness(bridge: AppBridge, options: Options) {
     )
     bridge.getLimits().then(setLimits, (error) => report(strings().app.failures.readLimits, error))
     bridge.getOkrMode().then(setIsOkrOn, (error) => report(strings().app.failures.readOkrMode, error))
+    bridge.getPlatform().then(
+      (view) => dispatchPlatform({ kind: 'platform', view: { ...EMPTY_PLATFORM_VIEW(), ...view } }),
+      () => dispatchPlatform({ kind: 'platform', view: EMPTY_PLATFORM_VIEW() }),
+    )
     return bridge.onEvent((event) => onEvent(event))
   }, [bridge])
 
@@ -208,7 +218,10 @@ export function useHarness(bridge: AppBridge, options: Options) {
     bridge.stopTask(botId, taskId).catch((error) => reportFailure(strings().app.failures.stopTask, error))
   }
 
+  const platform: PlatformActions = platformActions(bridge, platformUi, dispatchPlatform)
+
   return {
+    platform,
     thread: (botId: string) => threads[botId] ?? EMPTY_THREAD,
     tasks: {
       taskOf: (botId, taskId) => {

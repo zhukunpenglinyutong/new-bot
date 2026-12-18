@@ -3,6 +3,7 @@ import { app } from './en/app'
 import { backup } from './en/backup'
 import { bot } from './en/bot'
 import { chat } from './en/chat'
+import { console_ } from './en/console'
 import { common } from './en/common'
 import { connectors } from './en/connectors'
 import { debug } from './en/debug'
@@ -19,6 +20,7 @@ import { main } from './en/main'
 import { miniApp } from './en/miniApp'
 import { models } from './en/models'
 import { onboarding } from './en/onboarding'
+import { platform } from './en/platform'
 import { releases } from './en/releases'
 import { remote } from './en/remote'
 import { settings } from './en/settings'
@@ -36,6 +38,7 @@ export const en: Strings = {
   chat,
   common,
   connectors,
+  console: console_,
   debug,
   demo,
   demoApps,
@@ -50,6 +53,7 @@ export const en: Strings = {
   miniApp,
   models,
   onboarding,
+  platform,
   releases,
   remote,
   settings,

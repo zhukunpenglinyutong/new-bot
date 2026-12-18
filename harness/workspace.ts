@@ -53,7 +53,8 @@ export function createWorkspace(root: string, previousLibrary?: string) {
     fs.writeFileSync(file, content)
     const relative = path.relative(realRoot, file)
     const isOutside = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
-    return isOutside ? file : relative
+    // paths recorded in the library go to the model, the panel and links: separators stay `/` on every platform
+    return isOutside ? file : relative.split(path.sep).join('/')
   }
 
   return {

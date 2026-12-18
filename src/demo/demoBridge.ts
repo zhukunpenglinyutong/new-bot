@@ -1,4 +1,5 @@
 import { MAIN_BOT_ID, secretary } from '../../shared/bot'
+import { EMPTY_PLATFORM_VIEW } from '../platform/platformState'
 import {
   type Entry,
   isUnfinished,
@@ -470,6 +471,12 @@ export function createDemoBridge(): AppBridge {
     },
     answerPairing: webOnly,
     checkForUpdate: webOnly,
+    // demo 没有平台：视图是未安装的空壳，动作一律 webOnly
+    getPlatform: async () => EMPTY_PLATFORM_VIEW(),
+    installPlatform: webOnly,
+    uninstallPlatform: webOnly,
+    applyPlatform: webOnly,
+    setPlatformPrefs: webOnly,
     installUpdate: webOnly,
     onEvent(listener) {
       listeners.add(listener)

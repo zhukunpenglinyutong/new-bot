@@ -3,12 +3,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 
-// AGENTS.md「目录」: shared ← harness ← electron, shared ← src
+// AGENTS.md「目录」: shared ← harness ← electron, shared ← src, shared ← platform
 const ALLOWED_IMPORTS: Record<string, string[]> = {
   shared: [],
   harness: ['shared'],
   electron: ['harness', 'shared'],
   src: ['shared'],
+  platform: ['shared'],
 }
 
 function sourceFiles(dir: string): string[] {
@@ -177,6 +178,21 @@ it('keeps every non-test source file within the line limit', () => {
     .flatMap((dir) => sourceFiles(dir))
     .filter((file) => !/\.test\.tsx?$/.test(file))
     .filter((file) => fs.readFileSync(file, 'utf8').trimEnd().split('\n').length > MAX_FILE_LINES)
+  expect(violations).toEqual([])
+})
+
+// AGENTS.md「边界与错误」: zod 4's parseAsync does not wait for a Promise — it validates the Promise object itself, and
+// every key comes back "received undefined". Await the request first: `Schema.parseAsync(await call())`.
+it('awaits a request before handing it to parseAsync', () => {
+  const violations = Object.keys(ALLOWED_IMPORTS).flatMap((dir) =>
+    sourceFiles(dir)
+      .filter((file) => !/\.test\.tsx?$/.test(file))
+      .flatMap((file) =>
+        [...fs.readFileSync(file, 'utf8').matchAll(/\.parseAsync\(\s*(?!await)[A-Za-z_$][\w$]*\(/g)].map(
+          (match) => `${file}: ${match[0].trim()} — write \`Schema.parseAsync(await call())\``,
+        ),
+      ),
+  )
   expect(violations).toEqual([])
 })
 
