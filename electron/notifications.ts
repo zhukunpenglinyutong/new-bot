@@ -1,5 +1,6 @@
 import { type BrowserWindow, Notification } from 'electron'
 import type { HarnessEvent } from '../shared/bridge'
+import { APP_ID } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import { plainText } from '../shared/plainText'
 
@@ -55,4 +56,10 @@ function notificationBody(reply: string): string {
   const chars = [...plainText(reply)]
   if (!chars.length) return strings().main.emptyReply
   return chars.length > BODY_MAX_CHARS ? `${chars.slice(0, BODY_MAX_CHARS - 1).join('')}…` : chars.join('')
+}
+
+/** The id Windows routes a notification's click by. Only the installed app has a Start Menu shortcut backing APP_ID,
+ * so the dev exe carries its own identity: with an unbacked id, clicking the toast opens a settings page instead. */
+export function appUserModelId(isPackaged: boolean): string {
+  return isPackaged ? APP_ID : process.execPath
 }

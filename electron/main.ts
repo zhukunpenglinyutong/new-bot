@@ -4,7 +4,7 @@ import { scheduleRoutines } from '../harness/routines'
 import { createStore, type Store } from '../harness/store'
 import type { Workspace } from '../harness/workspace'
 import type { HarnessEvent } from '../shared/bridge'
-import { APP_ID, APP_NAME } from '../shared/appIdentity'
+import { APP_NAME } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import { DATABASE_FILE, installationDir, LIBRARY_DIR, moveOutOfApp } from './dataDir'
 import { createBackups } from './backups'
@@ -14,6 +14,7 @@ import { configureProfile, loadPage, startup, warnIfPreviousRunning } from './st
 import { offerPreviousCleanup } from './upgradePrompt'
 import { createLanAccess, type LanAccess } from './lanAccess'
 import { imageResponse, miniAppResponse } from './libraryResponses'
+import { appUserModelId } from './notifications'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
 const ATTACHMENT_SCHEME = 'new-bot-attachment' // preload.ts builds the URLs
@@ -221,7 +222,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 async function start() {
-  app.setAppUserModelId(APP_ID)
+  app.setAppUserModelId(appUserModelId(app.isPackaged))
   const ready = await startup()
   if (!ready) return app.exit(0)
   const { home, dataDir, previousLibrary, hasMigrated } = ready

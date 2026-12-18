@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
-import { createNotifier } from './notifications'
+import { appUserModelId, createNotifier } from './notifications'
 
 interface ShownNotification {
   title: string
@@ -75,6 +75,11 @@ it('stays quiet while the window is focused', () => {
 it('stays quiet when a turn ends without a reply', () => {
   turn(notifier(), 'chief', [])
   expect(shown).toEqual([])
+})
+
+it('routes the click by the exe identity in dev and by the installed app id when packaged', () => {
+  expect(appUserModelId(false)).toBe(process.execPath)
+  expect(appUserModelId(true)).toBe('com.nengyongbot.app')
 })
 
 it('cuts a long reply down to 140 characters', () => {
