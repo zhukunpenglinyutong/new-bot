@@ -13,7 +13,7 @@ beforeEach(() => {
 
 it('puts relative paths in the library and returns them relative', () => {
   const ws = createWorkspace(path.join(dir, 'library'))
-  expect(ws.write('notes/a.md', 'hi')).toBe(path.join('notes', 'a.md'))
+  expect(ws.write('notes/a.md', 'hi')).toBe('notes/a.md')
   expect(ws.read('notes/a.md', 0, DEFAULT_LIMITS)).toBe('hi')
   expect(ws.list()).toEqual(['notes/'])
 })
