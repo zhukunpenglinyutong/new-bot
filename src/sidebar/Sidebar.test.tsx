@@ -1,7 +1,11 @@
-import { cleanup, fireEvent, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEMO_SIDEBAR } from '../demo/demoData'
 import { renderDemoApp } from '../demo/renderDemoApp'
+import { EMPTY_THREAD } from '../harnessState'
+import { NavigationContext } from '../NavigationContext'
+import { Sidebar } from './Sidebar'
 
 afterEach(() => {
   cleanup()
@@ -341,7 +345,68 @@ describe('sidebar rail', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('button', { name: '模型服务' })).toHaveAttribute('aria-current', 'page')
   })
+
+  it('offers the platform right above 设置, with its unread count, and opens the platform dialog', async () => {
+    const { user, onOpenPlatform } = renderRail({ installed: true, unread: 3 })
+    const entry = screen.getByRole('button', { name: '平台' })
+    const badge = screen.getByLabelText('3 条未读')
+    expect(badge).toHaveTextContent('3')
+    expect(badge.previousElementSibling).toBe(entry)
+    const settings = screen.getByRole('button', { name: '设置' })
+    expect(entry.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(entry)
+    expect(onOpenPlatform).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads 添加平台协作… until the plugin is installed, and shows no badge without unread', () => {
+    renderRail({ installed: false, unread: 0 })
+    expect(screen.getByRole('button', { name: '添加平台协作…' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/条未读/)).not.toBeInTheDocument()
+  })
+
+  it('has no platform button where the sidebar has no platform entry', () => {
+    renderRail()
+    expect(screen.queryByRole('button', { name: /平台/ })).not.toBeInTheDocument()
+  })
 })
+
+/** The sidebar with a platform entry; without one there is no platform button at all. */
+function renderRail(platformEntry?: { installed: boolean; unread: number }) {
+  const onOpenPlatform = vi.fn()
+  const navigation = {
+    openBot: vi.fn(),
+    openMessage: vi.fn(),
+    openDuty: vi.fn(),
+    openFlow: vi.fn(),
+    openFlows: vi.fn(),
+    openSkill: vi.fn(),
+    openSkillFiles: vi.fn(),
+    openMiniApp: vi.fn(),
+    openTask: vi.fn(),
+  }
+  render(
+    <NavigationContext value={navigation}>
+      <Sidebar
+        activeId={DEMO_SIDEBAR.bots[0]?.id ?? ''}
+        collapsed={false}
+        width={288}
+        isMac={false}
+        sidebar={DEMO_SIDEBAR}
+        thread={() => EMPTY_THREAD}
+        onSidebarChange={vi.fn()}
+        onSelect={vi.fn()}
+        onToggle={vi.fn()}
+        onLayout={vi.fn()}
+        onUsage={vi.fn()}
+        onSettings={vi.fn()}
+        onSearchChats={vi.fn()}
+        platformEntry={platformEntry}
+        onOpenPlatform={onOpenPlatform}
+      />
+    </NavigationContext>,
+  )
+  return { user: userEvent.setup(), onOpenPlatform }
+}
 
 describe('sidebar search', () => {
   const search = () => screen.getByRole('searchbox', { name: '搜索 Bot 和聊天记录' })

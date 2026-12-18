@@ -45,6 +45,8 @@ it('keeps the transcript as the model reads it, counted by kind, leaving images 
       bot: 1,
       tool: 1,
       'from-bot': 0,
+      'delegation-request': 0,
+      'delegation-run': 0,
       routine: 0,
       'task-result': 0,
       'skill-answer': 0,

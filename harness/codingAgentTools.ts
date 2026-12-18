@@ -30,7 +30,7 @@ interface CodingAgentContext {
   run: CodingAgents['run']
   workspace: Workspace
   limits: Limits
-  deadline: number // when the task times out, in epoch milliseconds
+  deadline: () => number // when the task times out, in epoch milliseconds; read as the agent starts, since a task waiting on the platform's sender pauses its clock
   onStatus: (text: string) => void
   progress: AgentProgress
 }
@@ -86,7 +86,7 @@ export function codingAgentTools({
       execute: async ({ agent, prompt, dir, sessionId, model, effort }, { abortSignal }) => {
         const cwd = workspace.locate(dir)
         if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`目录不存在：${dir}`)
-        const timeoutMs = deadline - Date.now() - CONCLUSION_MARGIN_MS
+        const timeoutMs = deadline() - Date.now() - CONCLUSION_MARGIN_MS
         if (timeoutMs < MIN_RUN_MS)
           throw new Error('任务快到时间上限了，来不及再跑编程 Agent：把已经做完的写进结论，剩下的在结论里说明')
         const chosen = installed.find(({ id }) => id === agent)

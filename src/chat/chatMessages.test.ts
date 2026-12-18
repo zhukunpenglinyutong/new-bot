@@ -33,6 +33,43 @@ it('inserts time dividers after 20 minutes of silence and labels delegated reque
   ])
 })
 
+it('shows a delegation the bot took from the routing card as a one-line note where it started running it', () => {
+  const messages = chatMessages(
+    {
+      entries: [
+        {
+          ...stamp(1, now),
+          kind: 'delegation-run',
+          delegationId: 'd1',
+          taskId: 't1',
+          fromUserName: '张三',
+          title: '出周报',
+        },
+        { ...stamp(2, now), kind: 'task-result', taskId: 't1', title: '出周报', status: 'done', text: '写好了' },
+      ],
+      isStreaming: false,
+      queued: [],
+    },
+    MAIN_BOT,
+    [MAIN_BOT],
+    now,
+  )
+  expect(messages).toEqual([
+    { kind: 'note', text: '今天 12:00' },
+    { kind: 'note', text: '接了平台同事「张三」的委派「出周报」，开始执行' },
+    {
+      isRoutine: undefined,
+      kind: 'task-result',
+      model: undefined,
+      result: '写好了',
+      resultSeq: undefined,
+      taskId: 't1',
+      text: '出周报 · 已完成',
+      time: '今天 12:00',
+    },
+  ])
+})
+
 it('shows a task result as a one-line note, before the reply that reports it', () => {
   const entries = [
     {

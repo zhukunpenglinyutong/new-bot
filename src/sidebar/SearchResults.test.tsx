@@ -43,6 +43,7 @@ function renderSidebar(searchChats: (request: ChatSearchRequest) => Promise<Chat
         onUsage={() => {}}
         onSettings={() => {}}
         onSearchChats={searchChats}
+        onOpenPlatform={() => {}}
       />
     </NavigationContext>
   )

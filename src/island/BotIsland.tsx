@@ -35,6 +35,7 @@ const NOTICE_MS: Record<Notice['kind'], number> = {
   'level-up': 4400,
   learned: 5000,
   'skill-learned': 5000,
+  platform: 6000,
   remembered: 3200,
   compacted: 3200,
   'out-of-steps': 5000,
@@ -55,6 +56,7 @@ interface Props {
   traces: Trace[]
   notice: Notice | undefined // the first of the queue; it waits while the island is open
   onDismissNotice: (id: number) => void
+  onOpenPlatform?: () => void // a platform notice's button: the tasks live in the platform dialog
   onDebugChange: (isDebug: boolean) => void
   decisions: Decisions // what waits on the user in this chat: a tail on the resting island, a card once opened
   accent?: string // the colour of the user's bubbles, on a card looked at in full
@@ -88,6 +90,7 @@ export function BotIsland(props: Props) {
     traces,
     notice,
     onDismissNotice,
+    onOpenPlatform,
     onDebugChange,
   } = props
   const { decisions, accent, onAnswerDuty, onOpen } = props
@@ -238,7 +241,7 @@ export function BotIsland(props: Props) {
     if (isAllSettled)
       return { key: 'all-settled', content: <NoticeRow icon="check" title={strings().island.asks.allDone} /> }
     if (ignored && pending.length === 0) return ignoredView(ignored, bots, bot.id, decisions.undoIgnore)
-    const actions = { ...navigation, bot, bots, onDismissNotice, onOpenTrace: openTrace, onAsk: newAsk }
+    const actions = { ...navigation, bot, bots, onDismissNotice, onOpenTrace: openTrace, onOpenPlatform, onAsk: newAsk }
     const news = shownNotice && noticeView(shownNotice, actions)
     if (news) return news
     if (isDebug && isBusy) {
@@ -298,12 +301,13 @@ function ignoredView(decision: Decision, bots: Bot[], chatBotId: string, onUndo:
 type NoticeActions = Pick<Props, 'bot' | 'bots' | 'onDismissNotice'> &
   Pick<Navigation, 'openBot' | 'openFlow' | 'openSkill'> & {
     onOpenTrace: () => void
+    onOpenPlatform?: () => void
     onAsk: (notice: AskNotice) => View | undefined // the card of an ask still waiting in this chat
   }
 
 function noticeView(
   notice: Notice,
-  { bot, bots, onDismissNotice, openBot, openFlow, openSkill, onOpenTrace, onAsk }: NoticeActions,
+  { bot, bots, onDismissNotice, openBot, openFlow, openSkill, onOpenTrace, onOpenPlatform, onAsk }: NoticeActions,
 ): View | undefined {
   const key = `notice-${notice.id}`
   switch (notice.kind) {
@@ -361,6 +365,26 @@ function noticeView(
               openFlow(notice.botId, notice.flowId)
             }}
           />
+        ),
+      }
+    case 'platform':
+      return {
+        key,
+        content: (
+          <NoticeRow icon="team" title={notice.text} onClick={() => onDismissNotice(notice.id)}>
+            {onOpenPlatform && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDismissNotice(notice.id)
+                  onOpenPlatform()
+                }}
+                className="rounded-full bg-white/20 px-2.5 text-xs leading-[22px] font-semibold"
+              >
+                {strings().platform.board.title}
+              </button>
+            )}
+          </NoticeRow>
         ),
       }
     case 'skill-learned': {

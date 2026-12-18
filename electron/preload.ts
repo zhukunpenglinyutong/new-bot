@@ -99,6 +99,35 @@ const bridge: AppBridge = {
   answerPairing: (requestId, code) => ipcRenderer.invoke('app:answerPairing', requestId, code),
   checkForUpdate: () => ipcRenderer.invoke('app:checkForUpdate'),
   installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
+  getPlatform: () => ipcRenderer.invoke('app:getPlatform'),
+  installPlatform: () => ipcRenderer.invoke('app:installPlatform'),
+  uninstallPlatform: () => ipcRenderer.invoke('app:uninstallPlatform'),
+  applyPlatform: (input) => ipcRenderer.invoke('app:applyPlatform', input),
+  setPlatformPrefs: (prefs) => ipcRenderer.invoke('app:setPlatformPrefs', prefs),
+  setExposure: (items) => ipcRenderer.invoke('app:setExposure', items),
+  getDirectory: () => ipcRenderer.invoke('app:getDirectory'),
+  getBoard: () => ipcRenderer.invoke('app:getBoard'),
+  sendDelegation: (input) => ipcRenderer.invoke('app:sendDelegation', input),
+  cancelDelegation: (id) => ipcRenderer.invoke('app:cancelDelegation', id),
+  approveDelegation: (id) => ipcRenderer.invoke('app:approveDelegation', id),
+  reworkDelegation: (id, note) => ipcRenderer.invoke('app:reworkDelegation', id, note),
+  closeDelegation: (id) => ipcRenderer.invoke('app:closeDelegation', id),
+  relayDelegation: (id, toUserId, toBotId) => ipcRenderer.invoke('app:relayDelegation', id, toUserId, toBotId),
+  answerDelegationConfirmation: (delegationId, confirmationId, answer) =>
+    ipcRenderer.invoke('app:answerDelegationConfirmation', delegationId, confirmationId, answer),
+  remindDelegation: (id) => ipcRenderer.invoke('app:remindDelegation', id),
+  rejectDelegation: (id, reason) => ipcRenderer.invoke('app:rejectDelegation', id, reason),
+  stopDelegation: (id) => ipcRenderer.invoke('app:stopDelegation', id),
+  assignDelegation: (id, botId) => ipcRenderer.invoke('app:assignDelegation', id, botId),
+  getSharedFlows: (query) => ipcRenderer.invoke('app:getSharedFlows', query),
+  getSharedFlow: (id) => ipcRenderer.invoke('app:getSharedFlow', id),
+  publishSharedFlow: (botId, localFlowId, dependencyNote) =>
+    ipcRenderer.invoke('app:publishSharedFlow', botId, localFlowId, dependencyNote),
+  publishFlowVersion: (flowId, botId, localFlowId) =>
+    ipcRenderer.invoke('app:publishFlowVersion', flowId, botId, localFlowId),
+  installSharedFlow: (flowId, version, botId) =>
+    ipcRenderer.invoke('app:installSharedFlow', flowId, version, botId),
+  uninstallSharedFlow: (flowId, botId) => ipcRenderer.invoke('app:uninstallSharedFlow', flowId, botId),
   onEvent: (cb) => {
     const listener = (_e: IpcRendererEvent, event: HarnessEvent) => cb(event)
     ipcRenderer.on('app:event', listener)

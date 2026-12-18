@@ -6,7 +6,18 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!design", "!harness/modelCatalog.json"]
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!design",
+      "!harness/modelCatalog.json",
+      "!dist-platform/**",
+      "!platform/server/console/dist/**",
+      "!platform-data/**",
+      "!dist-electron/**",
+      "!dist/**",
+      "!.sim/**"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -57,6 +68,16 @@
   "overrides": [
     {
       "includes": ["vite.config.ts", "vite.electron.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["vite.platform.config.ts", "drizzle.config.ts", "platform/console/vite.config.ts"],
       "linter": {
         "rules": {
           "style": {

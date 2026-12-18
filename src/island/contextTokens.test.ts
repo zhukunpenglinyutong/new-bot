@@ -14,6 +14,8 @@ const context = (patch: Partial<ContextView> = {}): ContextView => ({
       user: 1,
       bot: 1,
       'from-bot': 0,
+      'delegation-request': 0,
+      'delegation-run': 0,
       routine: 0,
       'task-result': 0,
       'skill-answer': 0,

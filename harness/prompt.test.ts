@@ -47,6 +47,7 @@ it('notes the time, the running tasks with their progress, then as many that end
       task({ id: 't3', status: 'failed' }),
     ],
     5,
+    [],
     now,
   )
   expect(note).toContain('现在是 1970/1/1 08:10:00（Asia/Shanghai）')
@@ -55,6 +56,13 @@ it('notes the time, the running tasks with their progress, then as many that end
   )
   expect(note).toContain('- [te] e：完成')
   expect(note).not.toContain('[tf]')
+})
+
+it('lists the delegations waiting to be routed in the turn note, so the routing tools can stay resident', () => {
+  const note = turnNote([], 5, ['- d1「一份竞品周报」（推荐 情报员）'])
+  const expected = ['## 待路由的平台委派', '', '- d1「一份竞品周报」（推荐 情报员）'].join('\n')
+  expect(note).toContain(expected)
+  expect(turnNote([], 5, [])).not.toContain('待路由')
 })
 
 it('keeps the clock and the tasks out of the chat system prompt, which the API caches from its first word on', () => {
@@ -238,7 +246,7 @@ it("lists the bot's mini apps in its chat prompt with their version and last cha
 })
 
 it("tells a task the time after everything else in its prompt, so a bot's tasks share the rest", () => {
-  const system = taskSystem(state, bot, [], [], [], undefined, undefined, false, new Date(10 * 60_000))
+  const system = taskSystem(state, bot, [], [], [], undefined, undefined, false, undefined, true, new Date(10 * 60_000))
   expect(system.endsWith('现在是 1970/1/1 08:10:00（Asia/Shanghai）。')).toBe(true)
   expect(system.indexOf('现在是')).toBe(system.lastIndexOf('现在是'))
 })
@@ -250,7 +258,7 @@ it('tells a task changing a mini app where its current page and data are', () =>
 
 it("names in a task's line the coding agent session it ran in and its folder, so the chat can take it up", () => {
   const agent = { id: 'claude', name: 'Claude Code', model: null, sessionId: 's-42', dir: '/repo' }
-  const note = turnNote([task({ status: 'done', agent }), task({ id: 't2', agent })], 5, new Date(30_000))
+  const note = turnNote([task({ status: 'done', agent }), task({ id: 't2', agent })], 5, [], new Date(30_000))
   expect(note).toContain('- [t1] 调研：完成（过程从 t1#1 开始；Claude Code 会话 s-42，目录 /repo）')
   expect(note).toContain('- [t2] 调研（运行中不到 1 分钟；Claude Code 会话 s-42，目录 /repo）')
 })
