@@ -132,6 +132,21 @@ describe('sidebar updates', () => {
     expect(forgetBot(gone, 'nobody')).toBe(gone)
   })
 
+  it('drops every trace of a bot the harness deleted, active or binned, but never the main bot', () => {
+    const pinned = togglePin(DEMO, 'support')
+    const binned = dismissBot(pinned, 'repo', 5)
+    const gone = forgetBot(binned, 'support')
+    expect([ids(gone.bots), gone.pinned, 'support' in gone.placement, 'support' in gone.seenAt]).toEqual([
+      expect.not.arrayContaining(['support']),
+      expect.not.arrayContaining(['support']),
+      false,
+      false,
+    ])
+    expect(gone.dismissed.map(({ bot }) => bot.id)).toEqual(['repo'])
+    expect(forgetBot(DEMO, 'chief')).toBe(DEMO)
+    expect(forgetBot(DEMO, 'nobody')).toBe(DEMO)
+  })
+
   it('forgets bots let go once their days to be restored have run out', () => {
     const day = 86_400_000
     const gone = dismissBot(dismissBot(DEMO, 'support', 0), 'repo', 2 * day)

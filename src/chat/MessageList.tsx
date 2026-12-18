@@ -23,6 +23,7 @@ import { SelectableRow } from './SelectableRow'
 import { SentImages } from './SentImages'
 import { type StreamedReplies, useStreamedReply } from './streamedReplies'
 import { AskLine } from './AskLine'
+import { DelegationRequestLine } from './DelegationRequestLine'
 import type { Selection, SelectionEvent } from './selection'
 import { strings } from '../../shared/strings'
 
@@ -214,6 +215,12 @@ function MessageItem({
             onOpen={() => onOpenAsk(message.seq)}
             onReply={selection ? undefined : (text) => onQuote(message.seq, text)}
           />
+        </motion.div>
+      )
+    case 'delegation-request':
+      return (
+        <motion.div {...enter} className="my-1 max-w-[min(600px,80%)] self-start">
+          <DelegationRequestLine entry={message.delegation} now={message.at} />
         </motion.div>
       )
     default:

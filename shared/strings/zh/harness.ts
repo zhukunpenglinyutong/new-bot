@@ -53,6 +53,56 @@ export const harness = {
     resultClipped: (length: number, ref: string) =>
       `（结论共 ${length} 字，全文用 read_history 打开 ${ref}，按提示续读）`,
   },
+  butler: {
+    name: '平台管家',
+    purpose:
+      '替用户打理平台协作：查平台上的人和 Bot、查委派的进展、代发委派、催办；同事发来的委派也由它接待，判断交给哪个 Bot，等用户点「开工」。发给别人的委派一定先请用户确认。',
+    greeting:
+      '你好，我是平台管家：装平台协作插件时给你配的。平台上谁在线、谁有什么 Bot、委派进展如何、要给谁发任务，直接跟我说；同事发来的委派也会先到我这里。',
+    upgraded:
+      '平台管家升级了：现在可以问我平台上谁在线、谁有哪些 Bot，也可以直接让我发委派（发出前会先请你确认）；同事发来的委派也改由我接待。',
+  },
+  platformTools: {
+    sent: (count: number) => `我发出的（${count}）`,
+    received: (count: number) => `我收到的（${count}）`,
+    butlerHint: '用户催办要尽快：remind_delegation 每单每小时限一次，超了会报错',
+    routingHint:
+      '收到的委派还没开工时是在等用户点「开工」：路由卡就在这段聊天里，挑一个 Bot 点「开工」才开始；做不了的点「拒绝」',
+    directoryEmpty: '名录里没有匹配的人',
+    directoryHint:
+      'platformBotId 原样抄给 send_delegation 的 toBotId，不要改写；对方不在线时委派照样送到，等他上线才处理；名录里没有用户自己',
+    selfDelegation:
+      '这是用户自己的名片：委派是发给同事的，不能发给自己。要让用户自己的 Bot 做事，在本地直接起任务，不走平台',
+    confirmSend: (to: string, bot: string | null, title: string, instruction: string, hours: number | null) =>
+      `要发给 ${to}${bot ? `的「${bot}」` : ''}一件委派：\n标题：${title}\n要求：${instruction}\n${hours ? `截止：${hours} 小时内` : '截止：不设'}\n发出后对方会收到并开始处理，发吗？`,
+    confirmSendNext:
+      '用 ask_user 把 confirmation 原样问给用户（建议的回答排第一）；他同意后再以同样的参数、confirmed=true 调一次这个工具，不同意就不发',
+    sentHint: '进展和结论回到发布 Bot 的聊天，也能在任务板的「我发出的」里看到；要催用 remind_delegation',
+    confirm: (label: string, id: string, approve: boolean) =>
+      `请确认：${label}——对象 ${id}，动作 ${approve ? '同意/启用' : '拒绝/停用'}。这是一次管理变更，管理员点按后才执行`,
+    confirmNotice: (title: string) => `请确认：向全平台广播公告「${title}」。管理员点按后才发`,
+    confirmNext: '用 ask_user 把 confirmation 问给管理员，等他答复后再以 confirmed=true 调一次这个工具',
+  },
+  platform: {
+    routing: '平台管家路由中',
+    confirming: '等接收方确认',
+    awaitingShort: '等用户确认',
+    awaitingUser:
+      '已记下你的建议。这台电脑没开自动开工：等用户在路由卡上点了「开工」，任务才开始。告诉用户你建议交给谁、为什么，请他去点',
+    routingHold: '下面这些在用户点「开工」之前什么都不做：你只给建议，不要替用户做委派里的事，也不要为它们起任务',
+    queued: '排队中',
+    started: '开工',
+    routingGone: '这件委派已经路由完了：不用再决定',
+    notInList: (botId: string) => `${botId} 不在清单候选里：只能派给推荐的那个，或清单内的其他 Bot`,
+    uploadFailed: '结果文件上传平台失败：稍后再试一次，或把路径写进结论里',
+    aborted: '接收方中止了这件委派',
+    interrupted: '接收方应用重启，委派被打断',
+    botDeleted: '接收方的这个 Bot 已被删除',
+    alreadyStarted: '这件委派已经开工了，不能拒绝：可以在任务板上中止',
+    alreadyDone: '这件委派已有结论，不能再改',
+    uninstalled: '接收方卸载了平台协作，委派中止',
+    confirmTimeout: '发起方没有答复（超时）：接着做能做的部分，把没定下来的写进结论',
+  },
   codingAgents: {
     started: (name: string) => `交给 ${name}`,
     action: (name: string, action: string) => `${name}：${action}`,

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* 管理控制台的 token：与桌面端 src/index.css 的 @theme 对齐（同一品牌，只出浅色一份）。
+   danger-ink / working-ink 是压在同色胶囊底上的文字色：danger、working 本身只有 3.8:1，过不了 AA。 */
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-surface: #fff;
+  --color-canvas: #fafafa;
+  --color-side: #f3f3f3;
+  --color-bubble: #f0f0f0;
+  --color-line: #ececec;
+  --color-hover: #e4e4e4;
+  --color-ink: #1a1a1a;
+  --color-soft: #666;
+  --color-muted: #8a8a8a;
+  --color-accent: #2f6fed;
+  --color-danger: #e5242a;
+  --color-danger-ink: #c81d22;
+  --color-working: #1baf7a;
+  --color-working-ink: #0f7a55;
+  --color-series-1: #2f6fed;
+  --color-series-2: #eb6834;
+  --color-series-3: #1baf7a;
+  --color-series-4: #eda100;
+
+  --text-*: initial;
+  --text-xs: 12.5px;
+  --text-sm: 13px;
+  --text-md: 14.5px;
+  --text-base: 15px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 28px;
+
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+
+  --shadow-*: initial;
+  --shadow-ring: 0 0 0 1px var(--color-line);
+  --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-canvas text-ink antialiased text-md;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 与桌面端一致：可点元素的小手、悬停叠色与按住缩小都由 base 层给出，组件里不再各写一份 */
+@layer base {
+  :where(button, [role="button"], a[href]):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :where(button, [role="button"]) {
+    user-select: none;
+  }
+  :where(button, [role="button"]):not(:disabled, [aria-disabled="true"]) {
+    --hover-tint: color-mix(in srgb, currentColor 8%, transparent);
+    &:where(:hover, :focus-visible) {
+      background-image: linear-gradient(var(--hover-tint), var(--hover-tint));
+    }
+    &:active {
+      scale: 0.97;
+    }
+  }
+}

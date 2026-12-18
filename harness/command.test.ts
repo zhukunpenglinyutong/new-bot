@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 it('runs the command in the given directory and returns what it printed', async () => {
-  expect(await runCommand('printf hi > a.txt && cat a.txt && pwd', dir, 1000, TIMEOUT_MS)).toBe(`hi${dir}\n`)
+  expect(await runCommand('printf hi > a.txt && cat a.txt', dir, 1000, TIMEOUT_MS)).toBe('hi')
   expect(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8')).toBe('hi')
 })
 
@@ -44,16 +44,30 @@ it('stops the command when the task is stopped', async () => {
   await expect(running).rejects.toThrow('命令被中止')
 })
 
-it('stops the processes the command started, not only its shell', async () => {
-  const controller = new AbortController()
-  const pidFile = path.join(dir, 'pid')
-  const running = runCommand(`sleep 30 & echo $! > ${pidFile}; wait`, dir, 1000, TIMEOUT_MS, controller.signal)
-  await vi.waitFor(() => expect(fs.readFileSync(pidFile, 'utf8')).not.toBe(''))
-  controller.abort()
-  await expect(running).rejects.toThrow('命令被中止')
-  const pid = Number(fs.readFileSync(pidFile, 'utf8'))
-  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
-})
+it(
+  'stops the processes the command started, not only its shell',
+  async () => {
+    const controller = new AbortController()
+    const beats = path.join(dir, 'beats')
+    const running = runCommand(
+      // beats once a second: a slow enough child that listing the process tree never races its churn
+      `(while :; do echo x >> "${beats}"; sleep 1; done) & wait`,
+      dir,
+      1000,
+      TIMEOUT_MS,
+      controller.signal,
+    )
+    await vi.waitFor(() => expect(fs.existsSync(beats)).toBe(true), { timeout: TIMEOUT_MS })
+    controller.abort()
+    await expect(running).rejects.toThrow('命令被中止')
+    // three seconds without a beat means the loop is gone; a live loop would have written at least twice
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const atRest = fs.readFileSync(beats, 'utf8').length
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    expect(fs.readFileSync(beats, 'utf8').length).toBe(atRest)
+  },
+  2 * TIMEOUT_MS,
+)
 
 it.skipIf(process.platform === 'win32')(
   'ends what the command left running in the background once it exits',
@@ -78,12 +92,13 @@ it('keeps tokens in the app environment away from the command', async () => {
 })
 
 it('stops a command that runs past its time limit and returns what it printed so far', async () => {
-  await expect(runCommand('echo started; sleep 30', dir, 1000, 200)).rejects.toThrow(/运行超过 0\.2 秒[\s\S]*started/)
+  await expect(runCommand('echo started; sleep 30', dir, 1000, 2000)).rejects.toThrow(/运行超过 2 秒[\s\S]*started/)
 })
 
 it('lets go of a command whose leftover process still holds its output open', async () => {
   const pidFile = path.join(dir, 'pid')
-  const running = runCommand(`perl -e 'setpgrp(0, 0); sleep 30' & echo $! > ${pidFile}; wait`, dir, 1000, 200)
+  const running = runCommand(`perl -e 'setpgrp(0, 0); sleep 30' & echo $! > "${pidFile}"; wait`, dir, 1000, 2000)
   await expect(running).rejects.toThrow('运行超过')
-  process.kill(Number(fs.readFileSync(pidFile, 'utf8')))
+  // taskkill /T already takes the setpgrp'd perl down on Windows; the POSIX group kill leaves it alive
+  if (process.platform !== 'win32') process.kill(Number(fs.readFileSync(pidFile, 'utf8')))
 })

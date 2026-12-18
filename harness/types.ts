@@ -66,6 +66,13 @@ export const Task = z.object({
   source: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('chat') }),
     z.object({ kind: z.literal('routine'), routineId: z.string() }),
+    // a delegation from the platform: the conclusion goes back to the platform, not to a local chat
+    z.object({
+      kind: z.literal('platform'),
+      delegationId: z.string(),
+      fromUserName: z.string(),
+      fromBotName: z.string().optional(),
+    }),
   ]),
   title: z.string(),
   status: TaskStatus,

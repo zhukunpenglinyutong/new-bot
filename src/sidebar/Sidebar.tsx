@@ -38,6 +38,8 @@ interface Props {
   onSearchChats: AppBridge['searchChats']
   mainBadge?: ReactNode
   newBotName?: string
+  platformEntry?: { installed: boolean; unread: number } // undefined: the device and demo sidebars have no platform entry
+  onOpenPlatform: () => void
 }
 
 /** The icon rail and the bot list beside it: the list's width (dragged live here and handed to the app on release, or keyboard), folding it away, and the overlays their parts open. */
@@ -57,6 +59,8 @@ export function Sidebar({
   onSearchChats,
   mainBadge,
   newBotName,
+  platformEntry,
+  onOpenPlatform,
 }: Props) {
   const menus = useSidebarMenus()
   const [creating, setCreating] = useState(false)
@@ -154,6 +158,8 @@ export function Sidebar({
           onToggle={onToggle}
           onUsage={onUsage}
           onSettings={onSettings}
+          platformEntry={platformEntry}
+          onOpenPlatform={onOpenPlatform}
         />
         <AnimatePresence initial={false}>
           {!isCollapsed && (

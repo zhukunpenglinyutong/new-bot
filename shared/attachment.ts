@@ -35,3 +35,9 @@ function extensionOf(name: string) {
   const dot = name.lastIndexOf('.')
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
+
+/** 落进资料库的名字：去掉路径只留文件名，只留各语言的字母数字与安全标点，其余换下划线。存和开两边都用它。 */
+export function safeName(name: string): string {
+  const base = name.split(/[\\/]/).at(-1) ?? name
+  return base.replace(/[^\p{L}\p{N}._ ()-]/gu, '_')
+}
