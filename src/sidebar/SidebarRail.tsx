@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import type { ReactNode } from 'react'
 import type { Bot } from '../../shared/bot'
 import { StatusAvatar } from './StatusAvatar'
 import { sidebarView } from '../sidebarView'
@@ -15,10 +16,12 @@ interface Props {
   onToggle: () => void
   onUsage: () => void
   onSettings: () => void
+  platformEntry?: { installed: boolean; unread: number } // undefined: the device and demo sidebars have no platform entry
+  onOpenPlatform: () => void
 }
 
-/** The icon column at the window's edge: folds the bot list, opens 用量 and 设置, and holds the bots while the list is folded. */
-export function SidebarRail({ collapsed, isMac, onToggle, onUsage, onSettings }: Props) {
+/** The icon column at the window's edge: folds the bot list, opens 用量, 平台 and 设置, and holds the bots while the list is folded. */
+export function SidebarRail({ collapsed, isMac, onToggle, onUsage, onSettings, platformEntry, onOpenPlatform }: Props) {
   return (
     <motion.div
       initial={false}
@@ -43,7 +46,15 @@ export function SidebarRail({ collapsed, isMac, onToggle, onUsage, onSettings }:
       />
       <RailButton icon="chart" label={strings().sidebar.rail.usage} onClick={onUsage} />
       {collapsed ? <RailBots /> : <div className="flex-1" />}
-      <div className="pb-4">
+      <div className="flex flex-col items-center gap-1 pb-4">
+        {platformEntry && (
+          <RailButton
+            icon="team"
+            label={platformEntry.installed ? strings().platform.menu.entry : strings().platform.menu.install}
+            badge={<UnreadBadge count={platformEntry.unread} className="absolute top-1 right-1" />}
+            onClick={onOpenPlatform}
+          />
+        )}
         <RailButton icon="gear" label={strings().sidebar.rail.settings} onClick={onSettings} />
       </div>
     </motion.div>
@@ -54,11 +65,12 @@ interface RailButtonProps {
   icon: IconName
   label: string
   isExpanded?: boolean
+  badge?: ReactNode
   onClick: () => void
 }
 
 /** An icon button whose name shows in a bubble to its right once the pointer rests on it, or keyboard focus lands on it. */
-function RailButton({ icon, label, isExpanded, onClick }: RailButtonProps) {
+function RailButton({ icon, label, isExpanded, badge, onClick }: RailButtonProps) {
   return (
     <span className="group/tip relative grid shrink-0">
       <button
@@ -70,6 +82,7 @@ function RailButton({ icon, label, isExpanded, onClick }: RailButtonProps) {
       >
         <Icon name={icon} size={22} />
       </button>
+      {badge}
       <span
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-full z-20 ml-2 -translate-y-1/2 rounded-md bg-ink px-2 py-1 text-xs whitespace-nowrap text-canvas opacity-0 shadow-pop transition-opacity duration-150 group-hover/tip:opacity-100 group-hover/tip:delay-500 group-has-[:focus-visible]/tip:opacity-100"

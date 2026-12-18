@@ -10,6 +10,7 @@ import { createHarness } from './agent'
 import { offerDuty } from './duty'
 import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
+import type { PlatformLink } from './delegations'
 import type { Mcp } from './mcp'
 import type { CodingAgentRun } from './runCodingAgent'
 import type { ModelChoices } from './runModel'
@@ -17,6 +18,7 @@ import { createSkills } from './skills'
 import { createStore, type Store } from './store'
 import { createWorkspace } from './workspace'
 import { MAIN_BOT } from '../shared/bot'
+import type { Delegation } from '../shared/platform/delegation'
 import type { HarnessEvent } from '../shared/bridge'
 import { DEFAULT_LIMITS, type Limits } from '../shared/limits'
 import { SidebarState } from '../shared/sidebar'
@@ -73,6 +75,7 @@ function setup(
   mcp = NO_MCP,
   models = choicesOf(),
   codingAgents = NO_CODING_AGENTS,
+  platformLink?: () => PlatformLink | null,
 ) {
   const store = createStore(path.join(dir, 'app.db'))
   store.syncRoster([
@@ -93,6 +96,7 @@ function setup(
     emit: (e) => events.push(e),
     limits: () => ({ ...DEFAULT_LIMITS, ...limits() }),
     isOkrOn: () => true,
+    ...(platformLink ? { platformLink } : {}),
   })
   return { store, harness }
 }
@@ -3286,5 +3290,236 @@ describe('skills', () => {
     await harness.send('secretary', '你好')
     expect(systemOf(model, 0)).toContain('- grilling：grilling 的说明\n- 用户点名才用，不要自己挑：grill-me、handoff')
     expect(systemOf(model, 0)).not.toContain('grill-me 的说明')
+  })
+})
+
+describe('platform butler', () => {
+  const BUTLER = 'platform-butler'
+  const purposeOf = (store: Store) => store.get().bots[BUTLER]?.duty.purpose
+  const said = (store: Store) => store.history(BUTLER).flatMap((entry) => (entry.kind === 'bot' ? [entry.text] : []))
+
+  it('is created once with the preset duty, and greets', () => {
+    const { store, harness } = setup(null)
+    expect(harness.createButler()).toBe(BUTLER)
+    expect(harness.createButler()).toBe(BUTLER)
+    expect(store.get().bots[BUTLER]?.duty).toMatchObject({
+      purpose: expect.stringContaining('替用户打理平台协作'),
+      version: 1,
+    })
+    expect(said(store)).toHaveLength(1)
+    expect(said(store)[0]).toContain('平台管家')
+  })
+
+  it('brings a preset duty nobody changed up to date, and says so once', () => {
+    const { store, harness } = setup(null)
+    harness.createButler()
+    store.updateBot(BUTLER, {
+      duty: { purpose: '替用户盯平台委派：状态汇报、统计、催办。', responsibilities: [], outOfScope: [], version: 1 },
+    })
+    harness.createButler()
+    expect(purposeOf(store)).toContain('替用户打理平台协作')
+    expect(said(store)).toHaveLength(2)
+    expect(said(store)[1]).toContain('平台管家升级了')
+    harness.createButler()
+    expect(said(store)).toHaveLength(2)
+  })
+
+  it('leaves the duty the user agreed on alone', () => {
+    const { store, harness } = setup(null)
+    harness.createButler()
+    store.updateBot(BUTLER, { duty: { purpose: '只管催办', responsibilities: [], outOfScope: [], version: 2 } })
+    harness.createButler()
+    expect(purposeOf(store)).toBe('只管催办')
+  })
+
+  it('announces its own removal, so the sidebar drops it instead of syncing it back', () => {
+    const { store, harness } = setup(null)
+    harness.createButler()
+    events.length = 0
+    harness.removeButler()
+    expect(events).toContainEqual({ kind: 'bot-deleted', botId: BUTLER })
+    expect(store.get().roster).not.toContain(BUTLER)
+    expect(store.get().bots[BUTLER]).toBeUndefined()
+  })
+
+  const unused = async (): Promise<never> => {
+    throw new Error('not part of this test')
+  }
+  const routingLink = (): PlatformLink => ({
+    reportStatus: unused,
+    reportResult: unused,
+    downloadAttachments: async () => [],
+    uploadFile: async () => null,
+    askConfirmation: unused,
+    exposure: () => [],
+    routingMode: () => 'butler',
+    autoStart: () => false,
+    commandsAllowed: () => ({ org: false, byBot: {} }),
+    userId: () => 'u1',
+    board: async () => ({ sent: [], received: [] }),
+    directory: async () => ({ users: [] }),
+    sendDelegation: unused,
+    remindDelegation: async () => undefined,
+    adminGet: unused,
+    adminPost: unused,
+    role: () => 'user',
+    butlerBotId: () => BUTLER,
+    adminBotId: () => null,
+    persistUnreported: () => undefined,
+    unreportedSaved: () => [],
+  })
+  const PLATFORM_TOOLS = [
+    'my_delegations',
+    'lookup_directory',
+    'send_delegation',
+    'assign_delegation',
+    'reject_delegation',
+  ]
+  const arrival: Delegation = {
+    id: 'd-arrival',
+    orgId: 'o1',
+    fromUserId: 'u2',
+    fromUserName: '李四',
+    toUserId: 'u1',
+    toBotId: 'u1:secretary',
+    title: '出周报',
+    instruction: '整理本周销量',
+    attachments: [],
+    status: 'pending',
+    createdAt: '2026-12-07T02:00:00.000Z',
+  }
+
+  it('hands the platform tools to the butler only, the routing ones included: the main bot gets none', async () => {
+    const model = new MockLanguageModelV4({ doStream: [step('好。'), step('好。')] })
+    const { harness } = setup(model, () => ({}), NO_MCP, choicesOf(), NO_CODING_AGENTS, routingLink)
+    harness.createButler()
+    await harness.send(BUTLER, '你好')
+    await harness.send('chief', '你好')
+    const names = (index: number) => (model.doStreamCalls[index].tools ?? []).map((tool) => tool.name)
+    expect(names(0)).toEqual(expect.arrayContaining([...PLATFORM_TOOLS, 'remind_delegation']))
+    for (const name of PLATFORM_TOOLS) expect(names(1)).not.toContain(name)
+  })
+
+  it('hands out no platform tool while the plugin is not installed: a chat then reads as the stock one', async () => {
+    const model = new MockLanguageModelV4({ doStream: [step('好。')] })
+    // the seam is wired, as in the app, and answers null until the plugin is installed
+    const { harness } = setup(
+      model,
+      () => ({}),
+      NO_MCP,
+      choicesOf(),
+      NO_CODING_AGENTS,
+      () => null,
+    )
+    await harness.send('chief', '你好')
+    const names = (model.doStreamCalls[0].tools ?? []).map((tool) => tool.name)
+    for (const name of PLATFORM_TOOLS) expect(names).not.toContain(name)
+    expect(JSON.stringify(model.doStreamCalls[0].prompt.at(-1))).not.toContain('待路由')
+  })
+
+  it('lists the delegations waiting for a routing in the butler’s turn note only', async () => {
+    const model = new MockLanguageModelV4({ doStream: [step('好。'), step('好。')] })
+    const { harness } = setup(model, () => ({}), NO_MCP, choicesOf(), NO_CODING_AGENTS, routingLink)
+    harness.createButler()
+    await harness.platform?.receiveAssigned(arrival)
+    await harness.send(BUTLER, '你好')
+    await harness.send('chief', '你好')
+    const note = (index: number) => JSON.stringify(model.doStreamCalls[index].prompt.at(-1))
+    expect(note(0)).toContain('待路由的平台委派')
+    expect(note(1)).not.toContain('待路由的平台委派')
+  })
+
+  it('gives a turn opened to route the routing tools only, and tells the model why', async () => {
+    const model = new MockLanguageModelV4({ doStream: [step('好。'), step('好。')] })
+    const { store, harness } = setup(model, () => ({}), NO_MCP, choicesOf(), NO_CODING_AGENTS, routingLink)
+    harness.createButler()
+    await harness.platform?.receiveAssigned(arrival)
+    await vi.waitFor(() => expect(store.history(BUTLER).at(-1)?.kind).toBe('bot'))
+    const names = (index: number) => (model.doStreamCalls[index].tools ?? []).map((tool) => tool.name)
+    const note = (index: number) => JSON.stringify(model.doStreamCalls[index].prompt.at(-1))
+    expect(names(0)).toEqual(['assign_delegation', 'reject_delegation']) // no start_task: it cannot do the work itself
+    expect(note(0)).toContain('只做路由')
+    await harness.send(BUTLER, '查一下平台上谁在线')
+    expect(names(1)).toEqual(expect.arrayContaining(['start_task', 'lookup_directory', 'assign_delegation']))
+    expect(note(1)).not.toContain('只做路由')
+  })
+
+  it('answers with every tool a message that joins a turn opened to route', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [step('', [{ name: 'lookup_directory', input: {} }]), step('好。'), step('好。')],
+    })
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { harness } = setup(
+      model,
+      () => ({}),
+      NO_MCP,
+      choicesOf(),
+      NO_CODING_AGENTS,
+      () => ({
+        ...routingLink(),
+        directory: () => held.then(() => ({ users: [] })),
+      }),
+    )
+    harness.createButler()
+    const first = harness.send(BUTLER, '查一下平台上谁在线')
+    await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(1))
+    await harness.platform?.receiveAssigned(arrival) // the butler is busy: the routing turn waits behind its turn
+    const joined = harness.send(BUTLER, '顺便说说今天几号') // and the user's message joins that waiting turn
+    release()
+    await Promise.all([first, joined])
+    expect(model.doStreamCalls).toHaveLength(3)
+    const names = (model.doStreamCalls[2].tools ?? []).map((tool) => tool.name)
+    expect(names).toEqual(expect.arrayContaining(['start_task', 'lookup_directory', 'assign_delegation']))
+  })
+
+  const taskCallOf = (model: MockLanguageModelV4) =>
+    model.doStreamCalls.find((call) =>
+      call.prompt.some((message) => message.role === 'system' && message.content.includes('你正在后台执行一个任务')),
+    )
+  const claude = [{ id: 'claude', name: 'Claude Code', canSetEffort: true }]
+  const agentsOfClaude: CodingAgents = { ...NO_CODING_AGENTS, installed: () => claude, found: async () => claude }
+
+  it('gives a platform task no command, web page or coding agent while the organization allows none, and names no coding agent', async () => {
+    const model = new MockLanguageModelV4({ doStream: async () => step('好。') })
+    const { harness } = setup(model, () => ({}), NO_MCP, choicesOf(), agentsOfClaude, routingLink)
+    harness.createButler()
+    await harness.platform?.receiveAssigned(arrival)
+    harness.platform?.assignDelegation(arrival.id, 'secretary')
+    await vi.waitFor(() => expect(taskCallOf(model)).toBeDefined())
+    const call = taskCallOf(model)
+    if (!call) throw new Error('the platform task never asked the model')
+    const names = (call.tools ?? []).map((tool) => tool.name)
+    expect(names).toEqual(expect.arrayContaining(['write_file', 'edit_file', 'set_status']))
+    for (const name of ['run_command', 'fetch_url', 'run_coding_agent']) expect(names).not.toContain(name)
+    const system = JSON.stringify(call.prompt[0])
+    expect(system).toContain('这条任务来自平台')
+    expect(system).not.toContain('run_coding_agent')
+  })
+
+  it('gives a platform task the command, the web and the coding agent back once the organization allows commands', async () => {
+    const model = new MockLanguageModelV4({ doStream: async () => step('好。') })
+    const { harness } = setup(
+      model,
+      () => ({}),
+      NO_MCP,
+      choicesOf(),
+      agentsOfClaude,
+      () => ({
+        ...routingLink(),
+        commandsAllowed: () => ({ org: true, byBot: {} }),
+      }),
+    )
+    harness.createButler()
+    await harness.platform?.receiveAssigned(arrival)
+    harness.platform?.assignDelegation(arrival.id, 'secretary')
+    await vi.waitFor(() => expect(taskCallOf(model)).toBeDefined())
+    const call = taskCallOf(model)
+    if (!call) throw new Error('the platform task never asked the model')
+    const names = (call.tools ?? []).map((tool) => tool.name)
+    expect(names).toEqual(expect.arrayContaining(['run_command', 'fetch_url', 'run_coding_agent']))
+    expect(JSON.stringify(call.prompt[0])).toContain('run_coding_agent')
   })
 })

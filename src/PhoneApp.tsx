@@ -10,6 +10,7 @@ import { BotPanel } from './bot/BotPanel'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { usePanelNav } from './bot/usePanelNav'
 import { ChatView } from './chat/ChatView'
+import { PlatformContext } from './platform/PlatformContext'
 import { createDrafts, fillWith } from './chat/drafts'
 import { useIslandNotices } from './island/useIslandNotices'
 import { MiniAppHost } from './miniApp/MiniAppHost'
@@ -90,6 +91,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     onBotRenamed: (id, name) => setSidebar((state) => renameBot(state, id, name)),
     onBotMoved: () => {}, // a phone lists bots without sections
     onBotDismissed: () => {}, // the computer keeps the sidebar; the phone's list catches up when it reloads
+    onBotDeleted: () => {}, // the computer keeps the sidebar; the phone's list catches up when it reloads
     onEntry: (id, entry, before) => {
       if (entry.kind !== 'bot' || id === bot?.id) return
       setUnread((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
@@ -140,30 +142,35 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                 {status === 'offline' && <ConnectionBanner />}
                 {bot ? (
                   <div className="relative flex min-h-0 flex-1">
-                    <ChatView
-                      bot={bot}
-                      sidebar={sidebar}
-                      thread={thread}
-                      streamedReplies={harness.streamedReplies}
-                      bubbleColor={PREFERENCES.accent === 'bot' ? bot.color : undefined}
-                      sendKey={PREFERENCES.sendKey}
-                      attachmentUrl={bridge.attachmentUrl}
-                      onOpenFile={(path) => harness.openLibraryItem(bot.id, path)}
-                      onSend={(text, files, quoteSeq) =>
-                        harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
-                      }
-                      onStopReply={() => harness.stopReply(bot.id)}
-                      onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
-                      thumbUrl={thumbUrl}
-                      viewing={viewing}
-                      drafts={drafts}
-                      island={(decisions) => (
-                        <PhoneTitle bot={bot} bots={sidebar.bots} entries={thread.entries} decisions={decisions} />
-                      )}
-                      isPanelOpen={false}
-                      onTogglePanel={() => setIsPanelOpen(true)}
-                      onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
-                    />
+                    {/* 设备上没有平台：路由卡收不到任务板，动作是 remoteBridge 的 desktopOnly 桩 */}
+                    <PlatformContext
+                      value={{ bridge, statusOf: () => undefined, onReject: () => undefined, autoStart: false }}
+                    >
+                      <ChatView
+                        bot={bot}
+                        sidebar={sidebar}
+                        thread={thread}
+                        streamedReplies={harness.streamedReplies}
+                        bubbleColor={PREFERENCES.accent === 'bot' ? bot.color : undefined}
+                        sendKey={PREFERENCES.sendKey}
+                        attachmentUrl={bridge.attachmentUrl}
+                        onOpenFile={(path) => harness.openLibraryItem(bot.id, path)}
+                        onSend={(text, files, quoteSeq) =>
+                          harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                        }
+                        onStopReply={() => harness.stopReply(bot.id)}
+                        onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
+                        thumbUrl={thumbUrl}
+                        viewing={viewing}
+                        drafts={drafts}
+                        island={(decisions) => (
+                          <PhoneTitle bot={bot} bots={sidebar.bots} entries={thread.entries} decisions={decisions} />
+                        )}
+                        isPanelOpen={false}
+                        onTogglePanel={() => setIsPanelOpen(true)}
+                        onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
+                      />
+                    </PlatformContext>
                     <IconButton
                       icon="arrowLeft"
                       label={strings().remote.back}

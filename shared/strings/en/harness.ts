@@ -61,6 +61,61 @@ export const harness: Strings['harness'] = {
     resultClipped: (length, ref) =>
       ` (the conclusion has ${length} characters; open ${ref} with read_history for all of it, reading on as it says)`,
   },
+  butler: {
+    name: 'Platform butler',
+    purpose:
+      'Handles the user’s platform work: who is on the platform and their bots, how delegations are going, sending delegations, nudges. Delegations from colleagues arrive here too: it decides which bot runs them and waits for the user to click Start. A delegation to someone else always asks the user first.',
+    greeting:
+      'Hi, I am the platform butler, set up when the platform plugin was installed. Ask me who is online and their bots, how delegations are going, or to send one. Delegations from colleagues arrive here first.',
+    upgraded:
+      'The platform butler can do more now: ask who is online and their bots, or have it send a delegation (it checks with you first). Delegations from colleagues arrive here too.',
+  },
+  platformTools: {
+    sent: (count) => `Sent (${count})`,
+    received: (count) => `Received (${count})`,
+    butlerHint: 'Nudges are limited: remind_delegation allows one per delegation per hour and errors beyond that',
+    routingHint:
+      'A received delegation that has not started is waiting for the user to click Start: its routing card is in this chat, nothing starts until a bot is picked and Start clicked; decline what cannot be done',
+    directoryEmpty: 'Nobody in the directory matches',
+    directoryHint:
+      'Copy platformBotId into the toBotId of send_delegation as it is; a delegation to someone offline is delivered all the same and handled once they are back; the user is not in the directory',
+    selfDelegation:
+      'This is the user’s own card: a delegation goes to a colleague, not to yourself. To have one of the user’s own bots do something, start it locally instead of through the platform',
+    confirmSend: (to: string, bot: string | null, title: string, instruction: string, hours: number | null) =>
+      `Send a delegation to ${to}${bot ? `’s “${bot}”` : ''}:\nTitle: ${title}\nInstruction: ${instruction}\n${hours ? `Due: within ${hours} hours` : 'Due: no deadline'}\nThey receive it and start once it is sent. Send it?`,
+    confirmSendNext:
+      'Ask the user the confirmation with ask_user as it is (your suggested answer first); once they agree, call this tool again with the same arguments and confirmed=true, otherwise do not send',
+    sentHint:
+      'Progress and the conclusion arrive in the publishing bot’s chat and on the board under Sent; to nudge, use remind_delegation',
+    confirm: (label, id, approve) =>
+      `Confirm: ${label} — target ${id}, action ${approve ? 'approve/enable' : 'decline/disable'}. A management change; it runs once the admin clicks`,
+    confirmNotice: (title) => `Confirm: broadcast the notice "${title}" to everyone. It goes out once the admin clicks`,
+    confirmNext:
+      'Ask the admin the confirmation with ask_user; once they answer, call this tool again with confirmed=true',
+  },
+  platform: {
+    routing: 'The platform butler is routing',
+    confirming: 'Waiting for the receiver to confirm',
+    awaitingShort: 'waiting for the user',
+    awaitingUser:
+      'Your suggestion is noted. Auto-start is off on this computer: the task begins once the user clicks Start on the routing card. Tell the user who you suggest and why, and ask them to click',
+    routingHold:
+      'Nothing listed below runs before the user clicks Start: only advise. Do not do their work for the user, and do not start tasks for them',
+    queued: 'Queued',
+    started: 'Started',
+    routingGone: 'This delegation has been routed already: no call to make',
+    notInList: (botId) =>
+      `${botId} is not among the candidates: give it to the recommended one, or another bot on the list`,
+    uploadFailed: 'Uploading the result file to the platform failed: try again, or put the path into the conclusion',
+    aborted: 'The receiver aborted this delegation',
+    interrupted: 'The receiver’s app restarted and the delegation was cut off',
+    botDeleted: 'The receiver deleted this bot',
+    alreadyStarted: 'This delegation already started, so it cannot be declined; abort it from the board',
+    alreadyDone: 'This delegation already has a conclusion and cannot change',
+    uninstalled: 'The receiver removed the platform plugin, so the delegation was aborted',
+    confirmTimeout:
+      'The sender did not answer (timed out): finish what you can and write what was left undecided into the conclusion',
+  },
   codingAgents: {
     started: (name) => `Handed to ${name}`,
     action: (name, action) => `${name}: ${action}`,

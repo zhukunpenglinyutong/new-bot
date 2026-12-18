@@ -188,6 +188,14 @@ src/        渲染进程（React）。只 import shared。
   | suggestion | Bot 消息下的建议（Entry 的 `suggestions`）：点一下填进输入框、不替用户发，这条消息后面一有内容就不再显示 |
   | selection | 多选：在一条消息上按住（或菜单「多选」）进入，点整行切换、按住拖过连选、Shift 选一段、⌘A 全选、Esc 退出；选中的消息可以一起删除、复制或做成 share card。这时输入框换成底栏（`SelectBar`） |
   | share card | 分享图片：选中的消息排成的一张卡片（`ShareCard`），Bot 色、简洁、深色三种样式，按 3 倍画成 PNG，可复制或保存 |
+  | platform | 平台：私有化部署的服务端（名录 + 信箱 + 资产库 + 台账，`platform/server`，Hono + Drizzle + PostgreSQL），与桌面端「平台协作」插件组成企业协作。org 是数据层租户概念不对用户呈现。见 `docs/platform/` |
+  | plugin / 插件 | 应用里可安装的功能模块，「平台协作」是第一个：安装 = `home/platform.bin` 存在（侧边栏出现「平台」入口 + 预置「平台管家」），卸载 = 删文件并尽力告知平台。v1 是内置模块的可安装呈现，非动态加载 |
+  | license / 许可 | 平台唯一凭据概念：32B 随机，客户端 safeStorage 存 `platform.bin`、服务端只存 sha256、停用即撤销；管理员控制台也凭许可登录 |
+  | exposure / 清单 | 用户暴露给平台的 bot 集合：准入时选定、平台菜单里维护、本地 bot 增删改自动镜像名片；每项含一句话简介与接收标记（isDefaultReceiving） |
+  | Delegation / 委派 | 平台上的跨人任务请求（`shared/platform/delegation.ts`）：pending → accepted（路由箱里等确认，或平台管家路由中）→ running → completed（已交付、等验收，不是终态）→ approved（验收通过）或 closed（关单）；终态（approved/closed/failed/rejected/canceled/expired）不可变。发起方可以把已交付的退回（回到 pending，按原单再跑一轮，最多 `maxReworks` 次），接收方开工前可以转派一次。受理后落地为本地 Task（source 为 platform）；不点名落对方接收 bot。默认不自动开工（`autoStart` 关）：接收方在路由卡上点「开工」（`assignDelegation`）才开始，平台管家的 assign_delegation 只是建议，重启后对账把还开着的放回路由箱（`delegationRouting.ts`）；开工的 Bot 聊天里记一行 `delegation-run`，结论作为 task-result 回到它的聊天（和它自己起的任务一样）；开了自动开工才恢复平台管家路由 60 秒兜底和直达即开工 |
+  | SharedFlow | 共享流程库（`shared/platform/sharedFlow.ts`）：内容按版本不可变，安装 = 复制进 bot 并登记来源版本，更新手动应用，卸载保留本地副本 |
+  | butler / 平台管家 | 装插件附带创建的预置 bot（固定 id `platform-butler`）：查名录（谁在线、谁有哪些 Bot；名录里没有用户自己，发给自己会被拒绝）、查与催办自己的委派、代发委派（每次先用 ask_user 请用户确认，同意了才发出）；同事发来的委派由它接待（路由模式 `butler`）：路由卡进它的聊天，路由工具和待路由清单只给接待方——平台管家，它被删掉时才轮到主 Bot，没装插件时谁也不给；为路由叫醒它的那一轮只有路由工具（`wakeToRoute`），它做不了委派里的事，也没开自动开工时待路由清单前写着「只给建议、不要起任务」；`direct` 模式不经它判断、落在接收 Bot。装完插件它就是发布 Bot（委派的结论回到它的聊天）和接收 Bot（在清单里、标 isDefaultReceiving）；这个接管按版本号每个安装只落一次（`butlerDefaultsVersion`），之后用户改的才算数。预置职责的版本号是 1，开机时换成最新文案；用户定过的（版本 2 起）不动 |
+  | board / 任务板 | 「我发出的 / 我收到的」委派列表页（平台对话框的页签），提供撤回、催办、答复执行中的确认、验收通过、退回、关闭、开工、拒绝、转派、中止 |
   | release | 一个版本的更新记录（`src/settings/releases.ts` 的 `Release`）：版本号、日期、标题、配图或动图的亮点、其他改进，最新的在最前、就是正在运行的版本。设置左下角显示这个版本号，点开是「更新记录」页 |
   | update | 检查更新：装好的应用启动 3 秒后到 GitHub Releases 静默查一次（`electron/updates.ts`），查不到、已是最新都不打扰；有新版本就在窗口右下角弹窗（`UpdatePopup`），用户点「立即更新」才下载，进度显示在弹窗里，下完重启进新版本；点「稍后」就留到设置「更新记录」页标题右边（`UpdateCheck`），那里也能随时手动检查，结果显示在按钮旁边。新版本第一次打开时弹窗说一声更新了什么，每个版本一次。测试版也收后面的测试版，正式版只收正式版 |
 

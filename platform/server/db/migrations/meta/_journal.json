@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796054436858,
+      "tag": "0000_certain_gertrude_yorkes",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796142796895,
+      "tag": "0001_flow-install-unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796487209104,
+      "tag": "0002_lethal_tattoo",
+      "breakpoints": true
+    }
+  ]
+}

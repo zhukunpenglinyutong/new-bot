@@ -1,6 +1,7 @@
 import { MAIN_BOT, PALETTE, secretary } from '../../shared/bot'
 import type { BotModels, Entry, PanelData } from '../../shared/bridge'
 import { DEEPSEEK_MODEL, type ModelServicesView } from '../../shared/modelServices'
+import type { DevicesView } from '../../shared/devices'
 import { dutyOf } from '../../shared/duty'
 import type { Flow } from '../../shared/flow'
 import type { SidebarState } from '../../shared/sidebar'
@@ -180,7 +181,26 @@ export const DEMO_LEARNED_FLOW: Omit<Flow, 'id' | 'updatedAt'> = {
 }
 
 /** What a bot's panel shows of its models while it chats on the main one. */
-export const DEMO_BOT_MODELS: BotModels = { main: DEEPSEEK_MODEL, chat: null, tasks: null }
+const DEMO_BOT_MODELS: BotModels = { main: DEEPSEEK_MODEL, chat: null, tasks: null }
+
+/** A bot with nothing on: what its panel opens to. */
+export const EMPTY_PANEL: PanelData = {
+  duty: dutyOf(''),
+  routines: [],
+  flows: [],
+  skills: [],
+  miniApps: [],
+  library: [],
+  tasks: [],
+  models: DEMO_BOT_MODELS,
+}
+
+/** 设备页关着时的样子，和开着时会看到的设备。 */
+export const DEMO_DEVICES_OFF: DevicesView = { isLanOn: false, address: null, error: null, devices: [] }
+export const DEMO_DEVICES: DevicesView['devices'] = [
+  { id: 'demo-iphone', name: 'iPhone', kind: 'phone', isOnline: true, lastSeenAt: Date.now() },
+  { id: 'demo-ipad', name: 'iPad', kind: 'tablet', isOnline: false, lastSeenAt: Date.now() - 26 * 60 * 60_000 },
+]
 
 export const DEMO_PANELS: Record<string, PanelData> = {
   release: {

@@ -48,6 +48,25 @@ export function toMessages(
             content: `（${e.isRoutine ? '例行任务' : '任务'}「${e.title}」[${e.taskId}] ${e.status === 'done' ? '完成了' : '失败了'}，这是任务交回的结论，不是用户发的；过程从 ${e.taskId}#1 开始，可以用 read_history 打开）\n${e.text}`,
           },
         ]
+      case 'delegation-request': {
+        const candidates = e.candidates.map((candidate) => `${candidate.name}[${candidate.botId}]`).join('、')
+        const rework = e.round
+          ? `这是发起方退回后的第 ${e.round} 轮：上一轮的结论是「${shorten(e.lastResult ?? '')}」，退回说明：「${e.reworkNote ?? ''}」。`
+          : ''
+        return [
+          {
+            role: 'user',
+            content: `（系统记录，不是用户发的）一件平台委派到了，等你接待：来自平台同事「${e.fromUserName}」的「${e.title}」——${e.instruction}${e.deadlineAt ? `；对方要求 ${new Date(e.deadlineAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })} 前完成` : ''}。${rework}推荐 ${e.recommendedBotName}[${e.recommendedBotId}]${e.attachments?.length ? `；附件：${e.attachments.join('、')}` : ''}。用 assign_delegation(botId) 说出你的建议（采纳推荐，或从清单内另指定，候选：${candidates || '无'}），做不了的用 reject_delegation(reason) 拒绝并说清原因。开不开工、交给谁，由用户在路由卡上决定：这台电脑开了自动开工，你的分派才直接生效（60 秒内不决定就按推荐的开工）；没开时它只是建议，委派里的事不要替用户做。`,
+          },
+        ]
+      }
+      case 'delegation-run':
+        return [
+          {
+            role: 'user',
+            content: `（系统记录，不是用户发的）平台同事「${e.fromUserName}」的委派「${e.title}」交给了你，作为后台任务执行（过程记在 ${e.taskId}#1 起）；做完的结论会回给对方，也会回到这段聊天。`,
+          },
+        ]
       case 'skill-answer': {
         const target = e.botId === transcriptId ? '你' : `「${state.bots[e.botId]?.name ?? e.botId}」[${e.botId}]`
         return [{ role: 'user', content: `（系统记录，不是用户发的）用户${skillAnswerNote(e, target)}` }]
@@ -75,6 +94,10 @@ export function entryText(entry: Entry): string {
   switch (entry.kind) {
     case 'tool':
       return toolNote(entry)
+    case 'delegation-request':
+      return `平台委派「${entry.title}」（来自 ${entry.fromUserName}）到了，等你接待${entry.round ? `（返工第 ${entry.round} 轮）` : ''}`
+    case 'delegation-run':
+      return `平台同事「${entry.fromUserName}」的委派「${entry.title}」交给了你，作为后台任务执行`
     case 'skill-answer':
       return skillAnswerNote(entry, ` ${entry.botId}`)
     case 'duty-answer':
@@ -140,6 +163,9 @@ export function speaker(entry: Entry, state: HarnessState, botName: string): str
       return botName
     case 'from-bot':
       return `委托自 ${state.bots[entry.from]?.name ?? entry.from}`
+    case 'delegation-request':
+    case 'delegation-run':
+      return `平台委派「${entry.title}」`
     case 'routine':
       return `例行任务「${entry.name}」`
     case 'task-result':
