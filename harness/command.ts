@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import { loginShellPath } from './loginShellEnv'
 import { clip } from './textWindow'
 
@@ -19,7 +21,24 @@ const WINDOWS_ENV_NAMES = [
   'PROGRAMDATA',
 ]
 
-/** Runs a shell command in `cwd` and returns what it printed, stdout and stderr interleaved as a terminal shows them; a non-zero exit or running past `timeoutMs` throws. */
+/** Where a Git for Windows install keeps bash: commands arrive in POSIX syntax (`;`, `$!`, `>&2`), which cmd.exe swallows or mangles. */
+const WINDOWS_BASH_CANDIDATES = [
+  ['ProgramFiles', 'Git', 'bin', 'bash.exe'],
+  ['ProgramFiles(x86)', 'Git', 'bin', 'bash.exe'],
+  ['LOCALAPPDATA', 'Programs', 'Git', 'bin', 'bash.exe'],
+]
+
+function windowsBash(): string | undefined {
+  for (const [envName, ...parts] of WINDOWS_BASH_CANDIDATES) {
+    const root = process.env[envName]
+    if (!root) continue
+    const bash = path.join(root, ...parts)
+    if (fs.existsSync(bash)) return bash
+  }
+  return undefined
+}
+
+/** Runs a shell command in `cwd` and returns what it printed, stdout and stderr interleaved as a terminal shows them; a non-zero exit or running past `timeoutMs` throws. On Windows it runs bash when Git for Windows is installed, cmd.exe otherwise. */
 export async function runCommand(
   command: string,
   cwd: string,
@@ -34,7 +53,7 @@ export async function runCommand(
   return new Promise((resolve, reject) => {
     const child = spawn(command, {
       cwd,
-      shell: true,
+      shell: (IS_WINDOWS && windowsBash()) || true,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...commandEnv(), ...(shellPath ? { PATH: shellPath } : {}) },
       detached: !IS_WINDOWS, // makes it a process group leader on POSIX: killing the group reaches what it started

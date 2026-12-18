@@ -73,7 +73,8 @@ it('opens the file URL in an old reply from the migrated library after the old h
   const previous = path.join(home, 'data', 'library')
   fs.writeFileSync(home, 'retired')
   const migrated = createWorkspace(workspace.root, previous)
-  const relative = path.join('notes', '周报 1.md')
+  // the library's own separator, not the platform's: paths read back out of it keep `/` on every platform
+  const relative = 'notes/周报 1.md'
   migrated.write(relative, '迁移后的周报')
   const link = pathToFileURL(path.join(previous, relative))
   const file = readLibraryFile(migrated, decodeURIComponent(link.pathname))

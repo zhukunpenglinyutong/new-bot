@@ -150,7 +150,8 @@ describe('a GitHub link', () => {
     const top = `skills-${COMMIT}`
     writeTree(path.join(dir, top), files)
     const archive = path.join(dir, 'repo.tar.gz')
-    execFileSync('tar', ['-czf', archive, '-C', dir, top], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
+    // cwd + a bare name: GNU tar would read `C:\...` as the host of a remote archive
+    execFileSync('tar', ['-czf', 'repo.tar.gz', top], { cwd: dir, env: { ...process.env, COPYFILE_DISABLE: '1' } })
     const fetchMock = vi.fn(async () => new Response(fs.readFileSync(archive)))
     vi.stubGlobal('fetch', fetchMock)
     return fetchMock
