@@ -13,6 +13,7 @@ import type { ModelChoice } from '../shared/modelServices'
 import { newId } from '../shared/newId'
 import { withTaskCard } from '../shared/taskCard'
 import { saveAttachments } from './attachments'
+import { BUTLER_ID, createButler } from './butler'
 import { chatTools } from './chatTools'
 import { describeContext, GUESSED_TOKENS_PER_CHAR, withMeasure } from './context'
 import { describeError, NoKeyError } from './describeError'
@@ -98,6 +99,15 @@ export function createHarness(options: HarnessOptions) {
     )
     store.appendTurn(botId, runId, recovered)
   }
+  const butler = createButler({
+    store,
+    emit,
+    onRemoved: () => {
+      replies.get(BUTLER_ID)?.stop.abort()
+      batches.delete(BUTLER_ID)
+      tasks.stopDeleted()
+    },
+  })
   const tokensPerChar = new Map<string, number>() // per bot, from the API's count of its last turn
   const lineOf = (entry: Entry, botName: string) => `${speaker(entry, store.get(), botName)}：${entryText(entry)}`
 
@@ -387,6 +397,9 @@ export function createHarness(options: HarnessOptions) {
     },
     startWaitingTasks: tasks.startWaiting,
     stopAllTasks: tasks.stopAll,
+    /** 平台管家：装插件时创建，卸载时移除；预置职责跟着版本走，开机时把没被用户定过的那份换成最新文案。 */
+    createButler: butler.create,
+    removeButler: butler.remove,
     botModels,
     /** The main model or the accounts changed: every bot's panel shows what it runs on now. */
     modelsChanged() {

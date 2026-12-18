@@ -49,6 +49,7 @@ function notifier() {
     window: () => window,
     botName: (botId) => (botId === 'chief' ? 'CEO' : botId),
     onOpen: (botId) => opened.push(botId),
+    onOpenPlatform: () => undefined,
   })
 }
 

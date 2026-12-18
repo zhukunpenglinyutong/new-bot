@@ -32,6 +32,7 @@ let win: BrowserWindow | null = null
 let tray: Tray | null = null // an unreferenced Tray is garbage-collected and its icon disappears
 let lan: LanAccess | null = null // set once the handlers it serves to devices exist
 let isQuitting = false
+let resendPlatform: (() => void) | null = null // registerIpc 装配好平台域之后才有值
 let releaseHome: (() => void) | null = null
 let stopTasks: (() => void) | null = null
 
@@ -84,6 +85,7 @@ function registerIpc(home: string, dataDir: string, store: Store, previousLibrar
   lan = access
   app.on('will-quit', access.close)
   void access.start()
+  resendPlatform = core.resendPlatform
 }
 
 function serveAttachments(workspace: Workspace) {
@@ -211,6 +213,8 @@ function createWindow(hasMigrated = false) {
     e.preventDefault()
     openOutside(url)
   })
+  // 渲染层订阅晚于事件发的话会永远停在旧状态（平台的「已连接」就是一例）：加载完成后主进程把平台域的缓存快照重发一遍
+  win.webContents.on('did-finish-load', () => resendPlatform?.())
   void loadPage(win, hasMigrated ? 'migrated' : '')
   return win
 }

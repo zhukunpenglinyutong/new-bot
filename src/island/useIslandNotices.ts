@@ -20,6 +20,7 @@ export function useIslandNotices() {
     onTrace: (botId: string, activeId: string, trace: Trace, before: Trace | undefined) =>
       dispatch({ kind: 'trace', botId, activeId, trace, before }),
     seen: (botId: string) => dispatch({ kind: 'seen', botId }),
+    onPlatform: (text: string) => dispatch({ kind: 'platform', text }),
     dismiss: (id: number) => dispatch({ kind: 'dismiss', id }),
   }
 }

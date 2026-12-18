@@ -30,6 +30,8 @@ import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Onboarding } from './onboarding/Onboarding'
+import { PlatformDialog } from './platform/PlatformDialog'
+import { noticeText } from '../shared/platform/view'
 import { Preferences } from './preferences'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { UpdatePopup } from './settings/UpdatePopup'
@@ -102,6 +104,15 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const theme = useDocumentTheme(preferences.theme)
   const activity = useBotActivities()
   const notices = useIslandNotices()
+  const [platformOpen, setPlatformOpen] = useState(false)
+
+  const openPlatform = () => {
+    setPlatformOpen(true)
+    harness.platform.dispatch({ kind: 'platform-read' })
+    // 名录只在首次连上时拉过；打开对话框时补一次新的，避免错过事件后一直显示旧缓存
+    void harness.platform.refresh()
+    void harness.platform.loadDirectory().catch(() => undefined)
+  }
 
   const bots = sidebar.bots
   const bot = bots.find((candidate) => candidate.id === botId) ?? bots[0] // falls back if the selected bot was deleted; the main bot always exists
@@ -146,6 +157,9 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     onRoutines: (_id, routineIds, before) => {
       if (routineIds.some((routineId) => !before.includes(routineId))) guide.complete('routine')
     },
+    onBotDeleted: (id) => setSidebar((state) => forgetBot(state, id)),
+    onOpenPlatform: openPlatform,
+    onPlatformNotice: (notice) => notices.onPlatform(noticeText(notice)),
   })
   const settings = useSettings(bridge, !needsOnboarding, harness.reportFailure)
   const guide = useGuide({
@@ -240,6 +254,11 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   }}
                   mainBadge={guide.isOn && <GuideCount done={guide.guide.done.length} />}
                   newBotName={guide.active === 'hire' ? strings().guide.newBotName : undefined}
+                  platformEntry={{
+                    installed: harness.platform.state.view?.isInstalled === true,
+                    unread: harness.platform.state.unread,
+                  }}
+                  onOpenPlatform={openPlatform}
                 />
                 {isGuidePage ? (
                   <GuidePage
@@ -478,6 +497,18 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <AnimatePresence>
                 {settings.pairing && (
                   <PairingDialog key={settings.pairing.id} request={settings.pairing} bridge={bridge} />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {platformOpen && onboarding === null && (
+                  <PlatformDialog
+                    platform={harness.platform}
+                    bots={bots}
+                    bioOf={(botId) => harness.thread(botId).panel.duty.purpose}
+                    hasModel={settings.modelServices?.chat != null}
+                    onOpenBot={openBot}
+                    onClose={() => setPlatformOpen(false)}
+                  />
                 )}
               </AnimatePresence>
             </SkillsContext>

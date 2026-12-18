@@ -61,6 +61,15 @@ export const harness: Strings['harness'] = {
     resultClipped: (length, ref) =>
       ` (the conclusion has ${length} characters; open ${ref} with read_history for all of it, reading on as it says)`,
   },
+  butler: {
+    name: 'Platform butler',
+    purpose:
+      'Handles the user’s platform work: who is on the platform and their bots, how delegations are going, sending delegations, nudges. Delegations from colleagues arrive here too: it decides which bot runs them and waits for the user to click Start. A delegation to someone else always asks the user first.',
+    greeting:
+      'Hi, I am the platform butler, set up when the platform plugin was installed. Ask me who is online and their bots, how delegations are going, or to send one. Delegations from colleagues arrive here first.',
+    upgraded:
+      'The platform butler can do more now: ask who is online and their bots, or have it send a delegation (it checks with you first). Delegations from colleagues arrive here too.',
+  },
   codingAgents: {
     started: (name) => `Handed to ${name}`,
     action: (name, action) => `${name}: ${action}`,

@@ -13,6 +13,7 @@ coverage
 .ccgui
 .claude/settings.local.json
 .DS_Store
+.idea
 *.log
 
 # design drafts, kept local
@@ -21,3 +22,11 @@ design/
 # README illustration sources that docs/illustrations/_scene.mjs and _pages.mjs regenerate
 docs/illustrations/shots/
 docs/illustrations/*.html
+dist-platform/
+platform-data/
+platform/server/console/dist/
+
+# 本地脚本与实例目录（不进库）
+.sim/
+platform-data-test/
+.tmp/

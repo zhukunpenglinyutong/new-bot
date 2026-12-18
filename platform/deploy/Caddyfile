@@ -1,0 +1,11 @@
+# TLS 自动证书；SSE 透传（不缓冲）。
+{$PLATFORM_DOMAIN:localhost} {
+	handle /v1/events* {
+		reverse_proxy platform:8787 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy platform:8787
+	}
+}

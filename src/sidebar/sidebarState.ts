@@ -177,10 +177,24 @@ export function restoreBot(state: SidebarState, id: string): SidebarState {
   return createBot(rest, { ...dismissed.bot, section })
 }
 
-/** Drops a bot from the recycle bin after the harness deleted its data. */
+/** Drops every trace of a bot whose data the harness deleted: from the sidebar and the recycle bin alike. */
 export function forgetBot(state: SidebarState, id: string): SidebarState {
-  const dismissed = state.dismissed.some(({ bot }) => bot.id === id)
-  return dismissed ? { ...state, dismissed: state.dismissed.filter(({ bot }) => bot.id !== id) } : state
+  const known = state.bots.some((candidate) => candidate.id === id) || state.dismissed.some(({ bot }) => bot.id === id)
+  if (!known || id === MAIN_BOT_ID) return state
+  const { [id]: _sectionId, ...placement } = state.placement
+  const { [id]: _unread, ...unread } = state.unread
+  const { [id]: _seenAt, ...seenAt } = state.seenAt
+  const drop = (list: string[]) => list.filter((x) => x !== id)
+  return {
+    ...state,
+    bots: state.bots.filter((candidate) => candidate.id !== id),
+    placement,
+    pinned: drop(state.pinned),
+    hidden: drop(state.hidden),
+    unread,
+    seenAt,
+    dismissed: state.dismissed.filter(({ bot }) => bot.id !== id),
+  }
 }
 
 const DAY_MS = 86_400_000

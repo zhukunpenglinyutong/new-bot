@@ -7,6 +7,7 @@ import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '..
 import type { ModelServicesView } from '../shared/modelServices'
 import type { UsageView } from '../shared/usage'
 import { App } from './App'
+import { EMPTY_PLATFORM_VIEW } from './platform/platformState'
 import { DEMO_SIDEBAR } from './demo/demoData'
 import { renderDemoApp } from './demo/renderDemoApp'
 import { RELEASES } from './settings/releases'
@@ -158,6 +159,7 @@ const NO_MODELS = { main: null, chat: null, tasks: null }
 function fakeBridge(hasModel = true): AppBridge {
   return {
     isMac: false,
+    ...platformStubs(),
     getLanguage: vi.fn(async () => 'zh' as const),
     setLanguage: vi.fn(async () => {}),
     getOkrMode: vi.fn(async () => false),
@@ -1891,4 +1893,56 @@ describe('新手指引', () => {
     expect(screen.queryByRole('button', { name: /^新手指引/ })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
   })
+})
+
+const platformStubs = () => ({
+  getPlatform: vi.fn(async () => EMPTY_PLATFORM_VIEW()),
+  installPlatform: vi.fn(async () => EMPTY_PLATFORM_VIEW()),
+  uninstallPlatform: vi.fn(async () => undefined),
+  applyPlatform: vi.fn(async () => EMPTY_PLATFORM_VIEW()),
+  setExposure: vi.fn(async () => EMPTY_PLATFORM_VIEW()),
+  setPlatformPrefs: vi.fn(async () => EMPTY_PLATFORM_VIEW()),
+  getDirectory: vi.fn(async () => ({ users: [] })),
+  getBoard: vi.fn(async () => ({ sent: [], received: [] })),
+  sendDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  cancelDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  approveDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  reworkDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  closeDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  relayDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  answerDelegationConfirmation: vi.fn(async () => undefined),
+  remindDelegation: vi.fn(async () => undefined),
+  rejectDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  stopDelegation: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  assignDelegation: vi.fn(async () => undefined),
+  getSharedFlows: vi.fn(async () => []),
+  getSharedFlow: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  publishSharedFlow: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  installSharedFlow: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  uninstallSharedFlow: vi.fn(async () => {
+    throw new Error('demo')
+  }),
+  updateSharedFlow: vi.fn(async () => undefined),
 })

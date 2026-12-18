@@ -61,6 +61,12 @@ export type ThreadEvent =
           | 'pairing'
           | 'update-progress'
           | 'update-error'
+          | 'bot-deleted'
+          // 平台域有自己的 reducer（src/platform/platformState.ts），不进 Thread
+          | 'platform'
+          | 'platform-notice'
+          | 'directory'
+          | 'open-platform'
           | 'backup'
       }
     >

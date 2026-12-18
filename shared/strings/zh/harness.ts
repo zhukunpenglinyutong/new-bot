@@ -53,6 +53,15 @@ export const harness = {
     resultClipped: (length: number, ref: string) =>
       `（结论共 ${length} 字，全文用 read_history 打开 ${ref}，按提示续读）`,
   },
+  butler: {
+    name: '平台管家',
+    purpose:
+      '替用户打理平台协作：查平台上的人和 Bot、查委派的进展、代发委派、催办；同事发来的委派也由它接待，判断交给哪个 Bot，等用户点「开工」。发给别人的委派一定先请用户确认。',
+    greeting:
+      '你好，我是平台管家：装平台协作插件时给你配的。平台上谁在线、谁有什么 Bot、委派进展如何、要给谁发任务，直接跟我说；同事发来的委派也会先到我这里。',
+    upgraded:
+      '平台管家升级了：现在可以问我平台上谁在线、谁有哪些 Bot，也可以直接让我发委派（发出前会先请你确认）；同事发来的委派也改由我接待。',
+  },
   codingAgents: {
     started: (name: string) => `交给 ${name}`,
     action: (name: string, action: string) => `${name}：${action}`,

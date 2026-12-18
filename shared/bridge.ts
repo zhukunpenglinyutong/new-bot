@@ -11,6 +11,9 @@ import type { Limits } from './limits'
 import type { Language } from './language'
 import type { MiniApp } from './miniApp'
 import type { AccountInput, AccountUse, ModelChoice, ModelServicesView } from './modelServices'
+import type { DirectoryView } from './platform/directory'
+import type { ExposureItem } from './platform/exposure'
+import type { PlatformNotice, PlatformView } from './platform/view'
 import type { SidebarState } from './sidebar'
 import type { SkillFileView, SkillOffer, SkillRef, SkillUploadKind, SkillView } from './skill'
 import type { TaskAgent, TaskProcess } from './taskProcess'
@@ -131,6 +134,14 @@ export interface AppBridge {
   answerPairing: (requestId: string, code: string | null) => Promise<void> // the code on the device's screen; null turns it away
   checkForUpdate: () => Promise<UpdateCheck> // asks GitHub Releases; throws a readable reason when it cannot
   installUpdate: () => Promise<void> // downloads what the last check found, reporting update-progress, then restarts into it
+  // 平台协作插件：安装后才有后面这些；未安装时应用与个人版完全一致
+  getPlatform: () => Promise<PlatformView>
+  installPlatform: () => Promise<PlatformView> // the sidebar grows the 平台 menu; admission comes next
+  uninstallPlatform: () => Promise<void> // clears platform.bin and cache, tells the platform best effort
+  applyPlatform: (input: PlatformApplyInput) => Promise<PlatformView> // files the admission application; polls while waiting
+  setPlatformPrefs: (prefs: PlatformPrefs) => Promise<PlatformView>
+  setExposure: (items: ExposureItem[]) => Promise<PlatformView> // the whole list, re-synced as a diff
+  getDirectory: () => Promise<DirectoryView>
   onEvent: (cb: (e: HarnessEvent) => void) => () => void
 }
 
@@ -238,6 +249,7 @@ export type HarnessEvent =
   | { kind: 'bot-renamed'; botId: string; name: string }
   | { kind: 'bot-moved'; botId: string; section?: SectionByName } // absent: back to the ungrouped one
   | { kind: 'bot-dismissed'; botId: string } // the sidebar lets it go, to be restored in the settings for a while
+  | { kind: 'bot-deleted'; botId: string } // the harness removed the bot with its data: the sidebar must drop every trace, or syncing it back would resurrect it
   | { kind: 'routines'; botId: string; routines: RoutineView[] }
   | { kind: 'flows'; botId: string; flows: Flow[] }
   | { kind: 'duty'; botId: string; duty: Duty }
@@ -261,6 +273,11 @@ export type HarnessEvent =
   | { kind: 'pairing'; request: PairingRequest | null } // a device asks to be let in; null once answered or expired
   | { kind: 'update-progress'; percent: number; transferredBytes: number; totalBytes: number } // installUpdate downloading
   | { kind: 'update-error'; message: string } // electron-updater gave up: after installUpdate answered, nothing else says so
+  // 平台协作域：view 是连接与设置的全量快照，notice 走岛通知与系统通知，名录是缓存好的列表
+  | { kind: 'platform'; view: PlatformView }
+  | { kind: 'platform-notice'; notice: PlatformNotice }
+  | { kind: 'directory'; directory: DirectoryView }
+  | { kind: 'open-platform' } // a system notification about the platform was clicked
 
 /** What GitHub Releases has: its newest version, and whether that is newer than the one running. */
 export interface UpdateCheck {
@@ -333,6 +350,25 @@ export interface TaskView {
   model?: string // what it is set to run on; undefined: the main model
   failureReason?: string // why it failed, when it did
   amendments?: z.infer<typeof TaskAmendment>[]
+}
+
+/** 准入向导一次带齐的东西：地址、名字、清单、接收 bot。 */
+interface PlatformApplyInput {
+  serverUrl: string
+  platformUsername: string
+  bots: { localBotId: string; bio: string; isDefaultReceiving: boolean }[]
+  receivingBotId: string
+}
+
+/** 本机才知道的平台偏好：发布 bot、路由模式、管理 bot、用量上报（平台不感知发布 bot）。 */
+export interface PlatformPrefs {
+  receivingBotId?: string | null
+  publishingBotId?: string | null
+  routingMode?: 'butler' | 'direct'
+  autoStart?: boolean
+  adminBotId?: string | null
+  butlerBotId?: string | null
+  usageReport?: boolean
 }
 
 /** The models a bot works with, for its panel: shown there, changed only by asking the bot in its chat. */
