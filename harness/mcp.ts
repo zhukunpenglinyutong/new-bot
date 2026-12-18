@@ -319,10 +319,10 @@ const withPath = (shellPath: string | undefined): Record<string, string> => (she
 const toolName = (server: string, tool: string) => `${server}__${tool}`.replace(/[^\w-]/g, '_').slice(0, TOOL_NAME_MAX)
 
 function failed(name: string, error: unknown): Connection {
-  const message =
-    error instanceof Error && 'code' in error && error.code === 'ENOENT'
-      ? strings().harness.mcp.commandNotFound
-      : messageOf(error)
+  // cross-spawn retries a missing command through cmd.exe on Windows, so the miss arrives as a client closed before the handshake
+  const isNotStarted =
+    error instanceof Error && (('code' in error && error.code === 'ENOENT') || error.message.includes('closed client'))
+  const message = isNotStarted ? strings().harness.mcp.commandNotFound : messageOf(error)
   return { status: { kind: 'failed', name, message }, tools: {}, close: async () => {} }
 }
 
