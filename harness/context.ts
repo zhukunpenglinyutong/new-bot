@@ -72,6 +72,8 @@ const NO_ENTRIES: ContextView['transcript']['counts'] = {
   user: 0,
   bot: 0,
   'from-bot': 0,
+  'delegation-request': 0,
+  'delegation-run': 0,
   routine: 0,
   'task-result': 0,
   'skill-answer': 0,

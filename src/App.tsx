@@ -22,14 +22,18 @@ import { GuideOverlay } from './guide/GuideOverlay'
 import { GuidePage } from './guide/GuidePage'
 import { GuideCount, GuideTabs } from './guide/GuideTabs'
 import { useGuide } from './guide/useGuide'
-import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
-import { LibraryDialog } from './library/LibraryDialog'
+import { LibraryDialogHost } from './library/LibraryDialogHost'
 import { MiniAppHost } from './miniApp/MiniAppHost'
 import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Onboarding } from './onboarding/Onboarding'
+import { PlatformContext, platformContextValue } from './platform/PlatformContext'
+import { PlatformDialogHost } from './platform/PlatformDialogHost'
+import { platformEntryOf } from './platform/platformState'
+import { ChatIsland } from './island/ChatIsland'
+import { noticeText } from '../shared/platform/view'
 import { Preferences } from './preferences'
 import { SettingsDialog } from './settings/SettingsDialog'
 import { UpdatePopup } from './settings/UpdatePopup'
@@ -102,6 +106,13 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const theme = useDocumentTheme(preferences.theme)
   const activity = useBotActivities()
   const notices = useIslandNotices()
+  const [platformOpen, setPlatformOpen] = useState(false)
+
+  const openPlatform = () => {
+    setPlatformOpen(true)
+    harness.platform.dispatch({ kind: 'platform-read' })
+    void harness.platform.refreshAll()
+  }
 
   const bots = sidebar.bots
   const bot = bots.find((candidate) => candidate.id === botId) ?? bots[0] // falls back if the selected bot was deleted; the main bot always exists
@@ -134,6 +145,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
       const at = Date.now() // outside the updater so StrictMode replays stay pure
       setSidebar((state) => dismissBot(state, id, at))
     },
+    onBotDeleted: (id) => setSidebar((state) => forgetBot(state, id)),
     onEntry: (id, entry, before) => {
       if (entry.kind === 'bot' && (id !== bot.id || !document.hasFocus())) setSidebar((state) => addUnread(state, id))
       notices.onEntry(id, bot.id, entry, before, preferences.isDebug, asleepOf(id, harness.thread(id), entry.at))
@@ -146,6 +158,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     onRoutines: (_id, routineIds, before) => {
       if (routineIds.some((routineId) => !before.includes(routineId))) guide.complete('routine')
     },
+    onOpenPlatform: openPlatform,
+    onPlatformNotice: (notice) => notices.onPlatform(noticeText(notice)),
   })
   const settings = useSettings(bridge, !needsOnboarding, harness.reportFailure)
   const guide = useGuide({
@@ -240,6 +254,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   }}
                   mainBadge={guide.isOn && <GuideCount done={guide.guide.done.length} />}
                   newBotName={guide.active === 'hire' ? strings().guide.newBotName : undefined}
+                  platformEntry={platformEntryOf(harness.platform.state)}
+                  onOpenPlatform={openPlatform}
                 />
                 {isGuidePage ? (
                   <GuidePage
@@ -252,65 +268,58 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     onGraduate={guide.graduate}
                   />
                 ) : (
-                  <ChatView
-                    header={guideTabs}
-                    bot={bot}
-                    sidebar={sidebar}
-                    thread={thread}
-                    focus={
-                      focusedMessage?.botId === bot.id
-                        ? { seq: focusedMessage.seq, query: focusedMessage.query, nonce: focusedMessage.nonce }
-                        : undefined
-                    }
-                    streamedReplies={harness.streamedReplies}
-                    bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
-                    sendKey={preferences.sendKey}
-                    attachmentUrl={bridge.attachmentUrl}
-                    onOpenFile={(path) => openLibraryFile(bot.id, path)}
-                    onSend={(text, files, quoteSeq) => {
-                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
-                      if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
-                      return isSent
-                    }}
-                    onStopReply={() => harness.stopReply(bot.id)}
-                    onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
-                    thumbUrl={thumbUrl}
-                    viewing={viewing}
-                    drafts={drafts}
-                    island={(decisions) => (
-                      <BotIsland
-                        bot={bot}
-                        bots={bots}
-                        entries={thread.entries}
-                        tasks={thread.panel.tasks}
-                        processes={thread.processes}
-                        flows={thread.panel.flows}
-                        isBusy={Boolean(thread.progress)}
-                        isDebug={preferences.isDebug}
-                        context={thread.context}
-                        traces={thread.traces}
-                        notice={notices.current}
-                        onDismissNotice={notices.dismiss}
-                        onDebugChange={(isDebug) => setPreferences((current) => ({ ...current, isDebug }))}
-                        decisions={decisions}
-                        accent={preferences.accent === 'bot' ? bot.color : undefined}
-                        onAnswerDuty={(offer, isAccepted, isReviewOn) =>
-                          bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
-                        }
-                        onOpen={() => guide.complete('island')}
-                      />
-                    )}
-                    isPanelOpen={panelOpen}
-                    onTogglePanel={() => {
-                      if (!panelOpen) guide.seeTab(panelNav.tab)
-                      setPanelOpen((isOpen) => !isOpen)
-                    }}
-                    onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
-                    onUploadSkill={(kind) => {
-                      panelNav.openSkills()
-                      void skillUpload?.pick(kind)
-                    }}
-                  />
+                  <PlatformContext value={platformContextValue(harness.platform, bridge)}>
+                    <ChatView
+                      header={guideTabs}
+                      bot={bot}
+                      sidebar={sidebar}
+                      thread={thread}
+                      focus={
+                        focusedMessage?.botId === bot.id
+                          ? { seq: focusedMessage.seq, query: focusedMessage.query, nonce: focusedMessage.nonce }
+                          : undefined
+                      }
+                      streamedReplies={harness.streamedReplies}
+                      bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
+                      sendKey={preferences.sendKey}
+                      attachmentUrl={bridge.attachmentUrl}
+                      onOpenFile={(path) => openLibraryFile(bot.id, path)}
+                      onSend={(text, files, quoteSeq) => {
+                        const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                        if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
+                        return isSent
+                      }}
+                      onStopReply={() => harness.stopReply(bot.id)}
+                      onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
+                      thumbUrl={thumbUrl}
+                      viewing={viewing}
+                      drafts={drafts}
+                      island={(decisions) => (
+                        <ChatIsland
+                          bot={bot}
+                          bots={bots}
+                          thread={thread}
+                          notices={notices}
+                          preferences={preferences}
+                          onPreferencesChange={setPreferences}
+                          decisions={decisions}
+                          onOpenPlatform={openPlatform}
+                          bridge={bridge}
+                          onOpen={() => guide.complete('island')}
+                        />
+                      )}
+                      isPanelOpen={panelOpen}
+                      onTogglePanel={() => {
+                        if (!panelOpen) guide.seeTab(panelNav.tab)
+                        setPanelOpen((isOpen) => !isOpen)
+                      }}
+                      onIgnoreAsk={(seq, isIgnored) => harness.ignoreAsk(bot.id, seq, isIgnored)}
+                      onUploadSkill={(kind) => {
+                        panelNav.openSkills()
+                        void skillUpload?.pick(kind)
+                      }}
+                    />
+                  </PlatformContext>
                 )}
                 <PanelFrame
                   isOpen={panelOpen && !isGuidePage}
@@ -369,22 +378,14 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   />
                 )}
               </AnimatePresence>
-              <AnimatePresence>
-                {libraryFile && (
-                  <LibraryDialog
-                    botId={libraryFile.botId}
-                    botName={bots.find((candidate) => candidate.id === libraryFile.botId)?.name ?? libraryFile.botId}
-                    library={harness.thread(libraryFile.botId).panel.library}
-                    path={libraryFile.path}
-                    reader={bridge}
-                    onAsk={(text) => {
-                      setLibraryFile(null)
-                      fill(libraryFile.botId, text)
-                    }}
-                    onClose={() => setLibraryFile(null)}
-                  />
-                )}
-              </AnimatePresence>
+              <LibraryDialogHost
+                file={libraryFile}
+                bridge={bridge}
+                threadOf={harness.thread}
+                botName={(id) => bots.find((candidate) => candidate.id === id)?.name ?? id}
+                onAsk={fill}
+                onClose={() => setLibraryFile(null)}
+              />
               <MiniAppHost
                 runs={miniAppRunsState}
                 dispatch={dispatchMiniAppRuns}
@@ -480,6 +481,16 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   <PairingDialog key={settings.pairing.id} request={settings.pairing} bridge={bridge} />
                 )}
               </AnimatePresence>
+              <PlatformDialogHost
+                isOpen={platformOpen && onboarding === null}
+                bridge={bridge}
+                platform={harness.platform}
+                bots={bots}
+                threadOf={harness.thread}
+                hasModel={settings.modelServices?.chat != null}
+                onOpenBot={openBot}
+                onClose={() => setPlatformOpen(false)}
+              />
             </SkillsContext>
           </TasksContext>
         </NavigationContext>

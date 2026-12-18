@@ -1,9 +1,9 @@
 import { MAIN_BOT_ID, secretary } from '../../shared/bot'
+import { EMPTY_PLATFORM_VIEW } from '../platform/platformState'
 import {
   type Entry,
   isUnfinished,
   type HarnessEvent,
-  type PanelData,
   type Quote,
   type AppBridge,
   type TaskView,
@@ -20,12 +20,14 @@ import type { SidebarState } from '../../shared/sidebar'
 import type { Price } from '../../shared/usage'
 import { browserLanguage, saveBrowserLanguage } from '../browserLanguage'
 import {
-  DEMO_BOT_MODELS,
+  DEMO_DEVICES,
+  DEMO_DEVICES_OFF,
   DEMO_LEARNED_FLOW,
   DEMO_MODEL_SERVICES,
   DEMO_MODELS,
   DEMO_PANELS,
   DEMO_TRANSCRIPTS,
+  EMPTY_PANEL,
 } from './demoData'
 import { DEMO_REVIEW_ROUTINE, demoDutyPlan, demoOkr } from './demoDuty'
 import { demoBackup } from './demoBackup'
@@ -38,7 +40,7 @@ import { demoSearchChats } from './demoSearch'
 import { DEMO_SKILL_FILES, demoOffer, demoSkills, demoUpload } from './demoSkills'
 import { demoUsage } from './demoUsage'
 import { pendingDecisions, questionForAnswer, quotedText } from '../../shared/decisions'
-import { type DutyOffer, dutyOf } from '../../shared/duty'
+import type { DutyOffer } from '../../shared/duty'
 import { TIMEZONE } from '../../shared/timezone'
 import { strings } from '../../shared/strings'
 
@@ -47,16 +49,6 @@ const words = strings().demo.bridge
 const REPLY_DELAY_MS = 1200 // long enough to see the avatar 'thinking'
 const DEMO_NEXT_RUN_MS = 60 * 60_000
 const AUTO_REPLY = words.autoReply
-const EMPTY_PANEL: PanelData = {
-  duty: dutyOf(''),
-  routines: [],
-  flows: [],
-  skills: [],
-  miniApps: [],
-  library: [],
-  tasks: [],
-  models: DEMO_BOT_MODELS,
-}
 const SKILL_LINK = 'github.com/' // a message with one makes the demo bot offer its spreadsheet skill
 const LEARN_WORD = words.learnWord // a message with it makes the demo bot save DEMO_LEARNED_FLOW
 type Said =
@@ -70,11 +62,6 @@ type SentFrom = { id: string; name: string; version: number; isSentByApp: boolea
 const MINI_APP_REPLY = words.miniAppReply
 const webOnly = () => Promise.reject(new Error(words.webOnly))
 const DEMO_ADDRESS = 'http://192.168.1.23:4317'
-const DEMO_DEVICES_OFF: DevicesView = { isLanOn: false, address: null, error: null, devices: [] }
-const DEMO_DEVICES: DevicesView['devices'] = [
-  { id: 'demo-iphone', name: 'iPhone', kind: 'phone', isOnline: true, lastSeenAt: Date.now() },
-  { id: 'demo-ipad', name: 'iPad', kind: 'tablet', isOnline: false, lastSeenAt: Date.now() - 26 * 60 * 60_000 },
-]
 
 /** The bridge behind `npm run dev` in a browser: canned conversations and one fixed reply, kept in memory only. */
 export function createDemoBridge(): AppBridge {
@@ -470,6 +457,32 @@ export function createDemoBridge(): AppBridge {
     },
     answerPairing: webOnly,
     checkForUpdate: webOnly,
+    // demo 没有平台：视图是未安装的空壳，动作一律 webOnly
+    getPlatform: async () => EMPTY_PLATFORM_VIEW(),
+    installPlatform: webOnly,
+    uninstallPlatform: webOnly,
+    applyPlatform: webOnly,
+    setExposure: webOnly,
+    setPlatformPrefs: webOnly,
+    getDirectory: webOnly,
+    getBoard: webOnly,
+    sendDelegation: webOnly,
+    cancelDelegation: webOnly,
+    approveDelegation: webOnly,
+    reworkDelegation: webOnly,
+    closeDelegation: webOnly,
+    relayDelegation: webOnly,
+    answerDelegationConfirmation: webOnly,
+    remindDelegation: webOnly,
+    rejectDelegation: webOnly,
+    stopDelegation: webOnly,
+    assignDelegation: webOnly,
+    getSharedFlows: webOnly,
+    getSharedFlow: webOnly,
+    publishSharedFlow: webOnly,
+    publishFlowVersion: webOnly,
+    installSharedFlow: webOnly,
+    uninstallSharedFlow: webOnly,
     installUpdate: webOnly,
     onEvent(listener) {
       listeners.add(listener)

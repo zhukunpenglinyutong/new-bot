@@ -31,7 +31,7 @@ function setup(
     run,
     workspace,
     limits: DEFAULT_LIMITS,
-    deadline,
+    deadline: () => deadline,
     onStatus,
     progress,
   })
@@ -48,11 +48,33 @@ it('offers no tool when no coding agent is installed', () => {
     run: vi.fn(),
     workspace,
     limits: DEFAULT_LIMITS,
-    deadline: 0,
+    deadline: () => 0,
     onStatus: () => {},
     progress: progressSpy(),
   })
   expect(tools).toEqual({})
+})
+
+it("gives the agent the time left as it starts, with the time a pause put back on the task's clock", async () => {
+  vi.useFakeTimers({ now: 0 })
+  let deadline = 10 * MINUTE_MS
+  const run = vi.fn<CodingAgents['run']>(async () => ({ text: 'done', sessionId: 's-1' }))
+  const tools = codingAgentTools({
+    installed: [CLAUDE],
+    run,
+    workspace,
+    limits: DEFAULT_LIMITS,
+    deadline: () => deadline,
+    onStatus: () => {},
+    progress: progressSpy(),
+  })
+  const execute = tools.run_coding_agent?.execute
+  if (!execute) throw new Error('run_coding_agent has no execute')
+  vi.setSystemTime(9 * MINUTE_MS)
+  deadline = 19 * MINUTE_MS
+  await execute({ agent: 'claude', prompt: 'fix it', dir: '.' }, { toolCallId: 't', messages: [], context: {} })
+  expect(run).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 8 * MINUTE_MS }))
+  vi.useRealTimers()
 })
 
 it("gives the agent the task's time left, less two minutes to write the conclusion, in the library by default", async () => {

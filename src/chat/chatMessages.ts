@@ -42,6 +42,13 @@ export type Message =
       text: string
       confirmation?: { kind: 'stop' } | { kind: 'amend'; text: string; revision: number }
     }
+  // a platform delegation arrived for the main bot to route; the renderer folds in its outcome from the board
+  | {
+      kind: 'delegation-request'
+      seq: number
+      at: number
+      delegation: Extract<Entry, { kind: 'delegation-request' }>
+    }
   // a card or a question the bot put to the user, answered on the island; outcome: the line it folds into once it
   // waits no more, null while it waits
   | { kind: 'ask'; seq: number; ask: Ask; outcome: AskOutcome | null }
@@ -156,6 +163,19 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
           },
         ]
       }
+      case 'delegation-request':
+        return [
+          ...divider,
+          {
+            kind: 'delegation-request',
+            seq: e.seq,
+            at: e.at,
+            delegation: e,
+          },
+        ]
+      // a delegation this chat's bot took from the routing card: a line, like the one for a task the bot started itself
+      case 'delegation-run':
+        return [...divider, { kind: 'note', text: strings().chat.messages.delegationStarted(e.title, e.fromUserName) }]
       case 'tool':
         if (ask) return [...divider, { kind: 'ask', seq: e.seq, ask, outcome: outcomeOf(e.seq, ask) }]
         return task ? [...divider, task] : []

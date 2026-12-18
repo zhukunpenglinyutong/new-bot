@@ -47,6 +47,7 @@ it('saves a task before appending to its transcript so task runs stay out of cha
     deliver: () => {},
     limits: () => ({ ...DEFAULT_LIMITS, runningTasks: 0 }),
     isOkrOn: () => false,
+    platform: null,
   })
 
   const started = runner.start({

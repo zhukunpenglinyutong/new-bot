@@ -76,6 +76,8 @@ export function demoContext(entries: Entry[]): ContextView {
         user: kinds('user'),
         bot: kinds('bot'),
         'from-bot': kinds('from-bot'),
+        'delegation-request': 0,
+        'delegation-run': 0,
         routine: kinds('routine'),
         'task-result': kinds('task-result'),
         'skill-answer': kinds('skill-answer'),

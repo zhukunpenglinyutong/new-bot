@@ -6,9 +6,10 @@ interface Props {
   label?: string
   isOn: boolean
   onChange: (isOn: boolean) => void
+  disabled?: boolean
 }
 
-export function Switch({ id, label, isOn, onChange }: Props) {
+export function Switch({ id, label, isOn, onChange, disabled }: Props) {
   return (
     <button
       id={id}
@@ -16,8 +17,9 @@ export function Switch({ id, label, isOn, onChange }: Props) {
       role="switch"
       aria-checked={isOn}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!isOn)}
-      className="relative h-5 w-8 shrink-0 rounded-full bg-hover transition-colors duration-200 aria-checked:bg-accent"
+      className="relative h-5 w-8 shrink-0 rounded-full bg-hover transition-colors duration-200 aria-checked:bg-accent disabled:opacity-40"
     >
       <motion.span
         initial={false}

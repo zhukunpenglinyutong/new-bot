@@ -10,6 +10,7 @@ export const Flow = z.object({
   notes: z.array(z.string()), // the user's requirements and corrections
   updatedAt: z.number(),
   model: ModelChoice.optional().catch(undefined), // tasks by it run on this model unless they name their own; absent: the main model
+  source: z.object({ libraryFlowId: z.string(), version: z.number() }).optional().catch(undefined), // installed from the platform's shared library: the version to diff updates against
 })
 export type Flow = z.infer<typeof Flow>
 
