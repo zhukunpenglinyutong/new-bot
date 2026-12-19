@@ -49,7 +49,13 @@ export function useSettings(
       if (!modelServices) bridge.getModelServices().then(setModelServices, failedToRead)
     },
     close: () => setPage(null),
-    async connectDeepSeek(apiKey: string) {
+    async connectModel(apiKey: string | null) {
+      if (apiKey === null) {
+        setModelServices(
+          await bridge.saveAccount({ service: 'codex', id: null, name: '', baseURL: '', apiKey: '' }, 'chat'),
+        )
+        return
+      }
       const saved = modelServices?.accounts.find((account) => account.service === 'deepseek')
       const input = {
         id: null,

@@ -41,7 +41,8 @@ export const onboarding = {
   model: {
     connectFailed: (reason: string) => `连接失败：${reason}`,
     title: '接上大模型',
-    lede: 'Bot 靠它思考。先接 DeepSeek，别家的模型以后在设置里加。',
+    lede: '使用本机 Codex 登录和账号额度，或填写 DeepSeek API Key。',
+    codex: '使用本机 Codex',
     savedKey: (hint: string) => `已保存 ${hint}，留空则沿用`,
     keyNote: '只保存在本机，用系统钥匙串加密。',
     keyLink: '没有 Key？去 DeepSeek 创建 ↗',

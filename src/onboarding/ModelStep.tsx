@@ -13,7 +13,7 @@ type Check = { kind: 'idle' } | { kind: 'testing' } | { kind: 'connected' } | { 
 
 interface Props {
   services: ModelServicesView | null // null while it is being read
-  onConnect: (apiKey: string) => Promise<void>
+  onConnect: (apiKey: string | null) => Promise<void>
   onBack: () => void
   onNext: () => void
 }
@@ -27,11 +27,11 @@ export function ModelStep({ services, onConnect, onBack, onNext }: Props) {
   const canConnect = Boolean(services) && apiKey.trim() !== '' && !isTesting
   const canGoOn = check.kind === 'connected' || (Boolean(services?.chat) && apiKey.trim() === '')
 
-  const connect = async () => {
-    if (!canConnect) return
+  const connect = async (key: string | null) => {
+    if (key !== null && !canConnect) return
     setCheck({ kind: 'testing' })
     try {
-      await onConnect(apiKey.trim())
+      await onConnect(key)
       setCheck({ kind: 'connected' })
     } catch (error) {
       const reason = ipcErrorMessage(error)
@@ -45,10 +45,21 @@ export function ModelStep({ services, onConnect, onBack, onNext }: Props) {
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          void connect()
+          void connect(apiKey.trim())
         }}
-        className="absolute top-[190px] left-1/2 -ml-[210px] flex w-[420px] flex-col"
+        className="absolute top-[152px] left-1/2 -ml-[210px] flex w-[420px] flex-col"
       >
+        <button
+          type="button"
+          className="mb-4 h-11 rounded-lg bg-ink text-sm font-semibold text-canvas"
+          disabled={!services || isTesting || check.kind === 'connected'}
+          onClick={() => {
+            setApiKey('')
+            void connect(null)
+          }}
+        >
+          {words.codex}
+        </button>
         <label htmlFor="onboarding-key" className="mb-1.5 text-sm font-semibold">
           API Key
         </label>
@@ -84,7 +95,7 @@ export function ModelStep({ services, onConnect, onBack, onNext }: Props) {
       <StepFooter
         onBack={isTesting ? undefined : onBack}
         forwardLabel={canGoOn ? strings().onboarding.next : isTesting ? words.connecting : words.connect}
-        onForward={canGoOn ? onNext : () => void connect()}
+        onForward={canGoOn ? onNext : () => void connect(apiKey.trim())}
         isForwardDisabled={!canGoOn && !canConnect}
         tertiaryLabel={canGoOn || isTesting ? undefined : words.later}
         onTertiary={onNext}

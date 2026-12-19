@@ -30,6 +30,10 @@ export const models = {
     pickModel: '已连接，点右边选一个模型',
   },
   account: {
+    codexHint: '使用本机 Codex CLI 的登录。聊天和任务会发给 Codex，使用账号额度，无需填写 API Key。',
+    codexLogin: '请在终端安装 Codex CLI，运行 codex login 登录后再试。',
+    codexImages: 'Codex CLI 主模型暂不支持图片，请改用文字或切换模型。',
+    codexReply: 'Codex CLI 未返回有效回复，请检查登录状态和网络后重试。',
     hideKey: '隐藏 Key',
     showKey: '显示 Key',
     address: '接口地址',
@@ -64,6 +68,8 @@ export const models = {
     search: '搜索服务商',
     noMatch: (query: string, customName: string) =>
       `没找到「${query}」。兼容 OpenAI 格式的，可以用「${customName}」接进来`,
+    cliHint: '使用本机 Codex 登录和账号额度',
+    switchHint: '通过本机代理连接，端口可改',
     localHint: '这台电脑上的模型，Key 可不填',
     customHint: '中转、公司内网、自己部署的服务',
     nengyongKeyHint: 'Nengyong Bot 官方，免注册',

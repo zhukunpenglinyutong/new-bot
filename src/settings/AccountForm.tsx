@@ -61,7 +61,12 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!isChanged || !isComplete || isPending) return
-    void run(() => bridge.saveAccount({ id: account?.id ?? null, service: service.id, name, baseURL, apiKey }, use))
+    const id = account?.id ?? null
+    const input =
+      service.id === 'codex'
+        ? ({ id, service: service.id, name, baseURL: '', apiKey: '' } as const)
+        : { id, service: service.id, name, baseURL, apiKey }
+    void run(() => bridge.saveAccount(input, use))
   }
 
   const keyField = (
@@ -118,10 +123,11 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
             maxLength={ACCOUNT_NAME_MAX}
           />
         )}
+        {service.kind === 'cli' && <p className="text-sm text-soft">{words.codexHint}</p>}
         {service.kind === 'local' && <p className="text-sm text-soft">{words.openLocalFirst(service.name)}</p>}
         {service.kind === 'key' && keyField}
-        {isAddressShown && addressField}
-        {service.kind !== 'key' && keyField}
+        {service.kind !== 'cli' && isAddressShown && addressField}
+        {service.kind !== 'key' && service.kind !== 'cli' && keyField}
         {service.kind === 'key' && (
           <div className="-mt-1.5 flex justify-between text-xs text-muted">
             {service.keyPage && (
@@ -190,6 +196,7 @@ function verbOf(service: Service, account: AccountView | null): string {
   switch (service.kind) {
     case 'key':
       return words.connect
+    case 'cli':
     case 'local':
       return words.attach
     case 'custom':

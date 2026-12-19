@@ -17,7 +17,7 @@ const hired = (choices: OnboardingChoices): Bot[] => [
 function renderOnboarding(overrides: Partial<Parameters<typeof Onboarding>[0]> = {}) {
   const props = {
     modelServices: noAccounts,
-    onConnectModel: vi.fn(async (_apiKey: string) => {}),
+    onConnectModel: vi.fn(async (_apiKey: string | null) => {}),
     onHire: vi.fn(async (choices: OnboardingChoices) => hired(choices)),
     onDone: vi.fn(),
     theme: 'light' as const,
@@ -124,4 +124,15 @@ it('switches a dark theme back to light from the toggle in the corner', async ()
   const { props, user } = renderOnboarding({ theme: 'dark' })
   await user.click(screen.getByRole('button', { name: '深色模式', pressed: true }))
   expect(props.onThemeChange).toHaveBeenCalledWith('light')
+})
+
+it('connects the local Codex login without a key', async () => {
+  const { props, user } = renderOnboarding()
+  await user.click(await screen.findByRole('button', { name: '确定' }))
+  await user.click(await screen.findByRole('button', { name: '确定' }))
+  await next(user)
+  await user.click(await screen.findByRole('button', { name: '跳过介绍' }))
+  await user.click(await screen.findByRole('button', { name: '使用本机 Codex' }))
+  expect(props.onConnectModel).toHaveBeenCalledWith(null)
+  expect(await screen.findByRole('button', { name: '下一步' })).toBeEnabled()
 })

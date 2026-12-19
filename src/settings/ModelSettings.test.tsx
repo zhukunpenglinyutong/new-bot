@@ -179,8 +179,9 @@ it('says why an account could not be disconnected', async () => {
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('钥匙串拒绝了删除')
 })
 
-it('opens on connecting DeepSeek when nothing is connected yet', () => {
+it('offers Codex and CC Switch when nothing is connected yet', () => {
   renderPage({ accounts: [], chat: null, searchAccountId: null })
-  expect(screen.getByRole('dialog', { name: '连接 DeepSeek' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Codex CLI/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^CC Switch/ })).toBeInTheDocument()
   expect(screen.getByText('还没选模型，Bot 回不了话')).toBeInTheDocument()
 })

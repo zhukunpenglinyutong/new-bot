@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { strings } from './strings'
 
+export const CODEX_MODEL = 'codex-cli'
 const SERVICE_IDS = [
+  'ccswitch',
+  'codex',
   'deepseek',
   'openai',
   'anthropic',
@@ -27,7 +30,7 @@ export type ServiceId = z.infer<typeof ServiceId>
 export interface Service {
   id: ServiceId
   name: string
-  kind: 'key' | 'local' | 'custom' // local: runs on this machine, its key optional; custom: any compatible endpoint the user names
+  kind: 'cli' | 'key' | 'local' | 'custom' // local: runs on this machine, its key optional; custom: any compatible endpoint the user names
   baseURL: string
   keyPage: string | null // where its API keys are made
   defaultModel: string | null // what chat starts on when the account is connected; otherwise the first model it lists
@@ -36,6 +39,15 @@ export interface Service {
 export const DEEPSEEK_MODEL = 'deepseek-flash'
 
 export const SERVICES: Record<ServiceId, Service> = {
+  ccswitch: {
+    id: 'ccswitch',
+    name: 'CC Switch',
+    kind: 'local',
+    baseURL: 'http://127.0.0.1:15721/v1',
+    keyPage: null,
+    defaultModel: null,
+  },
+  codex: { id: 'codex', name: 'Codex CLI', kind: 'cli', baseURL: '', keyPage: null, defaultModel: CODEX_MODEL },
   deepseek: {
     id: 'deepseek',
     name: 'DeepSeek',
@@ -205,7 +217,7 @@ export const AccountUse = z.enum(['chat', 'search'])
 export type AccountUse = z.infer<typeof AccountUse>
 
 /** An account to connect or change, as the renderer sends it. */
-export const AccountInput = z.object({
+const AccountFields = z.object({
   id: AccountId.nullable(), // null: a new account
   service: ServiceId,
   // only a custom account takes the user's name
@@ -229,6 +241,10 @@ export const AccountInput = z.object({
     .max(400, { error: () => strings().common.account.keyTooLong })
     .regex(/^\S*$/, { error: () => strings().common.account.keyHasSpaces }),
 })
+export const AccountInput = z.discriminatedUnion('service', [
+  AccountFields.extend({ service: z.literal('codex'), baseURL: z.literal(''), apiKey: z.literal('') }),
+  AccountFields.extend({ service: ServiceId.exclude(['codex']) }),
+])
 export type AccountInput = z.input<typeof AccountInput>
 
 /** What the renderer may see of an account: never the key itself. */

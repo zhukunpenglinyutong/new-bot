@@ -46,7 +46,8 @@ export const onboarding: Strings['onboarding'] = {
   model: {
     connectFailed: (reason) => `Could not connect: ${reason}`,
     title: 'Connect a model',
-    lede: 'Bots think with it. Start with DeepSeek; you can add other providers later in Settings.',
+    lede: 'Use your local Codex login and account quota, or enter a DeepSeek API key.',
+    codex: 'Use local Codex',
     savedKey: (hint) => `Saved ${hint}; leave empty to keep it`,
     keyNote: 'Stored only on this computer, encrypted by the system keychain. ',
     keyLink: 'No key? Create one at DeepSeek ↗',

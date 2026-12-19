@@ -92,7 +92,10 @@ function hintOf(service: Service): string {
   switch (service.kind) {
     case 'key':
       return new URL(service.baseURL).host
+    case 'cli':
+      return strings().models.services.cliHint
     case 'local':
+      if (service.id === 'ccswitch') return strings().models.services.switchHint
       return strings().models.services.localHint
     case 'custom':
       return strings().models.services.customHint

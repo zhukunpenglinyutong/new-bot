@@ -4,9 +4,11 @@ import { createDeepSeek } from '@ai-sdk/deepseek'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { safeStorage } from 'electron'
 import { z } from 'zod'
+import { checkCodexLogin, codexModel, listCodexModels } from '../harness/codexModel'
 import { listModels } from '../harness/modelList'
 import type { ModelObject } from '../harness/runModel'
 import {
+  CODEX_MODEL,
   AccountId,
   AccountInput,
   AccountUse,
@@ -84,6 +86,7 @@ export function createModelServices(dir: string) {
     async listModels(accountId: unknown) {
       const account = accountOf(parse(AccountId, accountId))
       if (!account) throw new Error(disconnected())
+      if (account.service === 'codex') return listCodexModels()
       const isLocal = SERVICES[account.service].kind === 'local'
       const cached = isLocal ? undefined : modelsByAccount.get(account.id)
       if (cached) return cached
@@ -128,6 +131,11 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
  * A saved key only ever goes back to the address it was saved for: a new address needs the key typed again.
  */
 async function connect(saved: Saved, input: z.output<typeof AccountInput>) {
+  if (input.service === 'codex') {
+    await checkCodexLogin()
+    const { id, name } = SERVICES.codex
+    return { account: { id, name, service: id, baseURL: '', apiKey: '' }, models: [CODEX_MODEL] }
+  }
   const service = SERVICES[input.service]
   const id = service.kind === 'custom' ? (input.id ?? newId(CUSTOM_PREFIX)) : service.id
   if (service.kind === 'custom' && !id.startsWith(CUSTOM_PREFIX))
@@ -190,6 +198,7 @@ function viewOf({ accounts, chat, searchAccountId }: Saved): ModelServicesView {
 function modelOf(accounts: Account[], choice: ModelChoice | null): ModelObject | null {
   const account = accounts.find((candidate) => candidate.id === choice?.accountId)
   if (!account || !choice) return null
+  if (account.service === 'codex') return codexModel(choice.model)
   const { apiKey, baseURL } = account
   if (account.service === 'deepseek') return createDeepSeek({ apiKey, baseURL })(choice.model)
   return createOpenAICompatible({ name: account.service, apiKey: apiKey || undefined, baseURL, includeUsage: true })(

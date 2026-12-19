@@ -10,6 +10,11 @@ const listModels = vi.hoisted(() =>
   vi.fn(async (_endpoint: { service: string; apiKey: string; baseURL: string }) => ['deepseek-flash']),
 )
 vi.mock('../harness/modelList', () => ({ listModels }))
+vi.mock('../harness/codexModel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../harness/codexModel')>()),
+  checkCodexLogin: vi.fn(),
+  listCodexModels: async () => ['codex-cli', 'gpt-test'],
+}))
 vi.mock('electron', () => ({
   safeStorage: {
     isEncryptionAvailable: () => true,
@@ -237,4 +242,20 @@ it('leaves a file it could not read in place until something is saved, so a keyc
   vi.spyOn(console, 'error').mockImplementation(() => {})
   createModelServices(dir)
   expect(fs.readdirSync(dir)).toEqual(['model.bin'])
+})
+
+it('connects Codex without a key or HTTP discovery and restores it after restart', async () => {
+  const services = createModelServices(dir)
+  const view = await services.saveAccount({ id: null, service: 'codex', name: '', baseURL: '', apiKey: '' }, 'chat')
+  expect(view.chat).toEqual({ accountId: 'codex', model: 'codex-cli' })
+  expect(createModelServices(dir).model()?.provider).toBe('codex-cli')
+  expect(await services.listModels('codex')).toEqual(['codex-cli', 'gpt-test'])
+  expect(listModels).not.toHaveBeenCalled()
+})
+
+it('restores the selected Codex model instead of silently using the CLI default', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount({ id: null, service: 'codex', name: '', baseURL: '', apiKey: '' }, 'chat')
+  services.setChatModel({ accountId: 'codex', model: 'gpt-test' })
+  expect(createModelServices(dir).model()?.modelId).toBe('gpt-test')
 })

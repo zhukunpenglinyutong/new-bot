@@ -449,10 +449,11 @@ describe('App on a scripted bridge', () => {
     expect(screen.queryByLabelText('未读')).not.toBeInTheDocument()
   })
 
-  it('asks to connect DeepSeek when no model is set and passes the key to the main process', async () => {
+  it('lets the user pick DeepSeek when no model is set and passes the key to the main process', async () => {
     bridge = fakeBridge(false)
     const user = userEvent.setup()
     renderApp()
+    await user.click(await screen.findByRole('button', { name: /^DeepSeek/ }))
     await user.type(await screen.findByLabelText('API Key'), 'sk-test1234567890')
     await user.click(screen.getByRole('button', { name: '连接' }))
     expect(bridge.saveAccount).toHaveBeenCalledWith(

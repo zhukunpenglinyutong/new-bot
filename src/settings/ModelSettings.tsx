@@ -33,9 +33,8 @@ const CONNECT_DEEPSEEK: AccountStep = { kind: 'form', service: 'deepseek', accou
 /** The 模型服务 page: the main model and what web search uses, then the accounts they can use. Every change applies at once. */
 export function ModelSettings({ bridge, services, onServicesChange }: Props) {
   const words = strings().models.page
-  // with nothing connected there is nothing to pick from, so it opens on connecting DeepSeek
   const [editing, setEditing] = useState<{ start: AccountStep; use: AccountUse | null } | null>(
-    services.accounts.length === 0 ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
+    services.accounts.length === 0 ? { start: { kind: 'list' }, use: 'chat' } : null,
   )
   const [said, say] = useFlash<{ use: AccountUse; text: string }>()
   const [failure, setFailure] = useState<{ use: AccountUse; message: string } | null>(null)

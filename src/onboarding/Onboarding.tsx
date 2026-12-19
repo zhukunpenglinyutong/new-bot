@@ -43,7 +43,7 @@ const STEP_LEAVING = { opacity: 0, y: -6, filter: 'blur(4px)', transition: { dur
 
 interface Props {
   modelServices: ModelServicesView | null // null while it is being read
-  onConnectModel: (apiKey: string) => Promise<void> // connects DeepSeek with the key, once it is shown to work
+  onConnectModel: (apiKey: string | null) => Promise<void>
   onHire: (choices: OnboardingChoices) => Promise<Bot[]> // the hired bots: the secretary, then the ones asked in order
   onDone: () => void
   theme: Theme

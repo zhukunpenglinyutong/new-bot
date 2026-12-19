@@ -32,6 +32,11 @@ export const models: Strings['models'] = {
     pickModel: 'Connected; pick a model on the right',
   },
   account: {
+    codexHint:
+      'Use the local Codex CLI login. Chats and tasks are sent to Codex and count against your account usage. No API key needed.',
+    codexLogin: 'Install the Codex CLI and run codex login in a terminal, then retry.',
+    codexImages: 'Codex CLI chat does not support images yet. Send text or switch models.',
+    codexReply: 'No valid Codex CLI response. Check your login and network, then retry.',
     hideKey: 'Hide key',
     showKey: 'Show key',
     address: 'API address',
@@ -68,6 +73,8 @@ export const models: Strings['models'] = {
     search: 'Search providers',
     noMatch: (query, customName) =>
       `No match for “${query}”. Anything OpenAI-compatible can connect through “${customName}”`,
+    cliHint: 'Use your Codex CLI login and account quota',
+    switchHint: 'Connect to the local proxy on your chosen port',
     localHint: 'Models on this computer; the key is optional',
     nengyongKeyHint: 'From Nengyong Bot, no sign-up',
     customHint: 'Relays, company intranets and self-hosted services',
