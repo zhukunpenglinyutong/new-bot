@@ -54,7 +54,9 @@ On a fresh install, the app walks you through setup. You can name the main bot, 
 
 ### Upgrading from Nengyong Bot
 
-Quit the old app completely and connect any drive that holds your data. On first launch, New Bot automatically migrates the default app folder from `~/.nengyongbot` to `~/.new-bot`. After verification, it keeps the original folder at `~/.new-bot.before-upgrade` for recovery. If both app folders already contain data, choose which one to open. The other stays untouched.
+You can update directly from an installed beta to `1.0.0`. Open Updates in Settings, click **Check for updates**, then **Update now** when the release appears. Once you’re on a stable release, you’ll only get updates for newer stable releases.
+
+Connect any drive that holds your data before updating. For a manual install, quit the old app completely first. On first launch, New Bot automatically migrates the default app folder from `~/.nengyongbot` to `~/.new-bot`. After verification, it keeps the original folder at `~/.new-bot.before-upgrade` for recovery. If both app folders already contain data, choose which one to open. The other stays untouched.
 
 If you moved the data directory outside the app folder, it stays where you put it. New Bot creates `app.db` there and keeps the old database alongside it.
 
@@ -67,7 +69,7 @@ Keep the small file left at `~/.nengyongbot` after migration. It stops older ver
 Requires Node.js 24 or later.
 
 ```sh
-git clone https://github.com/zhukunpenglinyutong/nengyong-bot.git new-bot
+git clone https://github.com/zhukunpenglinyutong/new-bot.git
 cd new-bot
 npm install
 npm run app     # start the desktop app
@@ -205,13 +207,13 @@ Dependencies point one way: `shared/` depends on nothing, `harness/` and `src/` 
 
 ## Feedback
 
-- For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/nengyong-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
+- For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/new-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
 - Pull requests are not accepted during the beta. If you want to change something, open an issue about it first.
 
 <details>
 <summary><kbd>Star History</kbd></summary>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/nengyong-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/nengyong-bot&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/new-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/new-bot&Date)
 
 </details>
 
@@ -229,10 +231,10 @@ Trademarks mentioned here belong to their respective owners.
 
 <!-- LINK GROUP -->
 
-[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/nengyong-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
-[release-link]: https://github.com/zhukunpenglinyutong/nengyong-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/nengyong-bot?color=white&labelColor=black&style=flat-square
+[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
+[release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
+[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
 [license-link]: ./LICENSE
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
-[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/nengyong-bot?color=ffcb47&labelColor=black&style=flat-square
-[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/nengyong-bot?color=ff80eb&labelColor=black&style=flat-square
+[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
+[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square

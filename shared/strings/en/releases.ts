@@ -2,6 +2,16 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.0': {
+      title: 'New Bot’s first stable release',
+      others: [
+        'Nengyong Bot is now New Bot. When you upgrade, the app moves data from the old default folder to the new one and keeps the original after verifying the copy. If both folders contain data, you choose which one to open',
+        'Click a finished task in chat to read its full result. You can also stop a running or queued task right from the chat',
+        'Messages still in the queue when you quit return to their original chats with attachments and quotes intact. You choose when to resend them',
+        'Preview PDFs directly in the desktop library',
+        'Press and drag a section heading up or down to reorder the sidebar',
+      ],
+    },
     '1.0.0-beta.8': {
       title: 'Chat search and clearer reports',
       others: [
@@ -89,6 +99,21 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    taskAmendment: {
+      title: 'Update a task while it runs',
+      text: 'Open a task on your computer and choose “Update” to send new instructions directly to that task. The bot reads them at the next step. Commands already running will continue.',
+      alt: 'The review of PR #491 in chat, with new instructions in the task panel to list risks and leave the code alone for now',
+    },
+    dutyDraft: {
+      title: 'Draft a duty from past work',
+      text: 'In Core, open Duty and choose “Plan its duty”. The bot draws on past chats and work to suggest what it should handle and what to leave to you. The duty takes effect when you choose “Agree”. Your chat draft stays intact.',
+      alt: 'GitHub daily proposes summarizing repository activity and sorting new issues, leaving replies to you',
+    },
+    miniAppLibrary: {
+      title: 'Find mini apps alongside files',
+      text: 'Open the Library in the panel and choose “All” to see files and mini apps together, most recently updated first. Choose “Mini apps” to see just the apps with previews and version numbers.',
+      alt: 'A daily ops report in chat alongside previews and version numbers for Revenue and Daily ops report in the library',
+    },
     chatSearch: {
       title: 'Find a message and jump back to it',
       text: 'Press ⌘F or Ctrl+F to search bot names, your messages and bot replies from the sidebar. ⌥F and Alt+F work too. Chat results are grouped by bot. Open a match to jump to the original message with your search terms highlighted. Once you open a result, the search appears under Recent. You can revisit the last eight searches, remove one or clear them all.',

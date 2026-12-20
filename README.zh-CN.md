@@ -54,7 +54,9 @@ New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bo
 
 ### 从 Nengyong Bot 升级
 
-先彻底退出旧版。如果数据放在移动硬盘上，请先接好。第一次打开 New Bot 时，应用会自动把默认目录 `~/.nengyongbot` 里的数据迁到 `~/.new-bot`。校验通过后，原目录会保留在 `~/.new-bot.before-upgrade`，供需要时恢复。如果新旧目录里都有数据，应用会请你选择这次打开哪一份，另一份保持原样。
+已安装的测试版可以直接更新到 `1.0.0`。在设置的「更新记录」里点「检查更新」，找到新版本后点「立即更新」。升到正式版后，只会收到后续正式版的更新提示。
+
+如果数据放在移动硬盘上，请在升级前接好。手动安装时请先彻底退出旧版。第一次打开 New Bot 时，应用会自动把默认目录 `~/.nengyongbot` 里的数据迁到 `~/.new-bot`。校验通过后，原目录会保留在 `~/.new-bot.before-upgrade`，供需要时恢复。如果新旧目录里都有数据，应用会请你选择这次打开哪一份，另一份保持原样。
 
 如果你把数据目录移到了应用目录之外，升级后仍使用原位置。New Bot 会在这里生成 `app.db`，同时保留旧数据库。
 
@@ -67,7 +69,7 @@ New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bo
 需要 Node.js 24 或更高版本。
 
 ```sh
-git clone https://github.com/zhukunpenglinyutong/nengyong-bot.git new-bot
+git clone https://github.com/zhukunpenglinyutong/new-bot.git
 cd new-bot
 npm install
 npm run app     # 启动桌面应用
@@ -205,13 +207,13 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 ## 反馈
 
-- 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/nengyong-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。
+- 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/new-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。
 - Beta 期间暂不接受 Pull Request。想改什么，先开 Issue 说说。
 
 <details>
 <summary><kbd>Star History</kbd></summary>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/nengyong-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/nengyong-bot&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/new-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/new-bot&Date)
 
 </details>
 
@@ -229,10 +231,10 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 <!-- LINK GROUP -->
 
-[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/nengyong-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
-[release-link]: https://github.com/zhukunpenglinyutong/nengyong-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/nengyong-bot?color=white&labelColor=black&style=flat-square
+[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
+[release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
+[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
 [license-link]: ./LICENSE
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
-[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/nengyong-bot?color=ffcb47&labelColor=black&style=flat-square
-[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/nengyong-bot?color=ff80eb&labelColor=black&style=flat-square
+[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
+[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square
