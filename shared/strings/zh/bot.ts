@@ -89,7 +89,6 @@ export const bot = {
     tabs: {
       feed: '近况',
       abilities: 'Bot 核心',
-      miniApps: '小程序',
       library: '资料库',
     },
     abilityKinds: {
@@ -117,6 +116,7 @@ export const bot = {
       all: '全部',
       media: '图片影音',
       file: '其他文件',
+      miniApps: '小程序',
     },
     noFiles: '暂无资料',
   },

@@ -1871,7 +1871,7 @@ describe('新手指引', () => {
     const { user } = renderDemoApp()
     await user.click(screen.getByRole('button', { name: '展开面板' }))
     const tabs = screen.getByRole('group', { name: '面板内容' })
-    for (const name of ['Bot 核心', '小程序', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
+    for (const name of ['Bot 核心', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
     expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
   })
 

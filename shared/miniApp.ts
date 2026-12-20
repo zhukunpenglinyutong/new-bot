@@ -42,6 +42,8 @@ export type MiniApp = z.infer<typeof MiniApp>
 
 export const latestVersion = (app: MiniApp): MiniAppVersion => app.versions.at(-1) ?? { version: 1, change: '', at: 0 }
 
+export const miniAppUpdatedAt = (app: MiniApp) => Math.max(app.dataAt ?? 0, latestVersion(app).at)
+
 /** Whether an unfinished task of its bot is changing the mini app. */
 export const isBeingChanged = (miniAppId: string, tasks: TaskView[]) =>
   tasks.some((task) => isUnfinished(task) && task.miniAppId === miniAppId)

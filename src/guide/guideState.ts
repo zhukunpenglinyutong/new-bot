@@ -21,7 +21,10 @@ const PANEL_TABS = PanelTab.unwrap().options
 const Fields = z.object({
   startedAt: z.number().catch(() => Date.now()),
   done: z.array(z.enum(GUIDE_TASKS)).catch([]),
-  seenTabs: z.array(z.enum(PANEL_TABS)).catch([]),
+  seenTabs: z
+    .array(z.enum([...PANEL_TABS, 'miniApps']))
+    .transform((tabs) => tabs.filter((tab) => tab !== 'miniApps'))
+    .catch([]),
   isGraduated: z.boolean().catch(false),
 })
 

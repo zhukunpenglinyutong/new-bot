@@ -77,6 +77,18 @@ it('keeps what was typed to a bot after going back to the list and opening it ag
   expect(screen.getByRole('textbox')).toHaveTextContent('明天再发')
 })
 
+it('opens a mini app from the library and closes the panel on the phone', async () => {
+  renderPhone()
+  await userEvent.click(screen.getByRole('button', { name: /内容运营/ }))
+  await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
+  const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+  await userEvent.click(panel.getByRole('button', { name: '资料库' }))
+  await userEvent.click(panel.getByRole('button', { name: '小程序' }))
+  await userEvent.click(panel.getByRole('button', { name: /收入汇总\s*v2/ }))
+  expect(screen.getByRole('region', { name: '收入汇总' })).toBeVisible()
+  expect(screen.queryByRole('complementary', { name: 'Bot 详情' })).toBeNull()
+})
+
 it('puts the edit of a docked mini app into the message box of its bot when asked from the list', async () => {
   renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /内容运营/ }))

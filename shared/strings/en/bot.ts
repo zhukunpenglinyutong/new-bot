@@ -91,7 +91,6 @@ export const bot: Strings['bot'] = {
     tabs: {
       feed: 'Activity',
       abilities: 'Core',
-      miniApps: 'Mini apps',
       library: 'Library',
     },
     abilityKinds: {
@@ -119,6 +118,7 @@ export const bot: Strings['bot'] = {
       all: 'All',
       media: 'Media',
       file: 'Other files',
+      miniApps: 'Mini apps',
     },
     noFiles: 'No files yet',
   },

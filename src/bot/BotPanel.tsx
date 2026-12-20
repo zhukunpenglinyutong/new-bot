@@ -6,7 +6,6 @@ import type { Run } from '../miniApp/miniAppRuns'
 import type { TaskRef } from '../NavigationContext'
 import { TaskLive } from '../task/TaskLive'
 import { useTasks } from '../TasksContext'
-import { MiniAppsTab } from '../miniApp/MiniAppsTab'
 import type { IconName } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 import { BotBadge } from './BotBadge'
@@ -33,13 +32,14 @@ interface Props extends AbilitiesContextValue {
   onPickOutfit?: (outfit: OutfitId[]) => void
 }
 
-export const PanelTab = z.enum(['feed', 'abilities', 'miniApps', 'library']).catch('feed')
+export const PanelTab = z
+  .enum(['feed', 'abilities', 'library'])
+  .catch(({ input }) => (input === 'miniApps' ? 'library' : 'feed'))
 export type PanelTab = z.infer<typeof PanelTab>
 
 const TABS = [
   { id: 'feed', label: strings().bot.panel.tabs.feed, icon: 'pulse' },
   { id: 'abilities', label: strings().bot.panel.tabs.abilities, icon: 'skill' },
-  { id: 'miniApps', label: strings().bot.panel.tabs.miniApps, icon: 'cube' },
   { id: 'library', label: strings().bot.panel.tabs.library, icon: 'folder' },
 ] as const satisfies readonly { id: PanelTab; label: string; icon: IconName }[]
 
@@ -77,18 +77,10 @@ export function BotPanel({
             <AbilitiesTab ability={ability} onAbility={onAbility} />
           </AbilitiesContext>
         )
-      case 'miniApps':
-        return (
-          <MiniAppsTab
-            miniApps={panel.miniApps}
-            runs={miniAppRuns}
-            tasks={panel.tasks}
-            thumbUrl={thumbUrl}
-            onFill={onFill}
-          />
-        )
       case 'library':
-        return <LibraryTab library={panel.library} onOpen={onOpenLibraryItem} />
+        return (
+          <LibraryTab panel={panel} runs={miniAppRuns} onOpen={onOpenLibraryItem} thumbUrl={thumbUrl} onFill={onFill} />
+        )
       default:
         return tab satisfies never
     }

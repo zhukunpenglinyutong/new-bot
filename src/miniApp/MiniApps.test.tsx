@@ -21,10 +21,48 @@ async function openRevenueFromChat() {
   return rendered
 }
 
-it("lists the bot's mini apps with their versions in the panel's 小程序 tab", async () => {
+it('orders files and mini apps together by their latest update in the library', async () => {
+  const bridge = createDemoBridge()
+  const { user } = renderDemoApp({
+    ...bridge,
+    panel: async (botId) => ({
+      ...(await bridge.panel(botId)),
+      library: [
+        { kind: 'doc', path: 'new.md', writtenAt: Date.now() },
+        { kind: 'doc', path: 'old.md', writtenAt: 0 },
+      ],
+    }),
+  })
+  await user.click(screen.getByRole('button', { name: /内容运营/ }))
+  await user.click(screen.getByRole('button', { name: '展开面板' }))
+  const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+  await user.click(panel.getByRole('button', { name: '资料库' }))
+  const rows = panel.getAllByRole('button', { name: /\.md|打开小程序/ })
+  expect(rows[0]).toHaveAccessibleName(/new\.md/)
+  expect(rows[1]).toHaveAccessibleName('打开小程序 收入汇总')
+  expect(rows[2]).toHaveAccessibleName('打开小程序 运营日报')
+  expect(rows[3]).toHaveAccessibleName(/old\.md/)
+})
+
+it('opens a mini app from the library when the old mini apps tab was saved', async () => {
+  localStorage.setItem('app:panelTab', JSON.stringify('miniApps'))
+  const { user } = await openContentBot()
+  await user.click(screen.getByRole('button', { name: '展开面板' }))
+  const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+  expect(panel.getByRole('button', { name: '资料库', pressed: true })).toBeVisible()
+  await user.click(panel.getByRole('button', { name: '其他文件' }))
+  expect(panel.queryByText('收入汇总')).toBeNull()
+  await user.click(panel.getByRole('button', { name: '全部' }))
+  await user.click(panel.getByRole('button', { name: '打开小程序 收入汇总' }))
+  expect(screen.getByRole('region', { name: '收入汇总' })).toBeVisible()
+})
+
+it("lists the bot's mini apps with their versions under the library filter", async () => {
   const { user } = await openContentBot()
   await user.click(screen.getByRole('button', { name: '展开面板' }))
   const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
+  expect(within(panel).queryByRole('button', { name: '小程序' })).toBeNull()
+  await user.click(within(panel).getByRole('button', { name: '资料库' }))
   await user.click(within(panel).getByRole('button', { name: '小程序' }))
   const list = await within(panel).findByRole('list', { name: '小程序' })
   expect(within(list).getByRole('button', { name: /收入汇总\s*v2/ })).toBeInTheDocument()

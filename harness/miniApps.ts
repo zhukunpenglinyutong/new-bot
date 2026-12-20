@@ -52,7 +52,7 @@ export function miniAppTools(context: MiniAppContext) {
   return {
     save_app: tool({
       description:
-        '存一个小程序：新做（不填 id）或者改已有的（填 id，存成新版本）。它显示在用户面板的「小程序」里，点开是一个手机大小的窗口。返回的 mention 原样写进结论。',
+        '存一个小程序：新做（不填 id）或者改已有的（填 id，存成新版本）。它显示在用户面板的「资料库」里，选「小程序」就能看到，点开是一个手机大小的窗口。返回的 mention 原样写进结论。',
       inputSchema: NewMiniApp,
       execute: async ({ id, html, data, change, ...look }) => {
         const parsed = data === undefined ? undefined : parseData(data)

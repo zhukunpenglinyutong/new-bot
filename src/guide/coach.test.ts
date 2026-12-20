@@ -52,7 +52,7 @@ describe('coachOf', () => {
   })
 
   it('has nothing to point at once every tab was seen', () => {
-    const seenTabs = ['feed', 'abilities', 'miniApps', 'library'] as const
+    const seenTabs = ['feed', 'abilities', 'library'] as const
     expect(coachOf({ ...view, task: 'panel', isPanelOpen: true, seenTabs: [...seenTabs] })).toEqual([])
   })
 })
