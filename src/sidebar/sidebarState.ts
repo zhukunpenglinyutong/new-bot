@@ -47,12 +47,13 @@ export function renameSection(state: SidebarState, sectionId: string, name: stri
     : state
 }
 
-export function moveSection(state: SidebarState, sectionId: string, dir: -1 | 1): SidebarState {
+export function moveSection(state: SidebarState, sectionId: string, offset: number): SidebarState {
   const from = state.sections.findIndex((s) => s.id === sectionId)
-  const to = from + dir
-  if (from < 0 || to < 0 || to >= state.sections.length) return state
+  const to = from + offset
+  if (from < 0 || from === to || to < 0 || to >= state.sections.length) return state
   const sections = [...state.sections]
-  ;[sections[from], sections[to]] = [sections[to], sections[from]]
+  sections.splice(from, 1)
+  sections.splice(to, 0, state.sections[from])
   return { ...state, sections }
 }
 

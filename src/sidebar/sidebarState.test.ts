@@ -73,6 +73,17 @@ describe('sidebar updates', () => {
     expect(toggleSection(DEMO, 's2').sections[1].collapsed).toBe(true)
   })
 
+  it('moves a section across several others without swapping them or changing their contents', () => {
+    const start = toggleSection(DEMO, 's1')
+    const moved = moveSection(start, 's1', 2)
+    expect(ids(moved.sections)).toEqual(['s2', 's3', 's1'])
+    expect(moved.sections[2]).toBe(start.sections[0])
+    expect(moved.placement).toBe(start.placement)
+    expect(moveSection(moved, 's1', -2)).toEqual(start)
+    expect(moveSection(start, 's1', 0)).toBe(start)
+    expect(moveSection(start, 's1', 3)).toBe(start)
+  })
+
   it('deleting a section keeps its bots in 其他', () => {
     const view = sidebarView(deleteSection(DEMO, 's1'))
     expect(view.sections.map((s) => s.id)).toEqual(['s2', 's3'])

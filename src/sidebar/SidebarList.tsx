@@ -8,6 +8,8 @@ import { Collapsible } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { EASE_SHARP } from '../ui/motion'
+import { useListReorder } from '../ui/useListReorder'
+import { type LongPress, useLongPress } from '../ui/useLongPress'
 import { BOT_DRAG_TYPE, BotRow } from './BotRow'
 import { DOT_LABELS, dotKindOf } from './botStatus'
 import { InlineRename } from './InlineRename'
@@ -17,7 +19,7 @@ import { useBotEntry, useSidebar } from './SidebarContext'
 import { SidebarSearch } from './SidebarSearch'
 import { StatusAvatar } from './StatusAvatar'
 import { StatusDot } from './StatusDot'
-import { HIDDEN_NAME, moveToSection, renameSection, toggleSection } from './sidebarState'
+import { HIDDEN_NAME, moveSection, moveToSection, renameSection, toggleSection } from './sidebarState'
 import { cappedCount, UnreadBadge } from './UnreadBadge'
 import { useSidebarSearch } from './useSidebarSearch'
 
@@ -217,6 +219,7 @@ function FilteredBots({
 function Sections() {
   const { sidebar, update, editing, setEditing, openSectionMenu } = useSidebar()
   const view = sidebarView(sidebar)
+  const reorder = useListReorder((id, offset) => update((state) => moveSection(state, id, offset)))
 
   return (
     <>
@@ -234,14 +237,21 @@ function Sections() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto px-2 pb-4">
+      <div ref={reorder.list} className="flex-1 overflow-y-auto px-2 pb-4 [overflow-anchor:none]">
         {view.sections.map((section) => (
-          <DropSection key={section.id} label={section.name} sectionId={section.id}>
+          <DropSection
+            key={section.id}
+            label={section.name}
+            sectionId={section.id}
+            isDragging={section.id === reorder.draggingId}
+            insert={section.id === reorder.insertion?.id ? reorder.insertion.side : undefined}
+          >
             <SectionHeader
               name={section.name}
               botIds={section.bots.map((bot) => bot.id)}
               collapsed={section.collapsed}
               editing={editing?.kind === 'section' && editing.id === section.id}
+              onHold={view.sections.length > 1 ? reorder.start : undefined}
               onToggle={() => update((state) => toggleSection(state, section.id))}
               onMenu={(event) => openSectionMenu(event, section)}
               onRename={(name) => {
@@ -328,13 +338,27 @@ function PinnedBot({ bot }: { bot: Bot }) {
 }
 
 /** A section a bot row can be dropped on; `sectionId` `null` is 其他. Lit up while a bot hovers it. */
-function DropSection({ label, sectionId, children }: { label: string; sectionId: string | null; children: ReactNode }) {
+function DropSection({
+  label,
+  sectionId,
+  isDragging,
+  insert,
+  children,
+}: {
+  label: string
+  sectionId: string | null
+  isDragging?: boolean
+  insert?: 'before' | 'after'
+  children: ReactNode
+}) {
   const { update } = useSidebar()
   const [isOver, setIsOver] = useState(false)
   return (
     <section
       aria-label={label}
       data-over={isOver || undefined}
+      data-reorder-id={sectionId}
+      data-dragging={isDragging || undefined}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes(BOT_DRAG_TYPE)) return
         event.preventDefault()
@@ -350,8 +374,14 @@ function DropSection({ label, sectionId, children }: { label: string; sectionId:
         const botId = event.dataTransfer.getData(BOT_DRAG_TYPE)
         if (botId) update((state) => moveToSection(state, botId, sectionId))
       }}
-      className="rounded-lg transition-colors duration-150 data-over:bg-hover"
+      className="group/section relative rounded-lg transition-colors duration-150 data-over:bg-hover data-dragging:[&>div]:opacity-40!"
     >
+      {insert && (
+        <span
+          data-side={insert}
+          className="pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-accent before:absolute before:-top-0.5 before:size-1.5 before:rounded-full before:bg-accent data-[side=before]:-top-1 data-[side=after]:-bottom-1"
+        />
+      )}
       {children}
     </section>
   )
@@ -362,13 +392,15 @@ interface HeaderProps {
   botIds: string[] // collapsed, the header counts those at work and those that failed
   collapsed: boolean
   editing?: boolean
+  onHold?: (press: LongPress) => void
   onToggle: () => void
   onMenu?: (event: MouseEvent) => void
   onRename?: (name: string | null) => void
 }
 
 /** Expanded: plain label, chevron on hover. Collapsed: grey pill with a right chevron. */
-function SectionHeader({ name, botIds, collapsed, editing, onToggle, onMenu, onRename }: HeaderProps) {
+function SectionHeader({ name, botIds, collapsed, editing, onHold, onToggle, onMenu, onRename }: HeaderProps) {
+  const longPress = useLongPress(onHold)
   if (editing && onRename) {
     return (
       <div className="mt-2 flex h-8 items-center px-1.5">
@@ -384,14 +416,20 @@ function SectionHeader({ name, botIds, collapsed, editing, onToggle, onMenu, onR
   }
   return (
     <button
+      {...longPress.handlers}
+      data-movable={onHold ? '' : undefined}
+      title={onHold && strings().sidebar.list.reorderSection}
       aria-expanded={!collapsed}
       onClick={onToggle}
       onContextMenu={onMenu}
-      className="group mt-2 flex h-8 w-full items-center rounded-md px-3 text-left text-sm text-muted transition-colors duration-150 hover:text-soft not-aria-expanded:bg-line"
+      className="group mx-auto mt-2 flex h-8 w-full scroll-my-2 items-center rounded-md px-3 text-left text-sm text-muted transition-colors duration-150 hover:text-soft not-aria-expanded:bg-line data-movable:touch-none group-data-dragging/section:relative group-data-dragging/section:z-10 group-data-dragging/section:w-4/5 group-data-dragging/section:cursor-grabbing group-data-dragging/section:bg-surface group-data-dragging/section:text-ink group-data-dragging/section:shadow-pop group-data-dragging/section:scale-none"
     >
+      <span className="mr-2 hidden text-accent group-data-dragging/section:block">
+        <Icon name="folder" size={15} />
+      </span>
       <span className="flex-1 truncate">{name}</span>
       {collapsed && <StatusSummary botIds={botIds} />}
-      <span className="transition-opacity duration-150 group-aria-expanded:opacity-0 group-aria-expanded:group-hover:opacity-100">
+      <span className="transition-opacity duration-150 group-aria-expanded:opacity-0 group-aria-expanded:group-hover:opacity-100 group-data-dragging/section:hidden">
         <Icon name={collapsed ? 'chevron' : 'down'} size={14} />
       </span>
     </button>
