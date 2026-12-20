@@ -40,6 +40,7 @@ export interface AppBridge {
   deleteMiniApp: (botId: string, miniAppId: string) => Promise<void> // its versions and data too
   miniAppHtml: (botId: string, miniAppId: string, version: number) => Promise<string> // one file that runs offline, to export
   history: (botId: string) => Promise<Entry[]>
+  reviewRoutineReports?: (botId: string, replySeqs: number[]) => Promise<void>
   taskConclusion: (botId: string, resultSeq: number) => Promise<string> // from the task result in the requesting chat
   searchChats: (request: ChatSearchRequest) => Promise<ChatSearchResult> // user and bot messages across active roster bots
   deleteMessages: (botId: string, seqs: number[]) => Promise<void> // user and bot messages of its chat; gone from every read, the model's included
@@ -134,6 +135,13 @@ export interface AppBridge {
   onEvent: (cb: (e: HarnessEvent) => void) => () => void
 }
 
+export const REPORT_REVIEW_LIMIT = 8
+export interface ReportReview {
+  taskId: string
+  replySeq: number
+  isUnchanged: boolean
+}
+
 const stamp = { seq: z.number(), at: z.number() }
 
 /** The message of the same chat a user message replies to: its seq, and the start of its text. */
@@ -144,6 +152,8 @@ export type Quote = z.infer<typeof Quote>
 export const TaskResult = z.object({
   kind: z.literal('task-result'),
   isRoutine: z.boolean().optional(),
+  routineId: z.string().optional(),
+  isUnchanged: z.boolean().optional(),
   taskId: z.string(),
   title: z.string(),
   status: z.enum(['done', 'failed']),
@@ -181,6 +191,13 @@ export const Entry = z.discriminatedUnion('kind', [
     kind: z.literal('bot'),
     text: z.string(),
     suggestions: z.array(z.string()).optional(),
+    routineReport: z
+      .object({
+        taskId: z.string(),
+        routineId: z.string(),
+        kind: z.enum(['unchanged', 'review', 'kept']),
+      })
+      .optional(),
     model: z.string().optional(),
     fallbackFrom: z.string().optional(), // the model it was set to, which could not be reached: `model`, the main one, stood in
     requestId: z.string().optional(),
@@ -229,6 +246,7 @@ export type Activity = { kind: 'thinking' } | { kind: 'typing' } | { kind: 'tool
 
 export type HarnessEvent =
   | { kind: 'entry'; botId: string; entry: Entry }
+  | { kind: 'routine-reviews'; botId: string; reviews: ReportReview[] }
   | { kind: 'deleted'; botId: string; seqs: number[]; count: number; preview: Preview }
   | { kind: 'streaming'; botId: string; text: string } // the message being streamed right now ('' clears it)
   | { kind: 'busy'; botId: string; busy: boolean; runId: string } // runId: the turn starting or ending, which stopReply names

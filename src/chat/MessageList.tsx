@@ -22,6 +22,7 @@ import { MessageActions } from './MessageActions'
 import { SelectableRow } from './SelectableRow'
 import { SentImages } from './SentImages'
 import { type StreamedReplies, useStreamedReply } from './streamedReplies'
+import { UnchangedReports } from './UnchangedReports'
 import { AskLine } from './AskLine'
 import type { Selection, SelectionEvent } from './selection'
 import { strings } from '../../shared/strings'
@@ -66,7 +67,26 @@ export function MessageList({ messages, ...rest }: Props) {
 
 type ItemProps = Omit<Props, 'messages'> & { message: Message; previous?: Message; animateIn: boolean }
 
-function MessageItem({
+function MessageItem(props: ItemProps) {
+  const { message, focus, selection, onRead } = props
+  if (message.kind !== 'unchanged') return <SingleMessage {...props} message={message} />
+  const hasFocus = focus && message.items.some((item) => item.kind === 'bot' && item.seq === focus.seq)
+  return (
+    <UnchangedReports
+      key={message.taskId}
+      group={message}
+      focusNonce={hasFocus ? focus.nonce : undefined}
+      isSelecting={selection !== null}
+      onRead={onRead}
+    >
+      {message.items.map((item, index) => (
+        <MessageItem {...props} key={index} message={item} previous={message.items[index - 1]} animateIn={false} />
+      ))}
+    </UnchangedReports>
+  )
+}
+
+function SingleMessage({
   message,
   previous,
   botId,
@@ -80,7 +100,7 @@ function MessageItem({
   onDelete,
   onOpenAsk,
   animateIn,
-}: ItemProps) {
+}: ItemProps & { message: Exclude<Message, { kind: 'unchanged' }> }) {
   const { bots, miniApps } = useMentions()
   const enter = animateIn ? ENTER : { initial: false as const }
   const row = (seq: number | undefined) => ({
@@ -222,10 +242,11 @@ function MessageItem({
 }
 
 function TaskResult({ botId, message }: { botId: string; message: Extract<Message, { kind: 'task-result' }> }) {
-  const { taskConclusion } = useTasks()
+  const { taskConclusion, reviewRoutineReports } = useTasks()
   const words = strings().chat.messages
   const [isOpen, setIsOpen] = useState(false)
   const [full, setFull] = useState<Loaded<string> | 'loading'>()
+  const [review, setReview] = useState<Loaded<void> | 'loading'>()
   async function read() {
     if (message.resultSeq === undefined) return
     setFull('loading')
@@ -273,6 +294,25 @@ function TaskResult({ botId, message }: { botId: string; message: Extract<Messag
               <Markdown text={full?.kind === 'loaded' ? full.value : message.result} />
             </>
           )}
+        </div>
+      )}
+      {isOpen && message.report?.kind === 'kept' && <p className="mt-2 text-xs">{words.reviewKept}</p>}
+      {isOpen && message.report?.kind === 'unchanged' && <p className="mt-2 text-xs">{words.unchangedDetail}</p>}
+      {isOpen && message.reviewSeqs && reviewRoutineReports && (
+        <div className="mt-2 text-xs">
+          <button
+            type="button"
+            disabled={review === 'loading'}
+            className="-mx-1 rounded-sm px-1 py-0.5 text-accent"
+            onClick={async () => {
+              if (!message.reviewSeqs) return
+              setReview('loading')
+              setReview(await settle(reviewRoutineReports(botId, message.reviewSeqs)))
+            }}
+          >
+            {review === 'loading' ? words.reviewing : words.reviewReports(message.reviewSeqs.length)}
+          </button>
+          {review !== 'loading' && review?.kind === 'failed' && <p role="alert">{review.message}</p>}
         </div>
       )}
       {isOpen && message.model && <div className="mt-1 text-xs wrap-anywhere">{words.taskModel(message.model)}</div>}

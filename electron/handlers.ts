@@ -22,6 +22,7 @@ import { deleteMiniApp, miniAppHtml, restoreMiniApp, saveMiniAppData } from '../
 import { createModelCatalog } from '../harness/modelCatalog'
 import { needsOnboarding, onboard } from '../harness/onboarding'
 import { createPrices } from '../harness/prices'
+import { createReportReviewer } from '../harness/reviewRoutineReports'
 import { patchRoutine, routineViews } from '../harness/routines'
 import type { Store } from '../harness/store'
 import { taskViews } from '../harness/tasks'
@@ -36,6 +37,7 @@ import {
   OnboardingChoices,
   type PanelData,
   type AppBridge,
+  REPORT_REVIEW_LIMIT,
   TaskAmendment,
   type TasksAndRoutines,
 } from '../shared/bridge'
@@ -86,6 +88,7 @@ const SkillFilePath = z.string().min(1).max(1000)
 export function createHandlers({ home, dataDir, previousLibrary, store, emit, window, onLanguageChange }: Context) {
   const modelServices = createModelServices(home)
   const limits = createLimits(home)
+  const reviewReports = createReportReviewer(store, modelServices.model, () => limits.get().modelSilenceSeconds, emit)
   const okrMode = createOkrMode(home, store, emit)
   const mcpAuth = createMcpAuth({ store: createMcpLoginStore(home), openUrl: (url) => void shell.openExternal(url) })
   const mcp = createMcp(home, limits.get, mcpAuth)
@@ -170,6 +173,7 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     miniAppHtml: (botId, miniAppId, version) =>
       miniAppHtml(store, workspace, BotId.parse(botId), MiniAppId.parse(miniAppId), Version.parse(version)),
     history: (botId) => store.history(BotId.parse(botId)),
+    reviewRoutineReports: (botId, seqs) => reviewReports(BotId.parse(botId), Seqs.max(REPORT_REVIEW_LIMIT).parse(seqs)),
     taskConclusion: (botId, resultSeq) =>
       harness.taskConclusion(BotId.parse(botId), z.number().int().positive().parse(resultSeq)),
     searchChats: (request) => searchChatsFor(store.search, ChatSearchRequest.parse(request), store.get().roster),

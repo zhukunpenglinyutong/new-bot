@@ -11,6 +11,7 @@ import { historyTools } from './historyTools'
 import { libraryItems } from './library'
 import { type Mcp, serversOf } from './mcp'
 import { miniAppTools } from './miniApps'
+import { isUnchangedReport } from './routineReports'
 import { taskSystem } from './prompt'
 import { cliChange, partChange } from './taskProcess'
 import { createTaskRecorder } from './taskRecorder'
@@ -24,7 +25,7 @@ import type { EntryInput, Task } from './types'
 import { workTools } from './workTools'
 import type { Workspace } from './workspace'
 
-type Conclusion = Pick<TaskResult, 'text' | 'isClipped'>
+type Conclusion = Pick<TaskResult, 'text' | 'isClipped' | 'isUnchanged'>
 
 export const RECENT_TASKS = 20
 const TIMED_OUT = 'timed-out'
@@ -157,14 +158,24 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const run = main && runModel(main, task.model, options.models)
     try {
       if (!run) throw new NoKeyError()
-      const { closing, finishReason } = await runTask(task, run, abortSignal, deadline, steering)
+      const { closing, finishReason, hasToolError } = await runTask(task, run, abortSignal, deadline, steering)
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
-      if (store.task(task.id)?.amendments?.some((change) => !change.isDelivered))
+      const amendments = store.task(task.id)?.amendments
+      if (amendments?.some((change) => !change.isDelivered))
         return finish(task.id, 'failed', { text: strings().harness.tasks.notDelivered }, run)
       if (finishReason === 'tool-calls') return finish(task.id, 'failed', { text: outOfSteps(task.id) }, run)
       const hasWords = closing !== undefined && /[\p{L}\p{N}]/u.test(closing.text)
       if (!hasWords) return finish(task.id, 'failed', { text: strings().harness.tasks.noConclusion }, run)
-      finish(task.id, 'done', resultText(task.id, closing, limits().taskResultChars), run)
+      const conclusion = resultText(task.id, closing, limits().taskResultChars)
+      const result =
+        task.source.kind === 'routine'
+          ? {
+              ...conclusion,
+              isUnchanged:
+                !hasToolError && !amendments?.length && !conclusion.isClipped && isUnchangedReport(conclusion.text),
+            }
+          : conclusion
+      finish(task.id, 'done', result, run)
     } catch (error) {
       if (abortSignal.aborted) return endAborted(task.id, abortSignal, run)
       finish(task.id, 'failed', { text: clip(describeError(error).message, limits().taskResultChars) }, run)
@@ -206,7 +217,8 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       task.source.kind === 'routine'
         ? `例行任务「${task.title}」到点了`
         : `来自「${state.bots[task.requestedBy]?.name ?? task.requestedBy}」`
-    return runTurn({
+    let hasToolError = false
+    const turn = await runTurn({
       store,
       botId: task.botId,
       transcriptId: task.id,
@@ -262,6 +274,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       silenceSeconds: current.modelSilenceSeconds,
       abortSignal,
       onPart: (part) => {
+        if (part.type === 'tool-error') hasToolError = true
         if (part.type === 'steering-message') {
           store.deliverAmendment(task.id, Number(part.id))
           publish(task.botId)
@@ -276,6 +289,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       trace: { title: task.title, inputs: [brief], compaction: null },
       onTrace: (trace) => emit({ kind: 'trace', botId: task.botId, trace }),
     })
+    return { ...turn, hasToolError }
   }
 
   function finish(taskId: string, status: 'done' | 'failed', conclusion: Conclusion, run: RunModel | null) {
@@ -297,6 +311,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       ? {
           kind: 'task-result',
           isRoutine: task.source.kind === 'routine',
+          ...(task.source.kind === 'routine' && { routineId: task.source.routineId }),
           taskId: task.id,
           title: task.title,
           status: status === 'interrupted' ? 'failed' : status,

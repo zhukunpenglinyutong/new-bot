@@ -2574,6 +2574,44 @@ describe('background tasks', () => {
     expect(userText(taskCalls(model)[0])).toContain('写日报')
   })
 
+  it('marks an unchanged routine for live and historical chats without another model call', async () => {
+    const model = scriptedModel({ chat: [now('本轮无变化。')], task: [now('本轮无变化。')] })
+    const { store, harness } = setup(model)
+    withRoutine(store, true)
+    harness.startRoutine('chief', 'r1')
+    await reported(store)
+    const [task] = store.tasksOf('chief', 1)
+    const routineReport = { kind: 'unchanged', routineId: 'r1', taskId: task.id }
+    expect(store.range('chief', 1)[0]).toMatchObject({ routineId: 'r1', isUnchanged: true })
+    expect(store.history('chief')[1]).toMatchObject({ routineReport })
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'entry', entry: expect.objectContaining({ routineReport }) }),
+    )
+    expect(model.doStreamCalls).toHaveLength(2)
+  })
+
+  it('never folds a reply that adds a warning to a quiet task', async () => {
+    const model = scriptedModel({ chat: [now('本轮无变化。但今天漏跑了两次。')], task: [now('本轮无变化。')] })
+    const { store, harness } = setup(model)
+    withRoutine(store, true)
+    harness.startRoutine('chief', 'r1')
+    await reported(store)
+    expect(store.history('chief')[1]).not.toHaveProperty('routineReport')
+  })
+
+  it('keeps an apparently quiet routine visible after a tool failed', async () => {
+    const model = scriptedModel({
+      chat: [now('本轮无变化。')],
+      task: [now(undefined, [{ name: 'read_file', input: { path: 'missing.md' } }]), now('本轮无变化。')],
+    })
+    const { store, harness } = setup(model)
+    withRoutine(store, true)
+    harness.startRoutine('chief', 'r1')
+    await reported(store)
+    expect(store.history('chief')[0]).toMatchObject({ status: 'done', isUnchanged: false })
+    expect(store.history('chief')[1]).not.toHaveProperty('routineReport')
+  })
+
   it('does not start a routine again while its last run is unfinished, nor one that is paused', async () => {
     const task = gate()
     const model = scriptedModel({ chat: [], task: [task.held('日报')] })

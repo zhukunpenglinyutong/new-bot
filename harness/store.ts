@@ -3,14 +3,14 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { type Bot, MAIN_BOT_ID, type NewBot } from '../shared/bot'
-import { Entry, type Preview, TaskResult, UserInput } from '../shared/bridge'
+import { Entry, type Preview, type ReportReview, TaskResult, UserInput } from '../shared/bridge'
 import { chatOffer, checkDutyVersion, pendingDecisions } from '../shared/decisions'
 import { dutyOf } from '../shared/duty'
 import { strings } from '../shared/strings'
 import { SidebarState } from '../shared/sidebar'
 import { TaskProcess } from '../shared/taskProcess'
-import { withTaskCard } from '../shared/taskCard'
 import { checkVersion, migrate } from './migrations'
+import { chatHistory } from './chatHistory'
 import { createChatSearch } from './chatSearch'
 import { type BotBrain, type EntryInput, HarnessState, Task, type UsageCall, UsageRun } from './types'
 
@@ -127,6 +127,7 @@ export function createStore(file: string) {
     'update tasks set pending_result = null where requested_by = ? and pending_result is not null',
   )
   const readTask = db.prepare('select data from tasks where id = ?')
+  const writeReportReview = db.prepare("update tasks set data = json_set(data, '$.reportReview', json(?)) where id = ?")
   const readTasksOf = db.prepare(`select data from tasks where bot_id = ? order by ${UNFINISHED_FIRST} limit ?`)
   const readOlderUnfinished = db.prepare(
     'select data from tasks where bot_id = ? and unfinished = 1 order by created_at desc limit -1 offset ?',
@@ -274,11 +275,8 @@ export function createStore(file: string) {
     wasDeleted: (id: string, seq: number) => Boolean(readDeleted.get(id, seq)),
     seqsAfter: (id: string, after: number) => readSeqs.all(id, after).map((row) => Number(row.seq)),
     history(transcriptId: string) {
-      const through = legacyThrough(transcriptId)
-      return parseRows(Entry, readHistory.all(transcriptId)).flatMap((entry): Entry | Entry[] => {
-        if (entry.kind === 'user' && !entry.quote && entry.seq <= through) return { ...entry, isLegacyReply: true }
-        return withTaskCard(checkDutyVersion(entry, dutyVersion)) ?? []
-      })
+      const entries = parseRows(Entry, readHistory.all(transcriptId))
+      return chatHistory(entries, transcriptId, legacyThrough(transcriptId), dutyVersion, task)
     },
     search: createChatSearch(db),
     /** Entries `from`..`to` by seq (to the end by default), tool records included. */
@@ -347,6 +345,16 @@ export function createStore(file: string) {
       hide(transcriptId, unique)
     },
     saveTask,
+    saveReportReviews(botId: string, reviews: ReportReview[]) {
+      transaction(() => {
+        for (const { taskId, replySeq, isUnchanged } of reviews) {
+          const saved = task(taskId)
+          if (saved?.requestedBy !== botId || saved.status !== 'done' || readDeleted.get(botId, replySeq))
+            throw new Error(strings().harness.chat.reviewUnavailable)
+          writeReportReview.run(JSON.stringify({ replySeq, isUnchanged }), taskId)
+        }
+      })
+    },
     deliverAmendment(taskId: string, index: number) {
       const current = task(taskId)
       const change = current?.amendments?.[index]

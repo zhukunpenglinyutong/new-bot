@@ -1655,6 +1655,114 @@ describe('the island at the top of the chat', () => {
     expect(screen.queryByRole('button', { name: '打开' })).not.toBeInTheDocument()
   })
 
+  function routinePair(seq: number, kind: 'unchanged' | 'review' = 'unchanged') {
+    const taskId = 'task-' + seq
+    return [
+      {
+        ...stamp(seq),
+        kind: 'task-result' as const,
+        taskId,
+        title: '五仓库巡检',
+        status: 'done' as const,
+        isRoutine: true,
+        text: '巡检结论' + seq,
+      },
+      {
+        ...stamp(seq + 1),
+        kind: 'bot' as const,
+        text: '巡检回复' + seq,
+        routineReport: { taskId, routineId: 'r1', kind },
+      },
+    ]
+  }
+
+  it('opens and closes all quiet reports in place and keeps their task conclusions accessible', async () => {
+    bridge = { ...fakeBridge(), history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]) }
+    const user = userEvent.setup()
+    renderApp()
+    const group = await screen.findByRole('button', { name: /连续 2 轮无变化/, expanded: false })
+    expect(screen.queryByText('巡检回复1')).not.toBeInTheDocument()
+    await user.click(group)
+    expect(screen.getByText('巡检回复3')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: '五仓库巡检 · 已完成' })[0])
+    expect(screen.getByText('巡检结论1')).toBeInTheDocument()
+    await user.click(group)
+    expect(screen.queryByText('巡检回复3')).not.toBeInTheDocument()
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
+  it('merges another live report while the group is open and keeps its original replies selectable', async () => {
+    bridge = { ...fakeBridge(), history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]) }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: /连续 2 轮无变化/ }))
+    for (const entry of routinePair(5)) await emit({ kind: 'entry', botId: 'chief', entry })
+    expect(screen.getByRole('button', { name: /连续 3 轮无变化/, expanded: true })).toBeInTheDocument()
+    const messages = within(screen.getByTestId('messages'))
+    await user.click(messages.getAllByRole('button', { name: '更多' })[1])
+    await user.click(screen.getByRole('menuitem', { name: '多选' }))
+    expect(messages.getAllByRole('checkbox')).toHaveLength(3)
+    expect(messages.getAllByRole('checkbox')[1]).toBeChecked()
+  })
+
+  it('reopens a collapsed group on each jump to the same search hit', async () => {
+    const hit = {
+      botId: 'chief',
+      seq: 4,
+      kind: 'bot' as const,
+      at: Date.now(),
+      snippet: [{ text: '巡检回复3', marked: true }],
+    }
+    bridge = {
+      ...fakeBridge(),
+      history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]),
+      searchChats: vi.fn(async () => ({
+        groups: [{ botId: 'chief', count: 1, latestAt: hit.at, hits: [hit] }],
+        elapsedMs: 1,
+      })),
+    }
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderApp()
+    for (const count of [1, 2]) {
+      const group = await screen.findByRole('button', { name: /连续 2 轮无变化/, expanded: false })
+      const search = screen.getByRole('searchbox', { name: '搜索 Bot 和聊天记录' })
+      await user.clear(search)
+      await user.type(search, '巡检回复3')
+      await user.click(await screen.findByText('巡检回复3'))
+      const messages = within(screen.getByTestId('messages'))
+      expect(await messages.findByText('巡检回复3')).toHaveProperty('tagName', 'MARK')
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThanOrEqual(count)
+      await user.click(group)
+      expect(messages.queryByText('巡检回复3')).not.toBeInTheDocument()
+    }
+  })
+
+  it('checks only requested historical reports and folds them after a review', async () => {
+    const reviewRoutineReports = vi.fn(async () => {})
+    bridge = {
+      ...fakeBridge(),
+      reviewRoutineReports,
+      history: vi.fn(async () => [...routinePair(1, 'review'), ...routinePair(3, 'review')]),
+    }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click((await screen.findAllByRole('button', { name: '五仓库巡检 · 已完成' }))[0])
+    expect(reviewRoutineReports).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /用主模型判断这 2 轮/ }))
+    expect(reviewRoutineReports).toHaveBeenCalledWith('chief', [2, 4])
+    await emit({
+      kind: 'routine-reviews',
+      botId: 'chief',
+      reviews: [
+        { taskId: 'task-1', replySeq: 2, isUnchanged: true },
+        { taskId: 'task-3', replySeq: 4, isUnchanged: true },
+      ],
+    })
+    expect(screen.getByRole('button', { name: /连续 2 轮无变化/, expanded: false })).toBeInTheDocument()
+  })
+
   it('opens a task result restored without a model or a follow-up reply without rerunning it', async () => {
     const result = { kind: 'task-result', taskId: 't1', title: '排班', status: 'done', text: '九点集合' } as const
     bridge = { ...fakeBridge(), history: vi.fn(async () => [{ ...stamp(1), ...result }]) }

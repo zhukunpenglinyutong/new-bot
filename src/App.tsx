@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { useReducer, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import { z } from 'zod'
 import { BotId, MAIN_BOT_ID, secretary } from '../shared/bot'
 import { isUnfinished, type AppBridge } from '../shared/bridge'
@@ -84,6 +84,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
   const [ability, setAbility] = useState<OpenedAbility | null>(null)
   const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
+  const focusNonce = useRef(0)
   const [focusedMessage, setFocusedMessage] = useState<{
     botId: string
     seq: number
@@ -202,7 +203,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     openMessage(id: string, seq: number, query?: string) {
       openBot(id)
       if (id === MAIN_BOT_ID && guide.page === 'guide') guide.changePage('chat')
-      setFocusedMessage((current) => ({ botId: id, seq, query, nonce: (current?.nonce ?? 0) + 1 }))
+      focusNonce.current++
+      setFocusedMessage({ botId: id, seq, query, nonce: focusNonce.current })
     },
     openDuty: (dutyBotId: string, page: DutyPage) => setAbility({ kind: 'duty', botId: dutyBotId, page }),
     openFlow: (flowBotId: string, flowId: string) => setAbility({ kind: 'flow', botId: flowBotId, flowId }),

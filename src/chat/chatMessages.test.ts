@@ -264,3 +264,74 @@ it('keeps a question open on unrelated messages and shows a direct answer or dis
     chatMessages({ entries, isStreaming: false, queued: [] }, MAIN_BOT, [MAIN_BOT], now)
   expect(shown([question, ignored])).toHaveLength(shown([question]).length)
 })
+
+function report(seq: number, routineId = 'r1', kind: 'unchanged' | 'review' = 'unchanged') {
+  const taskId = 'task-' + seq
+  const at = minutesAgo(120 - seq * 10)
+  return [
+    {
+      ...stamp(seq, at),
+      kind: 'task-result' as const,
+      taskId,
+      isRoutine: true,
+      title: '巡检',
+      status: 'done' as const,
+      text: '没有变化',
+    },
+    { ...stamp(seq + 1, at), kind: 'bot' as const, text: '本轮无变化。', routineReport: { taskId, routineId, kind } },
+  ]
+}
+
+const reportMessages = (entries: import('../../shared/bridge').Entry[]) =>
+  chatMessages({ entries, isStreaming: false, queued: [] }, MAIN_BOT, [MAIN_BOT], now)
+
+it('folds only consecutive confirmed reports and retains every original result and reply', () => {
+  const entries = [...report(1), ...report(3), ...report(5)]
+  const messages = reportMessages(entries)
+  expect(messages).toHaveLength(1)
+  expect(messages[0]).toMatchObject({ kind: 'unchanged', title: '巡检', time: '今天 10:10 – 10:50', count: 3 })
+  if (messages[0].kind !== 'unchanged') throw new Error('Expected a group')
+  expect(messages[0].items).toEqual([1, 3, 5].flatMap((seq) => reportMessages(report(seq))))
+})
+
+it('keeps an isolated report open', () => {
+  expect(reportMessages(report(1)).map((message) => message.kind)).toEqual(['task-result', 'bot'])
+})
+
+it('never joins different routines that share a title', () => {
+  expect(reportMessages([...report(1), ...report(3, 'r2')])).toHaveLength(4)
+})
+
+it('keeps messages on either side of an intervening user turn separate', () => {
+  expect(
+    reportMessages([...report(1), { ...stamp(3, minutesAgo(95)), kind: 'user', text: '继续' }, ...report(4)]),
+  ).toHaveLength(5)
+})
+
+it('does not regroup across deleted or missing entries', () => {
+  expect(reportMessages([...report(1), ...report(4)])).toHaveLength(4)
+})
+
+it('never hides a reply with missing or mismatched provenance', () => {
+  expect(reportMessages([...report(1), report(3)[0], report(5)[1]])).toHaveLength(4)
+})
+
+it('keeps unreviewed old reports visible', () => {
+  expect(reportMessages([...report(1, 'r1', 'review'), ...report(3, 'r1', 'review')])).toHaveLength(4)
+})
+
+it('offers a review for a single candidate only when it can join an adjacent run', () => {
+  const candidate = report(3, 'r1', 'review')
+  expect(reportMessages(candidate)[0]).not.toHaveProperty('reviewSeqs')
+  expect(reportMessages([...report(1, 'r2'), ...candidate])[2]).not.toHaveProperty('reviewSeqs')
+  expect(reportMessages([...report(1), ...candidate])[2]).toMatchObject({ reviewSeqs: [4] })
+  expect(reportMessages([...candidate, ...report(5)])[0]).toMatchObject({ reviewSeqs: [4] })
+})
+
+it('breaks a long review into small batches without hiding unreviewed messages', () => {
+  const entries = Array.from({ length: 10 }, (_, index) => report(1 + 2 * index, 'r1', 'review')).flat()
+  const messages = reportMessages(entries)
+  expect(messages).toHaveLength(20)
+  expect(messages[0]).toMatchObject({ reviewSeqs: [2, 4, 6, 8, 10, 12, 14, 16] })
+  expect(messages[16]).toMatchObject({ reviewSeqs: [18, 20] })
+})

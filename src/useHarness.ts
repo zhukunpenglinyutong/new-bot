@@ -111,6 +111,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
       case 'mini-app-data':
       case 'library':
       case 'task-process':
+      case 'routine-reviews':
       case 'decisions':
       case 'unignored':
       case 'models':
@@ -218,6 +219,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
       },
       processOf: (botId, taskId) => threads[botId]?.processes[taskId],
       taskConclusion: bridge.taskConclusion,
+      reviewRoutineReports: bridge.reviewRoutineReports,
       mainModel: (threads[options.activeId] ?? EMPTY_THREAD).panel.models.main,
       runningLimit: limits.runningTasks,
       stop: stopTask,

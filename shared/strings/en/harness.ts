@@ -14,6 +14,9 @@ export const harness: Strings['harness'] = {
       `New instructions saved for “${title}”. The task hasn't read them yet. The chat reply is still queued.`,
     traceTitle: 'Chat',
     quoteMissing: 'The message you are replying to is not in this chat',
+    reviewBusy: 'These reports are already being reviewed. Please wait.',
+    reviewFailed: 'The model returned an incomplete review. Reports are still visible. Try again.',
+    reviewUnavailable: 'These reports changed or were already reviewed. Reopen the chat to see them.',
     summaryFailed:
       'The model did not return a complete chat summary. Your history is intact. Try again or switch the main model.',
     noModel: 'Not set',

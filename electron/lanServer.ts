@@ -18,6 +18,7 @@ const MAX_PAIRING_BODY_BYTES = 1000
 // what a device hears: chats, tasks and what the panel shows; debug reports, the pairing and the desktop's own windows stay here
 const DEVICE_EVENTS: ReadonlySet<HarnessEvent['kind']> = new Set([
   'entry',
+  'routine-reviews',
   'deleted',
   'streaming',
   'busy',

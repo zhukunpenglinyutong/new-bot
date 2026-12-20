@@ -1,6 +1,7 @@
 import type { Bot } from '../../shared/bot'
 import type { Entry, Quote } from '../../shared/bridge'
 import { type Ask, askOf, pendingDecisions } from '../../shared/decisions'
+import { groupRoutineReports } from './groupRoutineReports'
 import { timeLabel } from '../timeLabel'
 import type { Thread } from '../harnessState'
 import { strings } from '../../shared/strings'
@@ -32,7 +33,17 @@ export type Message =
       time: string
       model?: string
       isRoutine?: boolean
+      report?: {
+        kind: 'unchanged' | 'review' | 'kept'
+        title: string
+        routineId: string
+        replySeq: number
+        at: number
+        time: string
+      }
+      reviewSeqs?: number[]
     }
+  | { kind: 'unchanged'; title: string; taskId: string; time: string; count: number; items: Message[] }
   | { kind: 'from-bot'; from: string; text: string } // a request delegated by another bot
   | {
       kind: 'task'
@@ -59,7 +70,7 @@ export function chatMessages(
   bots: Bot[],
   now = Date.now(),
 ): Message[] {
-  const transcript = transcriptMessages(thread.entries, bot, bots, now)
+  const transcript = groupRoutineReports(transcriptMessages(thread.entries, bot, bots, now))
   const greeting: Message = {
     kind: 'bot',
     text: strings().chat.messages.greeting(bot.name),
@@ -85,7 +96,7 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
   let last = 0
   const lastEntry = entries.at(-1)
   const outcomeOf = outcomes(entries, bot, bots, now)
-  return entries.flatMap((e): Message[] => {
+  return entries.flatMap((e, index): Message[] => {
     const ask = askOf(e)
     const task = taskMessage(e, bot, bots)
     if (
@@ -112,6 +123,20 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
         const hint = /… ?\p{Ps}[^…\n]*\p{Pe}$/u.exec(e.text)
         const hasHint = hint && hint[0].includes('read_history') && hint[0].includes(`${e.taskId}#`)
         const clipped = e.status === 'done' && (e.isClipped || hasHint)
+        const time = timeLabel(e.at, now)
+        const reply = entries[index + 1]
+        const report =
+          reply?.kind === 'bot' &&
+          reply.seq === e.seq + 1 &&
+          !reply.fallbackFrom &&
+          !reply.suggestions?.length &&
+          reply.routineReport?.taskId === e.taskId &&
+          e.status === 'done' &&
+          !e.fallbackFrom &&
+          !clipped &&
+          e.isRoutine !== false
+            ? reply.routineReport
+            : undefined
         return [
           {
             kind: 'task-result',
@@ -119,7 +144,15 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
             text,
             result: clipped && hasHint ? e.text.slice(0, hint.index + 1) : e.text,
             resultSeq: clipped ? e.seq : undefined,
-            time: timeLabel(e.at, now),
+            time,
+            report: report && {
+              kind: report.kind,
+              routineId: report.routineId,
+              title: e.title,
+              replySeq: reply.seq,
+              at: e.at,
+              time,
+            },
             model: e.model,
             isRoutine: e.isRoutine,
           },

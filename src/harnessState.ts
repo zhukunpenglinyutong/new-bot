@@ -152,6 +152,15 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
         error: event.message,
         answering: threadOf(state, event.botId).answering.filter((seq) => seq !== event.quoteSeq),
       })
+    case 'routine-reviews': {
+      const reviews = new Map(event.reviews.map((review) => [review.replySeq, review]))
+      const entries = threadOf(state, event.botId).entries.map((entry): Entry => {
+        const review = reviews.get(entry.seq)
+        if (!review || entry.kind !== 'bot' || entry.routineReport?.taskId !== review.taskId) return entry
+        return { ...entry, routineReport: { ...entry.routineReport, kind: review.isUnchanged ? 'unchanged' : 'kept' } }
+      })
+      return patch(state, event.botId, { entries })
+    }
     case 'deleted': {
       const deleted = new Set(event.seqs)
       const thread = threadOf(state, event.botId)

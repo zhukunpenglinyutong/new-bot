@@ -35,6 +35,7 @@ import { applyTaskControl, type TaskControl } from './taskControl'
 import { createTaskRunner, taskView } from './tasks'
 import { clip } from './textWindow'
 import { entryText, speaker, toMessages } from './transcriptText'
+import { withRoutineReport } from './routineReports'
 import { streamingThrottle } from './streamingThrottle'
 import { runTurn } from './turn'
 import type { EntryInput } from './types'
@@ -254,7 +255,8 @@ export function createHarness(options: HarnessOptions) {
         stopSignal: stop.signal,
         onStreaming: streamingThrottle((text) => emit({ kind: 'streaming', botId, text })),
         onEntry: (entry) => {
-          const visible = withTaskCard(entry)
+          const result = read.length === 1 ? read[0] : undefined
+          const visible = withTaskCard(withRoutineReport(botId, result, entry, store.task))
           if (visible) emit({ kind: 'entry', botId, entry: visible })
         },
         onActivity: (activity) => emit({ kind: 'activity', botId, activity }),

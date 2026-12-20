@@ -83,6 +83,8 @@ export function selectableMessages(messages: Message[]): SelectableMessage[] {
         return message.seq === undefined || message.at === undefined
           ? []
           : [{ kind: 'bot', text: message.text, seq: message.seq, at: message.at }]
+      case 'unchanged':
+        return selectableMessages(message.items)
       case 'streaming':
       case 'queued':
       case 'note':
