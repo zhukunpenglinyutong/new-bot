@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
 import { createDemoBridge } from './demo/demoBridge'
 import { DEMO_SIDEBAR } from './demo/demoData'
@@ -134,6 +134,21 @@ it('shows the panel as a sheet, with the name and the look not to be changed', a
   const sheet = screen.getByRole('dialog', { name: 'GitHub 数据日报 的面板' })
   expect(within(sheet).queryByRole('textbox', { name: 'Bot 名称' })).not.toBeInTheDocument()
   expect(within(sheet).queryByRole('button', { name: '换头像' })).not.toBeInTheDocument()
+})
+
+it('requests a duty card from the sheet and returns to the chat with the draft intact', async () => {
+  const demo = createDemoBridge()
+  const send = vi.spyOn(demo, 'send')
+  renderPhone(demo)
+  await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+  await userEvent.type(screen.getByRole('textbox'), '明天再发')
+  await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
+  const sheet = screen.getByRole('dialog', { name: 'GitHub 数据日报 的面板' })
+  await userEvent.click(within(sheet).getByRole('button', { name: /^Bot 核心/ }))
+  await userEvent.click(within(sheet).getByRole('button', { name: /规划职责/ }))
+  await waitFor(() => expect(sheet).not.toBeInTheDocument())
+  expect(send).toHaveBeenCalledExactlyOnceWith('repo', expect.stringContaining('职责卡'), [], null, null)
+  expect(screen.getByRole('textbox')).toHaveTextContent('明天再发')
 })
 
 it('counts a reply that came while the list was shown, and drops a card about it', () => {

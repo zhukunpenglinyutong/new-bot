@@ -212,7 +212,8 @@ export const demo = {
     skillInstalled: (mention: string) => `装好了。以后做表格，我都先照 ${mention} 的做法来。`,
     skillDeclined: '好，不装了。',
     dutyOffer: '我先按我平时做的事整理了一版，你看一下卡片：数字都能改，哪里不对直接说。',
-    dutyAgreed: '定好了。以后我照这个做，每条指标有了新的数就更新到面板上。',
+    dutyAgreed: (hasOkr: boolean): string =>
+      hasOkr ? '定好了。以后我照这个做，每条指标有了新的数就更新到面板上。' : '职责定下来了，以后我就照这份职责做。',
     dutyDeclined: '好，先不定。你说说哪里不对，我改了再出一张。',
     greeting: (boss: string, team: string[]) =>
       `你好，我是${boss}。${team.length ? `先帮你招了 ${team.join('、')}。` : ''}`,

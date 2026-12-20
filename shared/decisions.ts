@@ -17,18 +17,21 @@ export type Ask =
 
 /** The ask a tool record holds; undefined for any other entry. */
 export function askOf(entry: Entry): Ask | undefined {
-  if (entry.kind !== 'tool') return undefined
-  switch (entry.name) {
+  return entry.kind === 'tool' ? askFromTool(entry.name, entry.output) : undefined
+}
+
+export function askFromTool(name: string, output: unknown): Ask | undefined {
+  switch (name) {
     case 'propose_duty': {
-      const offer = DutyOffer.safeParse(entry.output).data
+      const offer = DutyOffer.safeParse(output).data
       return offer && { kind: 'duty', offer }
     }
     case 'install_skill': {
-      const offer = SkillOffer.safeParse(entry.output).data
+      const offer = SkillOffer.safeParse(output).data
       return offer && { kind: 'skill', offer }
     }
     case 'ask_user': {
-      const question = Question.safeParse(entry.output).data
+      const question = Question.safeParse(output).data
       return question && { kind: 'question', question }
     }
     default:

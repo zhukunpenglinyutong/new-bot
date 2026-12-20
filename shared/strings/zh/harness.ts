@@ -93,6 +93,7 @@ export const harness = {
     newerVersion: `数据来自更新版本的 ${APP_NAME}，请先升级应用`,
   },
   duty: {
+    noProposal: '没能生成职责卡。请再点一次「规划职责」，或告诉它你平时想让它负责哪件事。',
     offerGone: '找不到这张职责卡了',
     answered: '这张职责卡已经答复过了',
     replaced: '这张职责卡已经被新的一张替代了，看最新的那张',

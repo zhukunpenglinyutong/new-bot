@@ -221,7 +221,10 @@ The sync plan draft is in \`sync/sync-plan-draft.md\` if you want a look.`,
     skillDeclined: 'Fine, I won’t install it.',
     dutyOffer:
       "Here's a first version, from what I do day to day. Have a look at the card: every number can change, just tell me what's off.",
-    dutyAgreed: "Agreed. I'll work by it, and put each new number on the panel as it comes in.",
+    dutyAgreed: (hasOkr) =>
+      hasOkr
+        ? "Agreed. I'll work by it, and put each new number on the panel as it comes in."
+        : 'Agreed. I’ll follow this duty from now on.',
     dutyDeclined: "OK, not yet. Tell me what's off and I'll show you a new card.",
     noDataDir: '(The web version saves no data)',
     greeting: (boss, team) => `Hi, I'm ${boss}.${team.length ? ` To start, I hired ${team.join(', ')}.` : ''}`,

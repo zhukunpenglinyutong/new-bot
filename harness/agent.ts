@@ -17,7 +17,7 @@ import { chatTools } from './chatTools'
 import { describeContext, GUESSED_TOKENS_PER_CHAR, withMeasure } from './context'
 import { describeError, NoKeyError } from './describeError'
 import { answerDutyOffer, setReview } from './duty'
-import { dutyTools } from './dutyTools'
+import { dutyRequest, dutyTools } from './dutyTools'
 import { historyTools } from './historyTools'
 import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
@@ -146,7 +146,7 @@ export function createHarness(options: HarnessOptions) {
   }
 
   /** What a chat turn of this bot sends the model, built from the store as it is now. */
-  function chatInput(botId: string, control?: TaskControl) {
+  function chatInput(botId: string, control?: TaskControl, inputs: Entry[] = []) {
     const state = store.get()
     const bot = state.bots[botId]
     const entries = store.range(botId, bot.summarizedUpTo + 1).map((entry) => withoutDeletedQuote(botId, entry))
@@ -183,30 +183,36 @@ export function createHarness(options: HarnessOptions) {
       reply === replies.get(botId) &&
       !reply?.stop.signal.aborted &&
       !batches.get(botId)?.inputs.some((input) => input.kind === 'user' && !input.miniApp?.isSentByApp)
-    const tools = {
-      ...chatTools({
-        botId,
-        store,
-        emit,
-        tasks,
-        limits: current,
-        models: options.models,
-        control,
-        isCurrent,
-        delegated,
-      }),
-      ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),
-      ...skillChatTools({ botId, store, skills: options.skills }),
-      ...dutyTools({ botId, store, emit, isOkrOn: options.isOkrOn() }),
-      ...mcpChatTools({ botId, store, configured: mcpConfigured }),
-      ...historyTools(store, current),
-    }
+    const requiredAsk = bot.duty.version ? undefined : dutyRequest(inputs)
+    const chat = chatTools({
+      botId,
+      store,
+      emit,
+      tasks,
+      limits: current,
+      models: options.models,
+      control,
+      isCurrent,
+      delegated,
+    })
+    const duty = dutyTools({ botId, store, emit, isOkrOn: options.isOkrOn(), isPlanningSelf: Boolean(requiredAsk) })
+    const history = historyTools(store, current, requiredAsk ? botId : undefined)
+    const tools = requiredAsk
+      ? { ...history, propose_duty: duty.propose_duty, ask_user: chat.ask_user }
+      : {
+          ...chat,
+          ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),
+          ...skillChatTools({ botId, store, skills: options.skills }),
+          ...duty,
+          ...mcpChatTools({ botId, store, configured: mcpConfigured }),
+          ...history,
+        }
     const parts = { model, windowTokens: options.windowTokensOf(model), sections, entries, messages, tools }
     const context = describeContext(
       { ...parts, ...recentWindow() },
       tokensPerChar.get(botId) ?? GUESSED_TOKENS_PER_CHAR,
     )
-    return { system: joinSections(sections), messages, tools, context }
+    return { system: joinSections(sections), messages, tools, context, requiredAsk }
   }
 
   /** One turn: record the inputs, let the model work with tools, and stream every paragraph it writes as its own message. */
@@ -229,7 +235,7 @@ export function createHarness(options: HarnessOptions) {
     try {
       const compaction = await compact(botId, main, runId, stop.signal)
       stop.signal.throwIfAborted()
-      const { system, messages, tools, context } = chatInput(botId, control)
+      const { system, messages, tools, context, requiredAsk } = chatInput(botId, control, read)
       let counted: ContextView = context
       emit({ kind: 'context', botId, context })
       const maxSteps = limits().chatSteps
@@ -242,6 +248,7 @@ export function createHarness(options: HarnessOptions) {
         system,
         messages,
         tools,
+        requiredAsk,
         maxSteps,
         silenceSeconds: limits().modelSilenceSeconds,
         stopSignal: stop.signal,

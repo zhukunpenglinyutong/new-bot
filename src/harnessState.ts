@@ -15,6 +15,7 @@ export interface Thread {
   deletionCount?: number
   isStreaming: boolean // a reply is being streamed right now; its text is in StreamedReplies, so a token renders only its bubble
   queued: string[] // sent while a turn runs; the next turn reads them
+  dutyRequest?: 'pending' | { error: string }
   taskNotice?: string
   answering: number[] // quoted seqs sent from this device but not yet recorded in the chat
   error?: string
@@ -71,7 +72,8 @@ export type ThreadEvent =
   | { kind: 'tasks-and-routines'; byBot: Record<string, TasksAndRoutines> }
   | { kind: 'past-task'; botId: string; task: TaskView }
   | { kind: 'decision-counts'; counts: Record<string, number> }
-  | { kind: 'sent'; botId: string; quoteSeq: number | null }
+  | { kind: 'sent'; botId: string; quoteSeq: number | null; isDutyRequest?: boolean }
+  | { kind: 'duty-request-finished'; botId: string }
   | { kind: 'send-failed'; botId: string; quoteSeq: number | null; message: string }
 
 export const EMPTY_THREAD: Thread = {
@@ -133,10 +135,15 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
     }
     case 'error':
       return patch(state, event.botId, { error: event.message, ...(event.code === 'no-key' && { answering: [] }) })
+    case 'duty-request-finished': {
+      const { error } = threadOf(state, event.botId)
+      return patch(state, event.botId, { dutyRequest: error ? { error } : undefined })
+    }
     case 'sent': {
-      const { answering } = threadOf(state, event.botId)
+      const { answering, dutyRequest } = threadOf(state, event.botId)
       return patch(state, event.botId, {
         error: undefined,
+        dutyRequest: event.isDutyRequest || dutyRequest === 'pending' ? 'pending' : undefined,
         answering: event.quoteSeq === null ? answering : [...answering, event.quoteSeq],
       })
     }

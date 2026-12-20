@@ -39,7 +39,7 @@ import { demoSearchChats } from './demoSearch'
 import { DEMO_SKILL_FILES, demoOffer, demoSkills, demoUpload } from './demoSkills'
 import { demoUsage } from './demoUsage'
 import { pendingDecisions, questionForAnswer, quotedText } from '../../shared/decisions'
-import { type DutyOffer, dutyOf } from '../../shared/duty'
+import { type DutyOffer, dutyOf, isDutyRequest } from '../../shared/duty'
 import { TIMEZONE } from '../../shared/timezone'
 import { strings } from '../../shared/strings'
 
@@ -140,13 +140,14 @@ export function createDemoBridge(): AppBridge {
   }
   const offerDuty = (botId: string, isOkr: boolean): string => {
     const { version, reviewRoutineId, ...current } = (panels.get(botId) ?? EMPTY_PANEL).duty
+    const plan = isOkr && version ? { ...current, okr: demoOkr() } : demoDutyPlan()
     const offer = {
       offer: newId('d'),
       botId,
       baseVersion: version,
-      plan: isOkr && version ? { ...current, okr: demoOkr() } : demoDutyPlan(),
+      plan,
       changes: [],
-      isReviewOn: true,
+      isReviewOn: Boolean(plan.okr),
     }
     dutyOffers.set(offer.offer, offer)
     append(botId, { kind: 'tool', name: 'propose_duty', input: {}, output: offer })
@@ -154,6 +155,15 @@ export function createDemoBridge(): AppBridge {
   }
   const agreeDuty = (offer: DutyOffer, isReviewOn: boolean) => {
     const panel = panels.get(offer.botId) ?? EMPTY_PANEL
+    const duty = {
+      ...panel.duty,
+      ...offer.plan,
+      version: offer.baseVersion + 1,
+      reviewRoutineId: offer.plan.okr ? DEMO_REVIEW_ROUTINE : panel.duty.reviewRoutineId,
+    }
+    panels.set(offer.botId, { ...panel, duty })
+    emit({ kind: 'duty', botId: offer.botId, duty })
+    if (!offer.plan.okr) return
     const review = {
       id: DEMO_REVIEW_ROUTINE,
       name: strings().harness.duty.reviewName,
@@ -162,15 +172,12 @@ export function createDemoBridge(): AppBridge {
       nextRunAt: isReviewOn ? Date.now() + DEMO_NEXT_RUN_MS : null,
     }
     const routines = [...panel.routines.filter((routine) => routine.id !== review.id), review]
-    const duty = { ...offer.plan, version: offer.baseVersion + 1, reviewRoutineId: review.id }
     panels.set(offer.botId, { ...panel, duty, routines })
-    emit({ kind: 'duty', botId: offer.botId, duty })
     emit({ kind: 'routines', botId: offer.botId, routines })
   }
   const replyTo = (botId: string, text: string) => {
     if (text.toLowerCase().includes(LEARN_WORD)) return learnFlow(botId)
     if (text.includes(SKILL_LINK)) return offerSkill(botId)
-    if (text.includes(strings().bot.duty.planStarter)) return offerDuty(botId, false)
     if (text.includes(strings().bot.okr.draftStarter)) return offerDuty(botId, true)
     return AUTO_REPLY
   }
@@ -235,7 +242,7 @@ export function createDemoBridge(): AppBridge {
       })
       const runId = newId('demo-run-')
       emit({ kind: 'busy', botId, busy: true, runId })
-      const reply = replyTo(botId, text)
+      const reply = isDutyRequest(text, files, quoteSeq, miniAppId) ? null : replyTo(botId, text)
       emit({ kind: 'context', botId, context: demoContext(transcripts.get(botId) ?? []) })
       const traces = demoTraces(botId, text, Date.now())
       for (const trace of traces.slice(0, -1)) {
@@ -243,7 +250,8 @@ export function createDemoBridge(): AppBridge {
         await new Promise((resolve) => setTimeout(resolve, REPLY_DELAY_MS / (traces.length - 1)))
         if (stopped.has(runId)) return emit({ kind: 'busy', botId, busy: false, runId })
       }
-      append(botId, { kind: 'bot', text: reply, model: DEEPSEEK_MODEL, requestId: newId('demo-') })
+      if (reply === null) offerDuty(botId, false)
+      else append(botId, { kind: 'bot', text: reply, model: DEEPSEEK_MODEL, requestId: newId('demo-') })
       traces.slice(-1).forEach((trace) => emit({ kind: 'trace', botId, trace }))
       emit({ kind: 'busy', botId, busy: false, runId })
     },
@@ -323,7 +331,7 @@ export function createDemoBridge(): AppBridge {
       dutyOffers.delete(offerId)
       append(botId, { kind: 'duty-answer', offer: offerId, botId: offer.botId, isAccepted })
       if (isAccepted) agreeDuty(offer, isReviewOn)
-      append(botId, { kind: 'bot', text: isAccepted ? words.dutyAgreed : words.dutyDeclined })
+      append(botId, { kind: 'bot', text: isAccepted ? words.dutyAgreed(Boolean(offer.plan.okr)) : words.dutyDeclined })
     },
     async ignoreAsk(botId, seq, isIgnored) {
       const known = transcripts.get(botId) ?? []

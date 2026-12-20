@@ -20,6 +20,7 @@ import { MAIN_BOT } from '../shared/bot'
 import type { HarnessEvent } from '../shared/bridge'
 import { DEFAULT_LIMITS, type Limits } from '../shared/limits'
 import { SidebarState } from '../shared/sidebar'
+import { strings } from '../shared/strings'
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
@@ -511,6 +512,105 @@ describe('harness turn', () => {
     const reply = store.history('chief').findLast((entry) => entry.kind === 'user')
     expect(reply).toMatchObject({ quote: { seq: 2, text: '换方案吗？' } })
     expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([1])
+  })
+
+  it('recovers a duty card from a text-only draft without ever showing the unsupported claim', async () => {
+    const claim = '已经做成卡片给你。'
+    const plan = {
+      purpose: '让每次发版都有据可查',
+      responsibilities: [{ when: '发版前', what: '核对产物', how: '列出缺失项交给用户' }],
+    }
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step(undefined, [{ name: 'search_history', input: { query: '发版' } }]),
+        step(claim),
+        step(undefined, [{ name: 'propose_duty', input: plan }]),
+      ],
+    })
+    const { store, harness } = setup(model)
+    store.append('secretary', { kind: 'user', text: '以后发版前都帮我核对产物' })
+    await harness.send('secretary', strings().bot.duty.planStarter)
+
+    expect(store.decisions('secretary')).toMatchObject([{ ask: { kind: 'duty', offer: { botId: 'secretary', plan } } }])
+    expect(store.get().bots.secretary.duty.version).toBe(0)
+    expect(store.history('secretary').some((entry) => entry.kind === 'bot')).toBe(false)
+    expect(events.some((event) => event.kind === 'streaming' && event.text.includes(claim))).toBe(false)
+    expect(events.some((event) => event.kind === 'error')).toBe(false)
+    expect(model.doStreamCalls).toHaveLength(3)
+    expect(JSON.stringify(model.doStreamCalls[2].prompt.at(-1))).toContain('propose_duty')
+  })
+
+  it('allows a real question when there is too little to draft a first duty', async () => {
+    const question = { question: '你主要想让我管什么？', answers: ['安排日程', '整理资料'] }
+    const model = new MockLanguageModelV4({ doStream: [step(undefined, [{ name: 'ask_user', input: question }])] })
+    const { store, harness } = setup(model, () => ({ chatSteps: 1 }))
+    harness.setDebug(true)
+    await harness.send('secretary', strings().bot.duty.planStarter)
+    expect(store.decisions('secretary')).toMatchObject([{ ask: { kind: 'question', question } }])
+    expect(events.some((event) => event.kind === 'error')).toBe(false)
+    expect(events.findLast((event) => event.kind === 'trace')).toMatchObject({ trace: { finishReason: 'stop' } })
+  })
+
+  it('reports a missing duty card after one correction, even if a tool call failed first', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step(undefined, [{ name: 'propose_duty', input: { purpose: '发版', responsibilities: [] } }]),
+        step('已经出卡。'),
+        step('真的出卡了。'),
+      ],
+    })
+    const { store, harness } = setup(model)
+    await harness.send('secretary', strings().bot.duty.planStarter)
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'error', message: expect.stringContaining('职责卡') }),
+    )
+    expect(model.doStreamCalls).toHaveLength(3)
+    expect(store.decisions('secretary')).toEqual([])
+    expect(store.history('secretary').some((entry) => entry.kind === 'bot')).toBe(false)
+  })
+
+  it('keeps an edited duty request in ordinary chat', async () => {
+    const model = new MockLanguageModelV4({ doStream: [step('好的，先聊聊。')] })
+    const { store, harness } = setup(model)
+    await harness.send('secretary', strings().bot.duty.planStarter + ' 先别出卡，我们聊聊。')
+    expect(store.history('secretary').at(-1)).toMatchObject({ kind: 'bot', text: '好的，先聊聊。' })
+  })
+
+  it('searches this bot’s own work when drafting its first duty, even for the main bot', async () => {
+    const plan = {
+      purpose: '让发版前的检查有据可查',
+      responsibilities: [{ when: '发版前', what: '检查产物', how: '列出缺失的文件' }],
+    }
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step(undefined, [{ name: 'search_history', input: { query: '发版' } }]),
+        step(undefined, [{ name: 'propose_duty', input: { ...plan, botId: 'secretary' } }]),
+        step(undefined, [{ name: 'propose_duty', input: plan }]),
+      ],
+    })
+    const { store, harness } = setup(model)
+    store.append('chief', { kind: 'user', text: '发版前检查产物' })
+    store.append('secretary', { kind: 'user', text: '发版后写推文' })
+    await harness.send('chief', strings().bot.duty.planStarter)
+    const [found] = toolOutputs(store, 'search_history')
+    expect(found).toContain('发版前检查产物')
+    expect(found).not.toContain('发版后写推文')
+    expect(store.decisions('chief')).toMatchObject([{ ask: { kind: 'duty', offer: { botId: 'chief', plan } } }])
+  })
+
+  it('keeps the full draft available when the user asks for edits before agreeing', async () => {
+    const plan = {
+      purpose: '减少发版时的遗漏',
+      responsibilities: ['核对产物', '整理说明'].map((what) => ({ when: '发版前', what, how: '核对内容'.repeat(25) })),
+      outOfScope: [{ what: '改工作流', owner: '研发' }],
+    }
+    const model = new MockLanguageModelV4({
+      doStream: [step(undefined, [{ name: 'propose_duty', input: plan }]), step('知道了。')],
+    })
+    const { harness } = setup(model)
+    await harness.send('secretary', strings().bot.duty.planStarter)
+    await harness.send('secretary', '删掉第一条，其他照旧')
+    expect(JSON.stringify(transcriptOf(model, 1))).toContain('改工作流')
   })
 
   it.each(['chief', 'secretary'])('updates both chats after accepting the secretary’s duty in %s', async (chat) => {

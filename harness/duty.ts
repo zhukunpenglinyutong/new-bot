@@ -6,6 +6,8 @@ import {
   type DutyPlan,
   type KeyResult,
   latestReport,
+  MAX_BOUNDARIES,
+  MAX_RESPONSIBILITIES,
   type Okr,
 } from '../shared/duty'
 import { type Cycle, cycleLabel, daysLeft } from '../shared/okrCycle'
@@ -25,12 +27,11 @@ const REVIEW_PROMPT = [
   '3. 最后写「建议改的」：加、改、提高、去掉哪条 KR 或哪个 O，每条写为什么；没有就写「不用改」。',
 ].join('\n')
 
-const SETTING_STEPS = [
-  '职责还没和用户定下来。用户在聊别的事就照常做，聊完提一句要不要先把职责定下来；用户说先不定就不要再提，等他想定了（比如说「规划一下你的职责」）再按下面的步骤来：',
-  '1. 问用户为什么要你，写成一句「为什么有你」：说要的结果，不说动作。',
-  '2. 问清你负责哪几件事，最多 6 件，每件写三样：什么时候做（发版前、每周一、用户交代时）、做什么（一句话）、怎么做才算数（做到什么程度、交给谁、什么时候交）。',
-  '3. 问清哪些事不归你管、归谁：归另一个 Bot 就填它的 botId，否则写是谁（用户自己、开发）。',
-  '4. 用 propose_duty 出一张职责卡，用户点了「定下来」才算。一次只问一两个问题，不要一口气全问完。',
+const DRAFT_DUTY = [
+  '用户要规划、起草或补全职责时，先看已有分工、对话和摘要、记忆、流程、例行任务和做过的事。需要核实过往约定时，用 search_history 查自己的聊天，用 read_history 看原话。以用户最近明确的要求为准。',
+  '能确定一件日常负责的事，就在本轮直接调用 propose_duty 出卡，让用户在卡上确认。不要先逐项提问、征求起草许可或开后台任务。',
+  `用一句话写为什么有你（用户要的结果）。每件事写清什么时候做、做什么、怎么做才算数，最多 ${MAX_RESPONSIBILITIES} 件。不归你管的事写明归谁，最多 ${MAX_BOUNDARIES} 件，不确定的先留空。不要把一次性委托当成长期授权，也不要编造频率、指标或负责人。`,
+  '无法确定任何一件日常职责时，才用 ask_user 询问，一次只问一个关键问题。用户回答后能起草就立刻出卡。用户明确想先讨论时按他的节奏来。',
 ].join('\n')
 
 const OKR_STEPS = [
@@ -43,9 +44,6 @@ const OKR_STEPS = [
   '6. 用 propose_duty 出卡：职责部分照抄现在的，加上 okr。一次只问一两个问题。',
 ].join('\n')
 
-const MISSING_RESPONSIBILITIES =
-  '你负责哪几件事还没写进职责。用户聊完手上的事后，提一句要不要补上；用户同意了，就问清你负责的事（什么时候、做什么、怎么做才算数）和不归你管的事，用 propose_duty 出卡。'
-
 /**
  * The 你的职责 section of a bot's prompt. Its chat is also told how to settle a duty not agreed yet, and while OKR mode is
  * on, how to set an OKR it has none for; its tasks are not.
@@ -53,12 +51,20 @@ const MISSING_RESPONSIBILITIES =
 export function dutyText(bot: BotBrain, isChat: boolean, isOkrOn: boolean): string {
   const { duty } = bot
   const purpose = duty.purpose && `为什么有你：${duty.purpose}`
-  if (!duty.version) return [purpose, isChat ? SETTING_STEPS : '职责还没和用户定下来。'].filter(Boolean).join('\n')
-  const isMissing = !duty.responsibilities.length && isChat
+  if (!duty.version)
+    return [
+      purpose,
+      '职责还没和用户定下来。',
+      ...(isChat ? ['用户在聊别的事就照常做，聊完可以提一句要不要定职责。用户说先不定就不要再提。', DRAFT_DUTY] : []),
+    ]
+      .filter(Boolean)
+      .join('\n')
   return [
     `第 ${duty.version} 版，用户确认过。`,
     purpose,
-    ...(isMissing ? [MISSING_RESPONSIBILITIES] : []),
+    ...(!duty.responsibilities.length && isChat
+      ? ['你负责哪几件事还没写进职责。聊完手上的事可以提一句要不要补上。', DRAFT_DUTY]
+      : []),
     ...(duty.responsibilities.length ? ['你负责的事：'] : []),
     ...duty.responsibilities.map(({ when, what, how }) => `- ${when}：${what}（${how}）`),
     duty.outOfScope.length ? `不归你管：${duty.outOfScope.map(boundaryText).join('；')}` : '',
@@ -100,7 +106,8 @@ function keyResultLine(keyResult: KeyResult): string {
 /** How the chat works with its duty, and while OKR mode is on, with its OKR. */
 export const dutyRules = (isOkrOn: boolean) => [
   '- 职责：做事前想清楚它是你负责的哪件事，照那件事「怎么做」的要求做。归别的 Bot 管的，start_task 派给它；不在职责里的，先做，告诉用户这不在职责里；同类的事多了，提议加进职责。',
-  '- 改职责只用 propose_duty：它只在聊天里出一张职责卡，用户点了「定下来」才算，你会收到结果，在那之前不要说改好了。改已有职责时写完整的一份，changes 里逐条写改了什么、为什么，没改的照抄。用户纠正你的职责（「这不归你管」「以后这也归你」）时，提议改。',
+  '- 起草或改职责只用 propose_duty。只有本轮 propose_duty 成功返回后才能说已出卡，文字和表格不能代替卡片。调用失败就按报错修正重试，仍失败就说清原因。出卡后简短请用户查看，不重复整份内容或报内部编号。用户点了「定下来」才算生效，收到确认前不要说已保存。',
+  '- 改已有职责时写完整的一份，changes 里逐条写改了什么、为什么，没改的照抄。用户纠正你的职责（「这不归你管」「以后这也归你」）时，提议改。',
   ...(isOkrOn
     ? [
         '- OKR：做事前想清楚它推哪条 KR，交之前按 KR 自查。某条 KR 一直轻松达成或连着没达成时，用 propose_duty 提议改。',

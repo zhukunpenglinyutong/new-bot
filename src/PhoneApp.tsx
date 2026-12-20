@@ -185,8 +185,11 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                     <BotPanel
                       bot={bot}
                       bots={sidebar.bots}
-                      entries={thread.entries}
-                      panel={thread.panel}
+                      thread={thread}
+                      onPlanDuty={(text) => {
+                        setIsPanelOpen(false)
+                        harness.send(bot.id, text, [], null, null)
+                      }}
                       tab={panelNav.tab}
                       task={panelNav.task}
                       ability={panelNav.ability}

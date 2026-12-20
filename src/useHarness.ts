@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { Bot, SectionByName } from '../shared/bot'
 import type { Trace } from '../shared/debug'
 import { type Entry, type HarnessEvent, type AppBridge, type TaskView, isUnfinished } from '../shared/bridge'
+import { isDutyRequest } from '../shared/duty'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
@@ -303,18 +304,24 @@ export function useHarness(bridge: AppBridge, options: Options) {
         dispatch({ kind: 'error', botId, message: refusal })
         return false
       }
-      dispatch({ kind: 'sent', botId, quoteSeq })
+      const isDuty = isDutyRequest(text, files, quoteSeq, miniAppId)
+      dispatch({ kind: 'sent', botId, quoteSeq, isDutyRequest: isDuty })
       const quote = quoteSeq === null ? null : { botId, seq: quoteSeq }
       if (quote) pendingQuotes.current.add(quote)
-      const fail = (error: unknown) =>
+      const finish = () => {
+        if (isDuty) dispatch({ kind: 'duty-request-finished', botId })
+      }
+      const fail = (error: unknown) => {
         dispatch({ kind: 'send-failed', botId, quoteSeq, message: ipcErrorMessage(error) })
+        finish()
+      }
       const ready = (preparing.current.get(botId) ?? Promise.resolve())
         .then(async () => {
           const attachments = await Promise.all(
             files.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })),
           )
           const seq = quote && pendingQuotes.current.has(quote) ? quote.seq : null
-          bridge.send(botId, text, attachments, seq, miniAppId).catch(fail)
+          bridge.send(botId, text, attachments, seq, miniAppId).then(finish, fail)
         })
         .catch(fail)
       preparing.current.set(botId, ready)

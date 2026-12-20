@@ -103,6 +103,8 @@ export const harness: Strings['harness'] = {
     newerVersion: `The data comes from a newer version of ${APP_NAME}; update the app first`,
   },
   duty: {
+    noProposal:
+      'The bot couldn’t create a duty card. Try “Plan its duty” again or tell it one thing you want it to handle regularly.',
     offerGone: 'This duty card is gone',
     answered: 'This duty card has already been answered',
     replaced: 'A newer duty card replaced this one; see the latest',

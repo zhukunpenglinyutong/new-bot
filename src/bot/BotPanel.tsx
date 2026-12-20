@@ -1,8 +1,6 @@
 import { motion } from 'motion/react'
 import { z } from 'zod'
-import type { Bot } from '../../shared/bot'
 import type { OutfitId } from '../../shared/outfit'
-import type { Entry, PanelData } from '../../shared/bridge'
 import type { MiniApp } from '../../shared/miniApp'
 import type { Run } from '../miniApp/miniAppRuns'
 import type { TaskRef } from '../NavigationContext'
@@ -13,23 +11,18 @@ import type { IconName } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 import { BotBadge } from './BotBadge'
 import { type Ability, AbilitiesTab } from './AbilitiesTab'
+import { AbilitiesContext, type AbilitiesContextValue } from './AbilitiesContext'
 import { FeedTab } from './FeedTab'
 import { LibraryTab } from './LibraryTab'
 import type { Look } from './LookPicker'
 import { strings } from '../../shared/strings'
 
-interface Props {
-  bot: Bot
-  bots: Bot[]
-  entries: Entry[] // its chat, for the badge
-  panel: PanelData
+interface Props extends AbilitiesContextValue {
   tab: PanelTab
   task: TaskRef | null // shown live in place of the panel, while it is one of this bot's
   ability: Ability // what the Bot 核心 tab shows
-  isOkrOn: boolean
   onTab: (tab: PanelTab) => void
   onAbility: (ability: Ability) => void
-  onFill: (text: string) => void // puts a message in the box for the user to finish and send
   miniAppRuns: Run[] // of its mini apps that have been opened: how each is doing
   thumbUrl: (app: MiniApp) => string
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
@@ -53,12 +46,14 @@ const TABS = [
 export function BotPanel({
   bot,
   bots,
-  entries,
-  panel,
+  thread,
   tab,
   task,
   ability,
   isOkrOn,
+  accent,
+  onPlanDuty,
+  onAnswerDuty,
   onTab,
   onAbility,
   onFill,
@@ -71,21 +66,16 @@ export function BotPanel({
   onPickAvatar,
   onPickOutfit,
 }: Props) {
+  const { entries, panel } = thread
   const content = () => {
     switch (tab) {
       case 'feed':
         return <FeedTab botId={bot.id} panel={panel} entries={entries} bots={bots} onToggleRoutine={onToggleRoutine} />
       case 'abilities':
         return (
-          <AbilitiesTab
-            bot={bot}
-            bots={bots}
-            panel={panel}
-            ability={ability}
-            isOkrOn={isOkrOn}
-            onAbility={onAbility}
-            onFill={onFill}
-          />
+          <AbilitiesContext value={{ bot, bots, thread, isOkrOn, accent, onFill, onPlanDuty, onAnswerDuty }}>
+            <AbilitiesTab ability={ability} onAbility={onAbility} />
+          </AbilitiesContext>
         )
       case 'miniApps':
         return (

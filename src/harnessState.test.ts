@@ -58,6 +58,17 @@ it('shows an error until the next message is sent', () => {
   expect(run([{ kind: 'sent', botId: 'chief', quoteSeq: null }], failed).chief.error).toBeUndefined()
 })
 
+it('keeps a model error with the duty request when the send itself completes normally', () => {
+  const failed = run([
+    { kind: 'sent', botId: 'chief', quoteSeq: null, isDutyRequest: true },
+    { kind: 'error', botId: 'chief', message: '没能生成职责卡' },
+    { kind: 'duty-request-finished', botId: 'chief' },
+  ])
+  expect(failed.chief.dutyRequest).toEqual({ error: '没能生成职责卡' })
+  const next = run([{ kind: 'sent', botId: 'chief', quoteSeq: null }], failed)
+  expect(next.chief.dutyRequest).toBeUndefined()
+})
+
 it('drops the error of the last turn once the next one starts, even one a task result started', () => {
   const failed = run([{ kind: 'error', botId: 'chief', message: '连不上模型服务' }])
   const next = run([{ kind: 'busy', botId: 'chief', busy: true, runId: 'r1', since: 100, draw: 0.5 }], failed)

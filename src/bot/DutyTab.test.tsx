@@ -1,9 +1,11 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { dutyOf } from '../../shared/duty'
+import { MAIN_BOT } from '../../shared/bot'
+import { type Duty, dutyOf } from '../../shared/duty'
 import { renderDemoApp } from '../demo/renderDemoApp'
+import { EMPTY_THREAD } from '../harnessState'
 import { NavigationContext } from '../NavigationContext'
+import { AbilitiesContext } from './AbilitiesContext'
 import { DutyTab } from './DutyTab'
 
 afterEach(() => {
@@ -81,13 +83,46 @@ it('turns the weekly review off from the OKR at a glance', async () => {
   expect(within(dialog()).getByText('关着。有要改的，它在聊天里随时提')).toBeInTheDocument()
 })
 
-it('offers to plan the duty of a bot without one, from the panel and from the plus in the message box', async () => {
-  const { user } = await openPanelOf(/GitHub 数据日报/)
-  const messageBox = () => screen.getByRole('textbox', { name: /说点什么/ }) // filling it mounts a new one
+const planStarter = '请根据我们之前的对话和你做过的事，直接起草一张职责卡给我确认。'
+
+it('sends only one duty request when the user double-clicks before the reply starts', async () => {
+  const { user, bridge } = await openPanelOf(/GitHub 数据日报/)
+  const response = Promise.withResolvers<void>()
+  const send = vi.spyOn(bridge, 'send').mockReturnValue(response.promise)
+  await user.dblClick(within(panel()).getByRole('button', { name: /规划职责/ }))
+  expect(send).toHaveBeenCalledOnce()
+  expect(within(panel()).getByRole('status')).toHaveTextContent('正在起草职责卡')
+  response.resolve()
+  expect(await within(panel()).findByRole('button', { name: /规划职责/ })).toBeInTheDocument()
+})
+
+it('shows the failure beside the planning button until the user tries again', async () => {
+  const { user, bridge } = await openPanelOf(/GitHub 数据日报/)
+  vi.spyOn(bridge, 'send').mockRejectedValueOnce(new Error('没有连上模型'))
+  const plan = () => within(panel()).getByRole('button', { name: /规划职责/ })
+  await user.click(plan())
+  expect(await within(panel()).findByRole('alert')).toHaveTextContent('没有连上模型')
+  await user.click(plan())
+  expect(within(panel()).queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('requests a duty card from the panel without sending or replacing the draft', async () => {
+  const { user, bridge } = await openPanelOf(/GitHub 数据日报/)
+  const send = vi.spyOn(bridge, 'send')
+  const messages = within(screen.getByTestId('messages'))
+  await user.click(messages.getAllByRole('button', { name: '回复' })[0])
+  await user.type(screen.getByRole('textbox', { name: '回复…' }), '我的草稿')
+  await user.upload(screen.getByLabelText('选择附件'), new File(['附件'], '内容.txt', { type: 'text/plain' }))
   expect(within(panel()).getByText('还没定职责')).toBeInTheDocument()
   await user.click(within(panel()).getByRole('button', { name: /规划职责/ }))
-  expect(messageBox().textContent).toBe('我们来规划一下你的职责')
+  expect(send).toHaveBeenCalledExactlyOnceWith('repo', planStarter, [], null, null)
+  expect(screen.getByRole('textbox', { name: '回复…' })).toHaveTextContent('我的草稿')
+  expect(screen.getByRole('list', { name: '待发送的附件' })).toHaveTextContent('内容.txt')
+})
 
+it('leaves the duty request editable when picked from the plus in the message box', async () => {
+  const { user } = await openPanelOf(/GitHub 数据日报/)
+  const messageBox = () => screen.getByRole('textbox', { name: /说点什么/ }) // filling it mounts a new one
   await user.click(screen.getByRole('button', { name: '添加' }))
   const menu = screen.getByRole('menu')
   expect(
@@ -95,44 +130,56 @@ it('offers to plan the duty of a bot without one, from the panel and from the pl
       .getAllByRole('menuitem')
       .map((item) => item.textContent),
   ).toEqual(['添加附件', '规划职责', '沉淀流程', '上传技能'])
-  await user.click(within(menu).getByRole('menuitem', { name: '沉淀流程' }))
+  await user.click(within(menu).getByRole('menuitem', { name: '规划职责' }))
+  expect(messageBox().textContent).toBe(planStarter)
+  await user.click(screen.getByRole('button', { name: '添加' }))
+  await user.click(screen.getByRole('menuitem', { name: '沉淀流程' }))
   expect(messageBox().textContent).toBe('把刚才这套做法存成流程：')
+})
+
+it('opens the pending card from the panel and offers to draft again if declined', async () => {
+  const { user } = await openPanelOf(/GitHub 数据日报/)
+  await user.click(within(panel()).getByRole('button', { name: /规划职责/ }))
+  const card = await within(panel()).findByRole('button', { name: /查看职责卡/ }, { timeout: 3000 })
+  expect(card).toHaveTextContent('每天把 GitHub 仓库的动静整理成一页')
+  expect(within(panel()).queryByText('还没定职责')).not.toBeInTheDocument()
+  expect(within(panel()).queryByRole('button', { name: /规划职责/ })).not.toBeInTheDocument()
+  await user.click(card)
+  await user.click(within(dialog()).getByRole('button', { name: '先不定' }))
+  expect(await within(panel()).findByRole('button', { name: /规划职责/ })).toBeInTheDocument()
 })
 
 it('lists the duty the bot proposes once agreed, then drafts its OKR on a second card', async () => {
   const { user } = await openPanelOf(/GitHub 数据日报/)
   const messages = screen.getByTestId('messages')
-  const agree = async (version: number) => {
-    await user.click(screen.getByRole('button', { name: '发送' }))
-    await user.click(
-      await within(messages).findByRole('button', { name: new RegExp(`^职责 · 第 ${version} 版`) }, { timeout: 3000 }),
-    )
-    await user.click(screen.getByRole('button', { name: /看一看/ }))
-    await user.click(within(dialog()).getByRole('button', { name: '定下来' }))
-    expect(await within(messages).findByText(`职责定下来了 · 第 ${version} 版`)).toBeInTheDocument()
-  }
   await user.click(within(panel()).getByRole('button', { name: /规划职责/ }))
-  await agree(1)
+  await user.click(await within(panel()).findByRole('button', { name: /查看职责卡/ }, { timeout: 3000 }))
+  await user.click(within(dialog()).getByRole('button', { name: '定下来' }))
+  expect(await within(messages).findByText('职责定下来了 · 第 1 版')).toBeInTheDocument()
   expect(within(panel()).getByRole('button', { name: /^每天把 GitHub 仓库的动静整理成一页/ })).toBeInTheDocument()
 
   await user.click(within(panel()).getByRole('button', { name: /^还没定/ }))
-  await agree(2)
+  await user.click(screen.getByRole('button', { name: '发送' }))
+  await user.click(await within(messages).findByRole('button', { name: /^职责 · 第 2 版/ }, { timeout: 3000 }))
+  await user.click(screen.getByRole('button', { name: /看一看/ }))
+  await user.click(within(dialog()).getByRole('button', { name: '定下来' }))
+  expect(await within(messages).findByText('职责定下来了 · 第 2 版')).toBeInTheDocument()
   expect(within(panel()).getByRole('button', { name: /整体进度/ })).toHaveTextContent('1 个目标 · 3 条 KR')
 })
 
 it('leaves the OKR out while OKR mode is off', () => {
   const duty = { ...dutyOf('写稿'), version: 1 }
-  renderDuty(<DutyTab botId="writer" duty={duty} isOkrOn={false} onFill={() => {}} />)
+  renderDuty(duty, false)
   expect(screen.queryByText('OKR')).not.toBeInTheDocument()
 })
 
 it('shows each line of an old one-paragraph instruction as its own paragraph', () => {
-  renderDuty(<DutyTab botId="writer" duty={dutyOf('第一段\n\n第二段')} isOkrOn onFill={() => {}} />)
+  renderDuty(dutyOf('第一段\n\n第二段'), true)
   expect(screen.getByText('第一段')).toBeInTheDocument()
   expect(screen.getByText('第二段')).toBeInTheDocument()
 })
 
-function renderDuty(tab: ReactNode) {
+function renderDuty(duty: Duty, isOkrOn: boolean) {
   const navigation = {
     openBot: vi.fn(),
     openMessage: vi.fn(),
@@ -144,5 +191,14 @@ function renderDuty(tab: ReactNode) {
     openMiniApp: vi.fn(),
     openTask: vi.fn(),
   }
-  return render(<NavigationContext value={navigation}>{tab}</NavigationContext>)
+  const thread = { ...EMPTY_THREAD, panel: { ...EMPTY_THREAD.panel, duty } }
+  return render(
+    <NavigationContext value={navigation}>
+      <AbilitiesContext
+        value={{ bot: MAIN_BOT, bots: [MAIN_BOT], thread, isOkrOn, onFill: vi.fn(), onPlanDuty: vi.fn() }}
+      >
+        <DutyTab />
+      </AbilitiesContext>
+    </NavigationContext>,
+  )
 }

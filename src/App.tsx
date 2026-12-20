@@ -188,6 +188,9 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     .filter(({ id }) => harness.thread(id).progress || harness.thread(id).panel.tasks.some(isUnfinished))
     .map(({ name }) => name)
   const thread = harness.thread(bot.id)
+  const accent = preferences.accent === 'bot' ? bot.color : undefined
+  const answerDuty = (offer: string, isAccepted: boolean, isReviewOn: boolean) =>
+    bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
   const skillUpload = useSkillUpload(bot.id, bridge)
   const openMiniApp = (miniAppId: string, from: Element) =>
     dispatchMiniAppRuns({ kind: 'open', botId: bot.id, miniAppId, at: Date.now(), origin: rectOf(from) })
@@ -263,7 +266,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                         : undefined
                     }
                     streamedReplies={harness.streamedReplies}
-                    bubbleColor={preferences.accent === 'bot' ? bot.color : undefined}
+                    bubbleColor={accent}
                     sendKey={preferences.sendKey}
                     attachmentUrl={bridge.attachmentUrl}
                     onOpenFile={(path) => openLibraryFile(bot.id, path)}
@@ -293,10 +296,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                         onDismissNotice={notices.dismiss}
                         onDebugChange={(isDebug) => setPreferences((current) => ({ ...current, isDebug }))}
                         decisions={decisions}
-                        accent={preferences.accent === 'bot' ? bot.color : undefined}
-                        onAnswerDuty={(offer, isAccepted, isReviewOn) =>
-                          bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
-                        }
+                        accent={accent}
+                        onAnswerDuty={answerDuty}
                         onOpen={() => guide.complete('island')}
                       />
                     )}
@@ -323,8 +324,10 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     <BotPanel
                       key={bot.id}
                       bot={bot}
-                      entries={thread.entries}
-                      panel={thread.panel}
+                      thread={thread}
+                      accent={accent}
+                      onPlanDuty={(text) => harness.send(bot.id, text, [], null, null)}
+                      onAnswerDuty={answerDuty}
                       tab={panelNav.tab}
                       task={panelNav.task}
                       ability={panelNav.ability}

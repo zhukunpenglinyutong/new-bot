@@ -1,6 +1,27 @@
-import { describe, expect, it } from 'vitest'
-import { Duty, okrRatio } from './duty'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Duty, isDutyRequest, okrRatio } from './duty'
+import { setLanguage } from './language'
 import { quarterOf } from './okrCycle'
+import { strings } from './strings'
+
+describe('isDutyRequest', () => {
+  afterEach(() => setLanguage('zh'))
+
+  it('recognizes the standalone planning request in the selected language', () => {
+    const chinese = strings().bot.duty.planStarter
+    expect(isDutyRequest(chinese, [], null, null)).toBe(true)
+    setLanguage('en')
+    expect(isDutyRequest(chinese, [], null, null)).toBe(false)
+    expect(isDutyRequest(strings().bot.duty.planStarter, undefined, undefined, undefined)).toBe(true)
+  })
+
+  it('leaves messages with attachments, quotes or mini apps in ordinary chat', () => {
+    const text = strings().bot.duty.planStarter
+    expect(isDutyRequest(text, ['file'], null, null)).toBe(false)
+    expect(isDutyRequest(text, [], 1, null)).toBe(false)
+    expect(isDutyRequest(text, [], null, 'app')).toBe(false)
+  })
+})
 
 describe('Duty', () => {
   it('reads a duty saved before OKR mode: its objectives become this quarter’s OKR, each key result keeping its progress', () => {

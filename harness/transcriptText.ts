@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 import type { Entry } from '../shared/bridge'
+import { askOf } from '../shared/decisions'
 import { taskCardOf } from '../shared/taskCard'
 import { withAttachments } from './attachments'
 import { clip } from './textWindow'
@@ -93,6 +94,9 @@ const shorten = (text: string) => (text.length > NOTE_FIELD_CHARS ? `${clip(text
 
 /** A tool record as one line for the model: what was called and how it went, without the output itself. */
 function toolNote(entry: Extract<Entry, { kind: 'tool' }>): string {
+  const proposal = entry.name === 'propose_duty' && askOf(entry)
+  if (proposal && proposal.kind === 'duty')
+    return `用 propose_duty 为 [${proposal.offer.botId}] 提出了职责草稿，需用户确认才生效：${JSON.stringify(proposal.offer.plan)}`
   const args = shorten(JSON.stringify(entry.input ?? {}))
   const card = taskCardOf(entry)
   if (card && card.name !== 'start_task')
