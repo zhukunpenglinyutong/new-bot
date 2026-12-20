@@ -5,11 +5,14 @@ export const releases: Strings['releases'] = {
     '1.0.0': {
       title: 'New Bot’s first stable release',
       others: [
-        'Nengyong Bot is now New Bot. When you upgrade, the app moves data from the old default folder to the new one and keeps the original after verifying the copy. If both folders contain data, you choose which one to open',
-        'Click a finished task in chat to read its full result. You can also stop a running or queued task right from the chat',
-        'Messages still in the queue when you quit return to their original chats with attachments and quotes intact. You choose when to resend them',
-        'Preview PDFs directly in the desktop library',
-        'Press and drag a section heading up or down to reorder the sidebar',
+        'Nengyong Bot is now New Bot. When you upgrade, the app copies data from the old default folder to the new one, verifies the copy and keeps the original. If both folders contain data, you choose which one to open',
+        'You can upgrade directly from the beta and restore older backups. After upgrading, you’ll only get updates for stable releases',
+        'Send “Stop” or “Do not write files” on its own in the chat that started a task. When it’s clear which task you mean, the bot prioritizes the request. Changing or stopping a task from another chat requires your confirmation',
+        'Stop a running or queued task from its card in chat. Click a completed or failed task to read the full result, even offline',
+        'Pending questions stay open when you change the subject. Use the reply arrow to write your own answer, or type an option. If it matches just one question, your reply automatically quotes it',
+        'Messages still queued when you quit return to their chats marked as unsent, with attachments and quotes intact. You decide whether to resend them',
+        'Click a PDF in the desktop library to preview it',
+        'Press and drag a section heading to reorder the sidebar. The search box no longer has an Asleep filter. Hover over a bot to see how long it’s been asleep',
       ],
     },
     '1.0.0-beta.8': {
@@ -101,8 +104,13 @@ export const releases: Strings['releases'] = {
   highlights: {
     taskAmendment: {
       title: 'Update a task while it runs',
-      text: 'Open a task on your computer and choose “Update” to send new instructions directly to that task. The bot reads them at the next step. Commands already running will continue.',
+      text: 'Open a task on your computer and choose “Update” to add instructions like “Just list the risks and leave the code alone for now.” The bot reads them at the next step. Commands already running will continue.',
       alt: 'The review of PR #491 in chat, with new instructions in the task panel to list risks and leave the code alone for now',
+    },
+    unchangedReports: {
+      title: 'One line for unchanged reports',
+      text: 'When a routine finds no changes on two or more consecutive runs, those reports share one line in chat. New developments still get their own message. Click the line to read each report. The group also opens when you jump to a search result or select messages. For some older reports, open the task result on your computer to ask the main model whether to fold them. This uses tokens.',
+      alt: 'Four GitHub checks from 9 to 10:30 show no changes on one line. The new issue found at 11 appears separately below',
     },
     dutyDraft: {
       title: 'Draft a duty from past work',
