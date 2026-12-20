@@ -7,12 +7,31 @@ import { CHAT_TEXT_KINDS } from '../shared/chatSearch'
 import { DEFAULT_LIMITS } from '../shared/limits'
 import { createSkills } from './skills'
 import { createStore } from './store'
-import { createTaskRunner } from './tasks'
+import { createTaskRunner, RECENT_TASKS, taskViews } from './tasks'
 import { createWorkspace } from './workspace'
+
+it('keeps every active task reachable in a long queue, newest first and only for its own bot', () => {
+  const store = createStore(':memory:')
+  const task = {
+    botId: 'secretary',
+    requestedBy: 'chief',
+    source: { kind: 'chat' },
+    status: 'waiting',
+    title: '查日程',
+    statusText: '',
+    createdAt: 0,
+  } as const
+  store.saveTask({ ...task, id: 'done', status: 'done' })
+  store.saveTask({ ...task, id: 'other', botId: 'chief' })
+  const ids = Array.from({ length: RECENT_TASKS + 2 }, (_, index) => `task-${index}`)
+  ids.forEach((id, index) => store.saveTask({ ...task, id, createdAt: index, status: index ? 'waiting' : 'running' }))
+  expect(taskViews(store, 'secretary').map(({ id }) => id)).toEqual(ids.toReversed())
+  store.close()
+})
 
 it('saves a task before appending to its transcript so task runs stay out of chat search', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tasks-order-'))
-  const store = createStore(path.join(dir, 'nengyongbot.db'))
+  const store = createStore(path.join(dir, 'app.db'))
   store.syncRoster([{ id: 'chief', name: 'CEO' }])
   const runner = createTaskRunner({
     store,

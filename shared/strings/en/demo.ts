@@ -1,3 +1,4 @@
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
 import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
@@ -5,7 +6,7 @@ export const demo: Strings['demo'] = {
   disclaimer: {
     banner: "Demo mode: the bots, chats and figures here are made-up samples, not anyone's real data",
     title: 'This is a demo',
-    body: "You opened the Nengyong Bot demo in a browser. The bots in the sidebar, their chats, mini apps and figures are samples written into the code: not your data, and not anyone else's. To use it for real, download the desktop app, or run npm run app in the project.",
+    body: `You opened the ${APP_NAME} demo in a browser. The bots in the sidebar, their chats, mini apps and figures are samples written into the code: not your data, and not anyone else's. To use it for real, download the desktop app, or run npm run app in the project.`,
     understood: 'Got it',
   },
   bots: {
@@ -188,7 +189,7 @@ The sync plan draft is in \`sync/sync-plan-draft.md\` if you want a look.`,
     invoiceCheck: 'Check the expense receipts',
   },
   library: {
-    export: 'exports/nengyongbot-export-Max.json',
+    export: `exports/${APP_SLUG}-export-Max.json`,
     syncPlan: 'sync/sync-plan-draft.md',
     feedback: 'feedback/sync-feedback.md',
     settingsShot: 'screenshots/sync-settings.png',
@@ -220,7 +221,10 @@ The sync plan draft is in \`sync/sync-plan-draft.md\` if you want a look.`,
     skillDeclined: 'Fine, I won’t install it.',
     dutyOffer:
       "Here's a first version, from what I do day to day. Have a look at the card: every number can change, just tell me what's off.",
-    dutyAgreed: "Agreed. I'll work by it, and put each new number on the panel as it comes in.",
+    dutyAgreed: (hasOkr) =>
+      hasOkr
+        ? "Agreed. I'll work by it, and put each new number on the panel as it comes in."
+        : 'Agreed. I’ll follow this duty from now on.',
     dutyDeclined: "OK, not yet. Tell me what's off and I'll show you a new card.",
     noDataDir: '(The web version saves no data)',
     greeting: (boss, team) => `Hi, I'm ${boss}.${team.length ? ` To start, I hired ${team.join(', ')}.` : ''}`,

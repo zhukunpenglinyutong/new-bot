@@ -79,13 +79,13 @@ export const guide: Strings['guide'] = {
     },
     panel: {
       title: () => 'Meet the panel',
-      win: () => 'You have seen all four tabs of the panel',
+      win: () => 'You have seen all three tabs of the panel',
       intro: () =>
-        "The panel, right of the chat, is the bot's file. It has four tabs: Activity, Core, Mini apps and Library.",
+        'The panel to the right of the chat has three tabs, Activity, Core and Library. You can find mini apps in Library.',
       how: [
         'Click the panel button at the top right',
-        'Click the four tabs one by one',
-        'Once you have seen all four, this is done',
+        'Click the three tabs one by one',
+        'Once you have seen all three, this is done',
       ],
     },
     theme: {
@@ -116,8 +116,7 @@ export const guide: Strings['guide'] = {
     tabs: {
       feed: 'Activity: what it is doing, its routines and its models',
       abilities: 'Core: its duty, flows and skills',
-      miniApps: 'Mini apps: the small tools it made for you',
-      library: 'Library: the files it wrote and edited',
+      library: 'Library: files the bot wrote or edited and mini apps it made',
     },
     settings: 'Click the gear to open settings',
     theme: 'Try another theme',

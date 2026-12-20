@@ -1,10 +1,10 @@
 import { LayoutGroup } from 'motion/react'
-import { type Bot, MAIN_BOT_ID } from '../../shared/bot'
-import type { PanelData } from '../../shared/bridge'
+import { MAIN_BOT_ID } from '../../shared/bot'
 import { strings } from '../../shared/strings'
 import { useSkills } from '../skills/SkillsContext'
 import { SkillsTab } from '../skills/SkillsTab'
 import { SkillUploader } from '../skills/SkillUploader'
+import { useAbilities } from './AbilitiesContext'
 import { DutyTab } from './DutyTab'
 import { FlowsTab } from './FlowsTab'
 import { Pill } from './PanelCard'
@@ -13,17 +13,14 @@ import { Pill } from './PanelCard'
 export type Ability = 'duty' | 'flows' | 'skills'
 
 interface Props {
-  bot: Bot
-  bots: Bot[]
-  panel: PanelData
   ability: Ability
   onAbility: (ability: Ability) => void
-  isOkrOn: boolean
-  onFill: (text: string) => void // puts a message in the box for the user to finish and send
 }
 
 /** The panel's Bot 核心 tab: why a bot is there and what it does (duty), and its ways of working, learned (flows) or installed (skills). */
-export function AbilitiesTab({ bot, bots, panel, ability, isOkrOn, onAbility, onFill }: Props) {
+export function AbilitiesTab({ ability, onAbility }: Props) {
+  const { bot, bots, thread, onFill } = useAbilities()
+  const { panel } = thread
   const words = strings().bot.panel.abilityKinds
   const counts = {
     duty: panel.duty.responsibilities.length || '',
@@ -35,7 +32,7 @@ export function AbilitiesTab({ bot, bots, panel, ability, isOkrOn, onAbility, on
   const content = () => {
     switch (ability) {
       case 'duty':
-        return <DutyTab botId={bot.id} duty={panel.duty} isOkrOn={isOkrOn} onFill={onFill} />
+        return <DutyTab />
       case 'flows':
         return <FlowsTab botId={bot.id} flows={panel.flows} tasks={panel.tasks} onFill={onFill} />
       case 'skills':

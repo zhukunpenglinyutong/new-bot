@@ -13,7 +13,7 @@ import { createStore, type Store } from './store'
 let store: Store
 afterEach(() => setLanguage('zh'))
 beforeEach(() => {
-  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'onboarding-')), 'nengyongbot.db'))
+  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'onboarding-')), 'app.db'))
 })
 
 const choices: OnboardingChoices = {

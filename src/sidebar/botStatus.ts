@@ -36,15 +36,13 @@ export function botStatusOf(botId: string, thread: Thread, seenAt: number, isOpe
   return asleep ? { kind: 'asleep', ...asleep } : { kind: 'idle' }
 }
 
-/** The disc on the avatar: replying and running a task are both work. Nothing while idle; asleep only on the filter chip, its closed eyes say it on the avatar. */
-export type DotKind = 'busy' | 'waiting' | 'failed' | 'deciding' | 'asleep'
+export type DotKind = 'busy' | 'waiting' | 'failed' | 'deciding'
 
 export const DOT_LABELS: Record<DotKind, string> = {
   busy: strings().sidebar.status.busy,
   waiting: strings().common.taskStatus.waiting,
   failed: strings().sidebar.status.failed,
   deciding: strings().sidebar.status.deciding,
-  asleep: strings().sidebar.status.asleep,
 }
 
 export function dotKindOf(status: BotStatus): DotKind | null {

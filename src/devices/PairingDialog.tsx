@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { PairingCode, type PairingRequest } from '../../shared/devices'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
@@ -7,7 +7,7 @@ import { Dialog } from '../ui/Dialog'
 
 interface Props {
   request: PairingRequest
-  bridge: Pick<NengyongBotBridge, 'answerPairing'>
+  bridge: Pick<AppBridge, 'answerPairing'>
 }
 
 /**

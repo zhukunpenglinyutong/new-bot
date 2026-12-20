@@ -19,7 +19,7 @@ describe.skipIf(!key)('live DeepSeek', () => {
   it('creates a bot, remembers a fact and recalls it in another bot', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-live-'))
     const events: HarnessEvent[] = []
-    const store = createStore(path.join(dir, 'nengyongbot.db'))
+    const store = createStore(path.join(dir, 'app.db'))
     store.syncRoster([
       { id: 'chief', name: 'CEO' },
       { id: 'secretary', name: '秘书' },

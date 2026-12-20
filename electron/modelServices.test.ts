@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { safeStorage } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { setLanguage } from '../shared/language'
 import { createModelServices } from './modelServices'
@@ -23,7 +24,7 @@ const OPENAI = { id: null, service: 'openai', name: '', baseURL: 'https://api.op
 
 let dir = ''
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nengyongbot-models-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'))
   listModels.mockReset()
   listModels.mockResolvedValue(['deepseek-flash', 'deepseek-pro'])
 })
@@ -226,7 +227,6 @@ it("shows a provider's account under the provider's name in the app's language, 
 
 it('keeps a saved file it cannot read aside instead of writing over it', async () => {
   fs.writeFileSync(path.join(dir, 'model.bin'), 'sealed:{not json')
-  vi.spyOn(console, 'error').mockImplementation(() => {})
   await createModelServices(dir).saveAccount(DEEPSEEK, null)
   const kept = fs.readdirSync(dir).filter((name) => name.startsWith('model.bin.unreadable-'))
   expect(kept.map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))).toEqual(['sealed:{not json'])
@@ -234,7 +234,33 @@ it('keeps a saved file it cannot read aside instead of writing over it', async (
 
 it('leaves a file it could not read in place until something is saved, so a keychain that says no once is not final', () => {
   fs.writeFileSync(path.join(dir, 'model.bin'), 'sealed:{not json')
-  vi.spyOn(console, 'error').mockImplementation(() => {})
   createModelServices(dir)
   expect(fs.readdirSync(dir)).toEqual(['model.bin'])
+})
+
+it('never replaces accounts after a transient keychain refusal, even if encryption recovers', async () => {
+  await createModelServices(dir).saveAccount(DEEPSEEK, null)
+  const file = path.join(dir, 'model.bin')
+  const saved = fs.readFileSync(file)
+  vi.spyOn(safeStorage, 'decryptString').mockImplementationOnce(() => {
+    throw new Error('refused')
+  })
+  const locked = createModelServices(dir)
+  await expect(locked.saveAccount(OPENAI, null)).rejects.toThrow('model.bin')
+  expect(fs.readFileSync(file)).toEqual(saved)
+  expect(
+    createModelServices(dir)
+      .accounts()
+      .map((account) => account.id),
+  ).toEqual(['deepseek'])
+})
+
+it('keeps the original unreadable file in place if sealing the replacement fails', async () => {
+  const file = path.join(dir, 'model.bin')
+  fs.writeFileSync(file, 'sealed:{not json')
+  vi.spyOn(safeStorage, 'encryptString').mockImplementationOnce(() => {
+    throw new Error('sensitive')
+  })
+  await expect(createModelServices(dir).saveAccount(DEEPSEEK, null)).rejects.toThrow('model.bin')
+  expect(fs.readFileSync(file, 'utf8')).toBe('sealed:{not json')
 })

@@ -18,7 +18,7 @@ const priceOf = (model: string): ModelPrice => ({ model, price: PRICES[model] ??
 
 let store: Store
 beforeEach(() => {
-  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'usage-')), 'nengyongbot.db'))
+  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'usage-')), 'app.db'))
   store.syncRoster([
     { id: 'chief', name: 'CEO' },
     { id: 'github', name: 'github 汇报' },

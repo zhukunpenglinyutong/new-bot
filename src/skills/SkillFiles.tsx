@@ -1,5 +1,5 @@
 import { Suspense, use, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { type SkillFileView, type SkillRef, splitFrontmatter } from '../../shared/skill'
 import { strings } from '../../shared/strings'
 import { type Loaded, settle } from '../ipcErrorMessage'
@@ -8,7 +8,7 @@ import { DocumentMarkdown } from '../ui/DocumentMarkdown'
 import { Icon } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 
-export type SkillReader = Pick<NengyongBotBridge, 'skillFiles' | 'skillFile'>
+export type SkillReader = Pick<AppBridge, 'skillFiles' | 'skillFile'>
 
 interface Props {
   skill: SkillRef

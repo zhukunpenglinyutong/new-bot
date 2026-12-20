@@ -8,7 +8,7 @@ import { createSkills } from './skills'
 import { createStore } from './store'
 import type { Task } from './types'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nengyong-bench-'))
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-bench-'))
 const store = createStore(path.join(dir, 'bench.db'))
 const skills = createSkills({ dir: path.join(dir, 'skills'), store, emit: () => {} })
 const bots = Array.from({ length: 10 }, (_, index) => (index ? `bot${index}` : MAIN_BOT_ID))

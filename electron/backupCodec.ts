@@ -135,6 +135,10 @@ export type KeyFile = z.infer<typeof KeyFile>
 
 const keyIdOf = (dataKey: Buffer) => crypto.createHash('sha256').update(dataKey).digest('hex').slice(0, 16)
 
+export function matchesDataKey(keyFile: KeyFile, dataKey: Buffer) {
+  return dataKey.length === KEY_BYTES && keyIdOf(dataKey) === keyFile.keyId
+}
+
 /** A new data key, and the key file that holds it under `password`. */
 export async function newDataKey(password: string): Promise<{ dataKey: Buffer; keyFile: KeyFile }> {
   const dataKey = crypto.randomBytes(KEY_BYTES)
@@ -160,11 +164,14 @@ export async function keyFileOf(dataKey: Buffer, password: string): Promise<KeyF
 /** The data key in `keyFile`; throws a readable reason when `password` is not the one it was sealed with. */
 export async function openKeyFile(keyFile: KeyFile, password: string): Promise<Buffer> {
   const key = await scrypt(password, Buffer.from(keyFile.salt, 'base64'), KEY_BYTES, SCRYPT)
+  let dataKey: Buffer
   try {
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(keyFile.iv, 'base64'))
     decipher.setAuthTag(Buffer.from(keyFile.tag, 'base64'))
-    return Buffer.concat([decipher.update(Buffer.from(keyFile.wrapped, 'base64')), decipher.final()])
+    dataKey = Buffer.concat([decipher.update(Buffer.from(keyFile.wrapped, 'base64')), decipher.final()])
   } catch {
     throw new Error(strings().backup.errors.wrongPassword)
   }
+  if (!matchesDataKey(keyFile, dataKey)) throw unreadable()
+  return dataKey
 }

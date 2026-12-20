@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { APP_NAME } from '../../shared/appIdentity'
 import type { Bot } from '../../shared/bot'
 import { type SidebarState } from '../../shared/sidebar'
 import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
@@ -43,7 +44,7 @@ export function PhoneBotList({ sidebar, thread, unread, onOpen }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-side">
-      <h1 className="shrink-0 px-5 pt-4 pb-2 text-xl font-semibold tracking-tight">Nengyong Bot</h1>
+      <h1 className="shrink-0 px-5 pt-4 pb-2 text-xl font-semibold tracking-tight">{APP_NAME}</h1>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-8">
         {groups.map((group) => {
           const isFolded = folded.includes(group.id)

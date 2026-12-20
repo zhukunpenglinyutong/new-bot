@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appIdentity'
 import type { Strings } from '../../strings'
 
 export const harness: Strings['harness'] = {
@@ -8,8 +9,14 @@ export const harness: Strings['harness'] = {
   botNotDismissed: 'Let the bot go from the sidebar before deleting it for good',
   chat: {
     attachment: '(attachment)',
+    stopRequested: (title) => `Sent a stop request to “${title}”. The chat reply is still queued.`,
+    updateRecorded: (title) =>
+      `New instructions saved for “${title}”. The task hasn't read them yet. The chat reply is still queued.`,
     traceTitle: 'Chat',
     quoteMissing: 'The message you are replying to is not in this chat',
+    reviewBusy: 'These reports are already being reviewed. Please wait.',
+    reviewFailed: 'The model returned an incomplete review. Reports are still visible. Try again.',
+    reviewUnavailable: 'These reports changed or were already reviewed. Reopen the chat to see them.',
     summaryFailed:
       'The model did not return a complete chat summary. Your history is intact. Try again or switch the main model.',
     noModel: 'Not set',
@@ -45,7 +52,12 @@ export const harness: Strings['harness'] = {
   modelSilent: (seconds: number) =>
     `The model sent nothing for ${seconds} seconds, so it was stopped. Try again, or switch models`,
   tasks: {
+    revisionChanged: 'This task has new instructions. Review them before sending.',
+    tooManyChanges: 'This task has too many updates. Check its progress before starting another task.',
+    notDelivered: 'The task ended before the new instructions reached it. Check what was done before continuing.',
+    changed: 'This tool call was cancelled. Read the new instructions before continuing.',
     noConclusion: 'The task ended without writing a conclusion',
+    conclusionMissing: 'The full result is unavailable. The saved preview is shown below.',
     timedOut: 'Timed out: the task ran too long without finishing and was stopped',
     interrupted: 'The app quit while the task was running, so it was cut off before finishing',
     outOfSteps: (lastStatus) => `Out of steps before finishing${lastStatus ? `, stopped at “${lastStatus}”` : ''}`,
@@ -78,8 +90,8 @@ export const harness: Strings['harness'] = {
     notRemote: 'Only remote MCP servers need a login',
     loginFailed: (reason) => `The login did not go through: ${reason}`,
     loginLost: 'What this login needed was lost; log in again',
-    loginDone: 'Logged in. Go back to Nengyong Bot; you can close this page.',
-    loginFailedPage: 'The login did not go through. Go back to Nengyong Bot and try again.',
+    loginDone: `Logged in. Go back to ${APP_NAME}; you can close this page.`,
+    loginFailedPage: `The login did not go through. Go back to ${APP_NAME} and try again.`,
     loginRefused: (reason) => `The server did not let you log in${reason ? `: ${reason}` : ''}`,
     loginTimedOut: 'The login was not finished within 5 minutes',
     loginCancelled: 'The login was cancelled',
@@ -90,10 +102,12 @@ export const harness: Strings['harness'] = {
     mainBotDuty:
       "The user's main bot and chief of staff. Given a job, first check whether a dedicated bot fits it and hand the work to the one whose job matches; when none fits, I start a task for it myself.",
     chatOnly: 'Only messages in the chat can be deleted',
-    notDataFile: (name) => `Not a Nengyong Bot data file: ${name}`,
-    newerVersion: 'The data comes from a newer version of Nengyong Bot; update the app first',
+    notDataFile: (name) => `Not a ${APP_NAME} data file: ${name}`,
+    newerVersion: `The data comes from a newer version of ${APP_NAME}; update the app first`,
   },
   duty: {
+    noProposal:
+      'The bot couldn’t create a duty card. Try “Plan its duty” again or tell it one thing you want it to handle regularly.',
     offerGone: 'This duty card is gone',
     answered: 'This duty card has already been answered',
     replaced: 'A newer duty card replaced this one; see the latest',

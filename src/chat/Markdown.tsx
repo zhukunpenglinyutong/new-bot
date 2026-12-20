@@ -86,7 +86,7 @@ const COMPONENTS: Components = {
 }
 
 // remote images would load with no click, which could leak data a prompt injection put in the URL; a local one comes
-// through the attachment protocol, which serves only images inside the library and never touches the network
+// through the attachment protocol, which serves only files inside the library and never touches the network
 function Image({ src, alt }: ComponentProps<'img'>) {
   const { attachmentUrl } = useMentions()
   const [isPreviewing, setIsPreviewing] = useState(false)

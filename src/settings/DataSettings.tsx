@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { Suspense, use, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage, type Loaded, settle } from '../ipcErrorMessage'
 import { Button } from '../ui/Button'
@@ -11,7 +11,7 @@ import { useBackup } from './useBackup'
 
 interface Props {
   bridge: Pick<
-    NengyongBotBridge,
+    AppBridge,
     | 'getDataDir'
     | 'openDataDir'
     | 'moveDataDir'

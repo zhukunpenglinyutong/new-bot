@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const models = {
   useNames: {
     chat: '主模型',
@@ -66,7 +68,7 @@ export const models = {
       `没找到「${query}」。兼容 OpenAI 格式的，可以用「${customName}」接进来`,
     localHint: '这台电脑上的模型，Key 可不填',
     customHint: '中转、公司内网、自己部署的服务',
-    nengyongKeyHint: 'Nengyong Bot 官方，免注册',
+    hostedKeyHint: `${APP_NAME} 官方，免注册`,
   },
   menu: {
     noAccounts: '还没有账号',

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appIdentity'
 import type { Strings } from '../../strings'
 
 export const remote: Strings['remote'] = {
@@ -12,7 +13,7 @@ export const remote: Strings['remote'] = {
     lost: 'Lost the connection to the computer',
     lostHint: 'Make sure the phone and the computer are on the same Wi-Fi, then try again',
     connecting: 'Connecting to the computer…',
-    title: 'Connect to Nengyong Bot on your computer',
+    title: `Connect to ${APP_NAME} on your computer`,
     enterCode: 'Enter this pairing code in the box that pops up on the computer',
     code: (code) => `Pairing code ${code}`,
     waiting: 'Waiting for the computer to allow it…',

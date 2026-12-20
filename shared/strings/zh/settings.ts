@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const settings = {
   general: {
     title: '通用',
@@ -74,7 +76,7 @@ export const settings = {
       data: '数据',
       dismissed: 'Bot 回收站',
       usage: '用量',
-      nengyongKey: 'Nengyong Key',
+      hostedKey: `${APP_NAME} Key`,
       limits: '精细化配置',
     },
     debugTag: '调试',
@@ -82,7 +84,7 @@ export const settings = {
     hasUpdate: '有新版本',
     close: '关闭',
   },
-  nengyongKey: {
+  hostedKey: {
     intro: '免注册，一个 Key 用上主流模型。',
     comingSoon: '筹备中，敬请期待',
     stepsTitle: '上线后这样用',

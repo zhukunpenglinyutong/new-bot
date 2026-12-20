@@ -1,4 +1,5 @@
 import { type ComponentProps, useState } from 'react'
+import { APP_NAME } from '../../shared/appIdentity'
 import { DevicesSettings } from '../devices/DevicesSettings'
 import { Dialog } from '../ui/Dialog'
 import { Icon, type IconName } from '../ui/Icon'
@@ -8,7 +9,7 @@ import { DismissedSettings } from './DismissedSettings'
 import { GeneralSettings } from './GeneralSettings'
 import { LimitsSettings } from './LimitsSettings'
 import { ModelSettings } from './ModelSettings'
-import { NengyongKeySettings } from './NengyongKeySettings'
+import { HostedKeySettings } from './HostedKeySettings'
 import appIcon from '../appIcon.webp'
 import { ReleaseNotes } from './ReleaseNotes'
 import { RELEASES } from './releases'
@@ -25,7 +26,7 @@ export type SettingsPage =
   | 'data'
   | 'dismissed'
   | 'usage'
-  | 'nengyongKey'
+  | 'hostedKey'
   | 'limits'
   | 'releases'
 
@@ -119,7 +120,7 @@ export function SettingsDialog({
               )}
             </span>
             <span className="flex flex-col leading-snug">
-              <span className="text-sm">Nengyong Bot</span>{' '}
+              <span className="text-sm">{APP_NAME}</span>{' '}
               <span data-has-update={hasUpdate || undefined} className="text-xs text-muted data-has-update:text-accent">
                 {RELEASES[0].version} ·{' '}
                 {hasUpdate ? strings().settings.dialog.hasUpdate : strings().settings.dialog.updates}
@@ -142,7 +143,7 @@ export function SettingsDialog({
         {page === 'data' && <DataSettings bridge={bridge} />}
         {page === 'dismissed' && <DismissedSettings dismissed={dismissed} onRestore={onRestore} onDelete={onDelete} />}
         {page === 'usage' && <UsageSettings bridge={bridge} bots={bots} />}
-        {page === 'nengyongKey' && <NengyongKeySettings />}
+        {page === 'hostedKey' && <HostedKeySettings />}
         {page === 'limits' && <LimitsSettings limits={limits} onLimitsChange={onLimitsChange} />}
         {page === 'releases' && <ReleaseNotes {...updateProps} />}
         <IconButton

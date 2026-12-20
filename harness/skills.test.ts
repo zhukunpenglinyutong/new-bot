@@ -15,7 +15,7 @@ let store: Store
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-'))
   events = []
-  store = createStore(path.join(dir, 'nengyongbot.db'))
+  store = createStore(path.join(dir, 'app.db'))
   store.syncRoster([
     { id: 'chief', name: 'CEO' },
     { id: 'balance', name: '余额监控' },
@@ -96,7 +96,7 @@ describe('an install card', () => {
     const offer = await setup().offer('chief', 'balance', folder('pdf'))
     store.append('chief', { kind: 'tool', name: 'install_skill', input: {}, output: offer })
     store.close()
-    store = createStore(path.join(dir, 'nengyongbot.db'))
+    store = createStore(path.join(dir, 'app.db'))
     const reopened = setup()
     expect(store.history('chief')).toMatchObject([{ output: { offer: offer.offer } }])
     expect(() => reopened.answer('chief', offer.offer, ['pdf'])).toThrow('重新读一次')
@@ -438,6 +438,6 @@ describe('the files dialog', () => {
     const skills = setup()
     await install(skills, 'balance', 'pdf')
     const ref = { kind: 'installed' as const, botId: 'balance', name: 'pdf' }
-    expect(() => skills.file(ref, '../../nengyongbot.db')).toThrow('没有')
+    expect(() => skills.file(ref, '../../app.db')).toThrow('没有')
   })
 })

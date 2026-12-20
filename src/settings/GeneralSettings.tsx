@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { currentLanguage, type Language, LANGUAGES } from '../../shared/language'
 import { strings } from '../../shared/strings'
 import { IconButton } from '../ui/IconButton'
@@ -11,7 +11,7 @@ import { OkrGuide } from './OkrGuide'
 import { SettingsPage, SettingsRow, SettingsSection, SettingsSelect } from './SettingsSection'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'setLanguage'>
+  bridge: Pick<AppBridge, 'setLanguage'>
   preferences: Preferences
   onPreferencesChange: (preferences: Preferences) => void
   isOkrOn: boolean

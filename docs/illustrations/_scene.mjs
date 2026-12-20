@@ -45,8 +45,7 @@ async function open(page, botId, panelTab) {
         panelTab,
         demoDisclaimerSeen: true,
       }
-      for (const [key, value] of Object.entries(state))
-        localStorage.setItem(`nengyongbot:${key}`, JSON.stringify(value))
+      for (const [key, value] of Object.entries(state)) localStorage.setItem(`app:${key}`, JSON.stringify(value))
     },
     { botId, panelTab },
   )
@@ -59,7 +58,7 @@ async function open(page, botId, panelTab) {
 }
 
 export const shots = [
-  { name: 'main', prepare: (page) => open(page, 'main', 'feed') },
+  { name: 'main', prepare: (page) => open(page, 'chief', 'feed') },
   {
     name: 'tasks',
     async prepare(page) {

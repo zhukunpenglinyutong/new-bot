@@ -1,4 +1,4 @@
-import type { TaskView } from '../shared/bridge'
+import { isUnfinished, type TaskView } from '../shared/bridge'
 import { locale } from '../shared/language'
 import { strings } from '../shared/strings'
 import type { TaskProcess } from '../shared/taskProcess'
@@ -34,6 +34,12 @@ export function taskPhase(
     default:
       return task.status satisfies never
   }
+}
+
+export function amendmentStatus(task: TaskView, isDelivered: boolean): string {
+  const words = strings().task.amendments
+  if (isDelivered) return words.delivered
+  return isUnfinished(task) ? words.pending : words.missed
 }
 
 export const isGoing = (phase: TaskPhase) => phase === 'running' || phase === 'stalled'

@@ -1,5 +1,6 @@
+import { APP_SLUG } from '../../shared/appIdentity'
 import { BACKUP_KEEP_DAYS, type BackupView, LOCAL_BACKUP } from '../../shared/backup'
-import type { HarnessEvent, NengyongBotBridge } from '../../shared/bridge'
+import type { HarnessEvent, AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 
 const DAY_MS = 86_400_000
@@ -8,7 +9,7 @@ const STEP_PERCENT = 12
 const REFUSED_SECRET = 'bad' // a password or secret that the demo's cloud turns away, to show how that looks
 
 type BackupMethods = Pick<
-  NengyongBotBridge,
+  AppBridge,
   | 'getBackup'
   | 'runBackup'
   | 'openBackupDir'
@@ -25,7 +26,7 @@ type BackupMethods = Pick<
 export function demoBackup(emit: (event: HarnessEvent) => void, webOnly: () => Promise<never>): BackupMethods {
   const yesterday = Date.now() - DAY_MS
   let backup: BackupView = {
-    localDir: '~/.nengyongbot/backups',
+    localDir: `~/.${APP_SLUG}/backups`,
     local: { lastAt: yesterday, failure: null },
     targets: [
       {
@@ -35,7 +36,7 @@ export function demoBackup(emit: (event: HarnessEvent) => void, webOnly: () => P
           kind: 'webdav',
           url: 'https://dav.jianguoyun.com/dav/',
           username: 'me@example.com',
-          folder: 'NengyongBot',
+          folder: APP_SLUG,
         },
         isPaused: false,
         status: { lastAt: yesterday, failure: null },

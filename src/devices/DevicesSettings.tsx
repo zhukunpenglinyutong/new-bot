@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { Suspense, use, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import type { DeviceKind, DeviceView, DevicesView } from '../../shared/devices'
 import { strings } from '../../shared/strings'
 import { timeLabel } from '../timeLabel'
@@ -14,7 +14,7 @@ import { Switch } from '../ui/Switch'
 import { COPIED_LABEL, useCopy } from '../ui/useCopy'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'getDevices' | 'setLanAccess' | 'removeDevice'>
+  bridge: Pick<AppBridge, 'getDevices' | 'setLanAccess' | 'removeDevice'>
   live: DevicesView | null // what the harness reported last: it changes while the page is open
 }
 

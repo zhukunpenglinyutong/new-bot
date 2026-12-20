@@ -5,14 +5,14 @@ import path from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
 import type { DutyOffer } from '../shared/duty'
-import { answerDutyOffer, dutyText, offerDuty, setReview, welcome } from './duty'
+import { answerDutyOffer, dutyRules, dutyText, offerDuty, setReview, welcome } from './duty'
 import { createStore, type Store } from './store'
 
 let store: Store
 let emit: (event: HarnessEvent) => void
 
 beforeEach(() => {
-  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'duty-')), 'data', 'nengyongbot.db'))
+  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'duty-')), 'data', 'app.db'))
   store.syncRoster([
     { id: 'chief', name: 'CEO' },
     { id: 'writer', name: '公众号运营' },
@@ -142,6 +142,7 @@ it('refuses a card answered already', () => {
 it('refuses a card made before another version was agreed in another chat', () => {
   const fromWriter = propose(offerDuty(store, 'writer', plan(), [], false))
   agree(propose(offerDuty(store, 'writer', plan(), [], false), 'chief'), false, 'chief')
+  expect(store.decisionCount('writer')).toBe(0)
   expect(() => agree(fromWriter)).toThrow('作废')
 })
 
@@ -163,10 +164,21 @@ it('greets a new bot by asking what to take care of, quoting the one line it was
   expect(store.history('writer')).toEqual([entry])
 })
 
-it('tells a chat with no duty agreed how to settle one, and a task only that none is', () => {
+it('drafts a first duty from prior work and asks only for missing essentials in chat', () => {
   const bot = store.get().bots.writer
-  expect(dutyText(bot, true, false)).toContain('propose_duty')
+  const text = dutyText(bot, true, false)
+  expect(text).toContain('search_history')
+  expect(text).toContain('read_history')
+  expect(text).toContain('直接调用 propose_duty')
+  expect(text).toContain('只问一个')
+  expect(text).not.toContain('问用户为什么要你')
   expect(dutyText(bot, false, false)).toBe('职责还没和用户定下来。')
+})
+
+it('distinguishes a successful duty proposal from a written draft and from an accepted duty', () => {
+  const rules = dutyRules(false).join('\n')
+  expect(rules).toContain('propose_duty 成功返回')
+  expect(rules).toContain('用户点了「定下来」才算')
 })
 
 it('lists an agreed duty with what the bot does and whose the rest is, without its OKR while OKR mode is off', () => {

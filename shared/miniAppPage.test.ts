@@ -1,20 +1,35 @@
 import { expect, it } from 'vitest'
 import { miniAppPage } from './miniAppPage'
 
-it('defines nengyongbot right after the head tag, before the page’s own scripts', () => {
+it('defines newbot right after the head tag, before the page’s own scripts', () => {
   const page = miniAppPage('<!doctype html><html><head><title>x</title><script>run()</script></head></html>', { n: 1 })
   expect(page.startsWith('<!doctype html><html><head><script>')).toBe(true)
-  expect(page.indexOf('window.nengyongbot')).toBeLessThan(page.indexOf('run()'))
+  expect(page).toContain('window.newbot')
+  expect(page.indexOf('window.newbot')).toBeLessThan(page.indexOf('run()'))
   expect(page).toContain('let data = {"n":1}')
 })
 
-it('still answers pages written for Super Bot', () => {
+it('exposes the same API to pages written for either earlier name', () => {
   const page = miniAppPage('<head></head>', { n: 1 })
   const runtime = page.slice(page.indexOf('<script>') + '<script>'.length, page.indexOf('</script>'))
   const fakeWindow: Record<string, unknown> = { addEventListener: () => {}, parent: { postMessage: () => {} } }
   new Function('window', runtime)(fakeWindow)
-  expect(fakeWindow.superbot).toBe(fakeWindow.nengyongbot)
+  expect(fakeWindow.superbot).toBe(fakeWindow.newbot)
+  expect(fakeWindow.nengyongbot).toBe(fakeWindow.newbot)
   expect(fakeWindow.superbot).toMatchObject({ data: { n: 1 } })
+})
+
+it('runs an unchanged old page that saves data and sends a message to its bot', () => {
+  const script = 'window.nengyongbot.save(window.nengyongbot.data + 1); window.nengyongbot.ask("ok")'
+  const page = miniAppPage(`<head><script>${script}</script></head>`, 1)
+  const messages: unknown[] = []
+  const frame = { addEventListener: () => {}, parent: { postMessage: (message: unknown) => messages.push(message) } }
+  expect(page).toContain(script)
+  for (const match of page.matchAll(/<script>(.*?)<\/script>/gs)) new Function('window', match[1])(frame)
+  expect(messages).toEqual([
+    { kind: 'save', data: 2 },
+    { kind: 'ask', text: 'ok' },
+  ])
 })
 
 it('keeps a doctype first when the page has no head or html tag', () => {

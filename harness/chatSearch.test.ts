@@ -12,7 +12,7 @@ import type { Task } from './types'
 let file: string
 
 beforeEach(() => {
-  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'chat-search-')), 'data', 'nengyongbot.db')
+  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'chat-search-')), 'data', 'app.db')
 })
 
 afterEach(() => {

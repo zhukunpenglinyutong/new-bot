@@ -83,3 +83,40 @@ it('refuses an edit whose old text appears more than once, without touching it',
   expect(() => ws.edit('spec.md', 'v1', 'v2', DEFAULT_LIMITS)).toThrow('不止一处')
   expect(ws.read('spec.md', 0, DEFAULT_LIMITS)).toBe('v1\nv1')
 })
+
+it('resumes absolute agent paths inside a migrated library without redirecting other projects', () => {
+  const previous = path.join(dir, 'old', 'library')
+  const workspace = createWorkspace(path.join(dir, 'library'), previous)
+  expect(workspace.locate(path.join(previous, 'project'))).toBe(path.join(workspace.root, 'project'))
+  expect(workspace.locate(previous + '-other')).toBe(previous + '-other')
+  expect(workspace.locate(path.join(previous, '..', 'external'))).toBe(path.join(dir, 'old', 'external'))
+})
+
+it('resolves old image links inside the current library and preserves the renderer boundaries', () => {
+  const previous = path.join(dir, 'old', 'library')
+  const workspace = createWorkspace(path.join(dir, 'library'), previous)
+  workspace.write('photo.png', 'image')
+  fs.symlinkSync(dir, path.join(workspace.root, 'outside'), 'junction')
+  expect(workspace.resolve(path.join(previous, 'photo.png'))).toBe(path.join(workspace.root, 'photo.png'))
+  expect(workspace.resolve('~/photo.png')).toBe(path.join(workspace.root, '~', 'photo.png'))
+  expect(() => workspace.resolve(path.join(previous, 'outside', 'photo.png'))).toThrow(/超出/)
+  expect(() => workspace.resolve(path.join(previous + '-other', 'photo.png'))).toThrow(/超出/)
+  expect(() => workspace.resolve(previous + '/../photo.png')).toThrow(/超出/)
+  expect(() => workspace.resolve('../old/library/photo.png')).toThrow(/超出/)
+})
+
+it('stops at a missing volume root when an old file link points to a disconnected drive', () => {
+  const workspace = createWorkspace(path.join(dir, 'library'))
+  const inspect = vi
+    .spyOn(fs, 'lstatSync')
+    .mockReturnValueOnce(undefined)
+    .mockImplementationOnce(() => {
+      throw new Error('inspected the same missing root twice')
+    })
+  try {
+    expect(() => workspace.resolve(path.parse(dir).root)).toThrow(/超出/)
+    expect(inspect).toHaveBeenCalledTimes(1)
+  } finally {
+    inspect.mockRestore()
+  }
+})

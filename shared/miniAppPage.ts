@@ -9,16 +9,17 @@ const RUNTIME = `(() => {
   })
   window.addEventListener('error', (event) => post({ kind: 'error', message: String(event.message) }))
   window.addEventListener('unhandledrejection', (event) => post({ kind: 'error', message: String(event.reason) }))
-  window.nengyongbot = Object.freeze({
+  window.newbot = Object.freeze({
     get data() { return data },
     onData(listener) { listeners.push(listener) },
     save(next) { data = next; post({ kind: 'save', data: next }) },
     ask(text) { post({ kind: 'ask', text: String(text) }) },
   })
-  window.superbot = window.nengyongbot
+  window.nengyongbot = window.newbot
+  window.superbot = window.newbot
 })()`
 
-/** A mini app's HTML with `window.nengyongbot` defined before any of its own scripts: its data, saving, and asking its bot. */
+/** A mini app's HTML with `window.newbot` defined before any of its own scripts: its data, saving, and asking its bot. */
 export function miniAppPage(html: string, data: unknown): string {
   // `<` escaped: a "</script>" inside the data would end the script early and let the data run as markup
   const json = JSON.stringify(data ?? null).replace(/</g, '\\u003c')

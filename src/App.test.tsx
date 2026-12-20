@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAIN_BOT, secretary } from '../shared/bot'
-import { type HarnessEvent, type McpConfigView, type NengyongBotBridge, type TaskView } from '../shared/bridge'
+import { type HarnessEvent, type McpConfigView, type AppBridge, type TaskView } from '../shared/bridge'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { ModelServicesView } from '../shared/modelServices'
 import type { UsageView } from '../shared/usage'
@@ -59,19 +59,33 @@ describe('App on the demo bridge', () => {
     expect(screen.getByRole('complementary', { name: 'Bot 详情' })).toBeInTheDocument()
   })
 
+  it('keeps the old selection and saves it under the new key after upgrading', () => {
+    localStorage.setItem('nengyongbot:botId', '"fitness"')
+    renderDemoApp()
+    expect(screen.getByRole('textbox', { name: '跟 健身教练 说点什么' })).toBeInTheDocument()
+    expect(localStorage.getItem('app:botId')).toBe('"fitness"')
+  })
+
+  it('prefers a newer selection to one left over from the old version', () => {
+    localStorage.setItem('nengyongbot:botId', '"chief"')
+    localStorage.setItem('app:botId', '"fitness"')
+    renderDemoApp()
+    expect(screen.getByRole('textbox', { name: '跟 健身教练 说点什么' })).toBeInTheDocument()
+  })
+
   it('falls back to defaults when stored state is corrupted or stale', () => {
-    localStorage.setItem('nengyongbot:botId', '"deleted-bot"')
-    localStorage.setItem('nengyongbot:sidebarWidth', '99999')
-    localStorage.setItem('nengyongbot:sidebarCollapsed', '{not json')
+    localStorage.setItem('app:botId', '"deleted-bot"')
+    localStorage.setItem('app:sidebarWidth', '99999')
+    localStorage.setItem('app:sidebarCollapsed', '{not json')
     renderDemoApp()
     expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
     expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '392')
   })
 
   it('narrows a wide panel so the chat keeps its room when the sidebar expands or the window shrinks', async () => {
-    localStorage.setItem('nengyongbot:panelOpen', 'true')
-    localStorage.setItem('nengyongbot:panelWidth', '900')
-    localStorage.setItem('nengyongbot:sidebarCollapsed', 'true')
+    localStorage.setItem('app:panelOpen', 'true')
+    localStorage.setItem('app:panelWidth', '900')
+    localStorage.setItem('app:sidebarCollapsed', 'true')
     const { user } = renderDemoApp()
     const panelWidth = () => screen.getByRole('separator', { name: '调整详情面板宽度' }).getAttribute('aria-valuenow')
     expect(panelWidth()).toBe(String(window.innerWidth - 92 - 440))
@@ -141,7 +155,7 @@ const CONNECTED: ModelServicesView = {
 const NOTHING_CONNECTED: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
 const NO_MODELS = { main: null, chat: null, tasks: null }
 
-function fakeBridge(hasModel = true): NengyongBotBridge {
+function fakeBridge(hasModel = true): AppBridge {
   return {
     isMac: false,
     getLanguage: vi.fn(async () => 'zh' as const),
@@ -157,6 +171,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     deleteMiniApp: vi.fn(async () => {}),
     miniAppHtml: vi.fn(async () => ''),
     history: vi.fn(async () => []),
+    taskConclusion: vi.fn(async () => ''),
     searchChats: vi.fn(async () => ({ groups: [], elapsedMs: 0 })),
     deleteMessages: vi.fn(async (botId: string, seqs: number[]) => {
       for (const listener of listeners)
@@ -185,6 +200,7 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     libraryVersions: vi.fn(async () => []),
     stopReply: vi.fn(async () => {}),
     stopTask: vi.fn(async () => {}),
+    amendTask: vi.fn(async () => {}),
     taskProcess: vi.fn(async () => null),
     answerSkillOffer: vi.fn(async () => {}),
     answerDutyOffer: vi.fn(async () => {}),
@@ -200,13 +216,13 @@ function fakeBridge(hasModel = true): NengyongBotBridge {
     needsOnboarding: vi.fn(async () => false),
     saveSidebar: vi.fn(async () => []),
     deleteBot: vi.fn(async () => {}),
-    getDataDir: vi.fn(async () => '/Users/me/.nengyongbot/data'),
+    getDataDir: vi.fn(async () => '/Users/me/.new-bot/data'),
     openDataDir: vi.fn(async () => {}),
     moveDataDir: vi.fn(async () => {}),
-    exportData: vi.fn(async () => '/Users/me/Desktop/Nengyong Bot 备份 2026-11-18 2305'),
+    exportData: vi.fn(async () => '/Users/me/Desktop/New Bot 备份 2026-11-18 2305'),
     importData: vi.fn(async () => {}),
     getBackup: vi.fn(async () => ({
-      localDir: '/Users/me/.nengyongbot/backups',
+      localDir: '/Users/me/.new-bot/backups',
       local: { lastAt: null, failure: null },
       targets: [],
       hasPassword: false,
@@ -270,7 +286,7 @@ const failedTask = (): TaskView => ({
   failureReason: '连不上 GitHub',
 })
 
-let bridge: NengyongBotBridge
+let bridge: AppBridge
 const renderApp = () => render(<App bridge={bridge} initialSidebar={DEMO_SIDEBAR} />)
 
 beforeEach(() => {
@@ -546,16 +562,16 @@ describe('App on a scripted bridge', () => {
     await user.click(screen.getByRole('button', { name: '设置' }))
     // the page suspends until the data dir is read; outside act, the test environment never lets it resume
     await act(() => user.click(screen.getByRole('button', { name: '数据' })))
-    expect(await screen.findByText('/Users/me/.nengyongbot/data')).toBeInTheDocument()
+    expect(await screen.findByText('/Users/me/.new-bot/data')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '导出…' }))
-    expect(await screen.findByText('已导出到 /Users/me/Desktop/Nengyong Bot 备份 2026-11-18 2305')).toBeInTheDocument()
+    expect(await screen.findByText('已导出到 /Users/me/Desktop/New Bot 备份 2026-11-18 2305')).toBeInTheDocument()
   })
 
   it('opens the release notes from the version at the bottom of the settings', async () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^Nengyong Bot \d+\.\d+\.\d+(-[\w.]+)? · 更新记录$/ }))
+    await user.click(screen.getByRole('button', { name: /^New Bot \d+\.\d+\.\d+(-[\w.]+)? · 更新记录$/ }))
     expect(screen.getByRole('heading', { name: '更新记录' })).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: /^放大：/ })[0])
     expect(screen.getByRole('button', { name: '缩小' })).toBeInTheDocument()
@@ -565,7 +581,7 @@ describe('App on a scripted bridge', () => {
 
   it('shows why opening the data dir failed, without the IPC prefix', async () => {
     const openDataDir = vi.fn(async () =>
-      Promise.reject(new Error("Error invoking remote method 'nengyongbot:openDataDir': Error: 打不开数据目录")),
+      Promise.reject(new Error("Error invoking remote method 'app:openDataDir': Error: 打不开数据目录")),
     )
     bridge = { ...fakeBridge(), openDataDir }
     const user = userEvent.setup()
@@ -719,6 +735,124 @@ describe('App on a scripted bridge', () => {
     expect(bridge.stopTask).toHaveBeenCalledWith('chief', 't1')
   })
 
+  it('shows when a stop is already sent while only the chat reply is still queued', async () => {
+    renderApp()
+    const taskNotice = '已向「周报」发出停止请求，聊天回复仍在排队。'
+    await emit({ kind: 'queued', botId: 'chief', texts: ['停下周报'], taskNotice })
+    expect(screen.getByText(taskNotice)).toBeInTheDocument()
+    await emit({ kind: 'queued', botId: 'chief', texts: [] })
+    expect(screen.queryByText(taskNotice)).not.toBeInTheDocument()
+  })
+
+  const showTaskCard = (seq: number, task: TaskView) =>
+    emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: {
+        ...stamp(seq),
+        kind: 'tool',
+        name: 'start_task',
+        input: { botId: 'secretary', title: task.title },
+        output: { taskId: task.id },
+      },
+    })
+
+  it.each(['running', 'waiting'] as const)('stops a %s task from its card during a reply', async (status) => {
+    const user = userEvent.setup()
+    renderApp()
+    const task = { ...failedTask(), status, endedAt: null, requestedBy: 'chief', isRoutine: false }
+    await emit({ kind: 'busy', botId: 'chief', busy: true, runId: 'r1' })
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [task] })
+    await showTaskCard(1, task)
+    const list = within(screen.getByTestId('messages'))
+    const stop = () => list.getByRole('button', { name: '停下任务 整理反馈' })
+    await user.click(stop())
+    await user.click(list.getByRole('button', { name: '取消' }))
+    expect(list.queryByRole('button', { name: '确认停下' })).not.toBeInTheDocument()
+    await user.click(stop())
+    expect(bridge.stopTask).not.toHaveBeenCalled()
+    await user.click(list.getByRole('button', { name: '确认停下' }))
+    expect(bridge.stopTask).toHaveBeenCalledExactlyOnceWith('secretary', task.id)
+    expect(bridge.send).not.toHaveBeenCalled()
+    expect(bridge.stopReply).not.toHaveBeenCalled()
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [{ ...task, status: 'stopped', endedAt: Date.now() }] })
+    expect(list.queryByRole('button', { name: /停下/ })).not.toBeInTheDocument()
+  })
+
+  it('never moves a stop confirmation to another task when earlier messages disappear', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const first = { ...failedTask(), status: 'running', endedAt: null, requestedBy: 'chief', isRoutine: false } as const
+    const second = { ...first, id: 'report', title: '周报' }
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [first, second] })
+    await emit({ kind: 'entry', botId: 'chief', entry: { ...stamp(1), kind: 'user', text: '开始吧' } })
+    await showTaskCard(2, first)
+    await showTaskCard(3, second)
+    const list = within(screen.getByTestId('messages'))
+    await user.click(list.getByRole('button', { name: '停下任务 整理反馈' }))
+    expect(list.getByRole('button', { name: '确认停下' })).toBeInTheDocument()
+    await emit({ kind: 'deleted', botId: 'chief', seqs: [1], count: 0, preview: { reply: '', lastAt: null } })
+    expect(list.getByRole('button', { name: '停下任务 周报', expanded: false })).toBeInTheDocument()
+  })
+
+  it('lets the user confirm a change or stop in the chat that found the delegated task', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const task = {
+      ...failedTask(),
+      id: 't1',
+      title: '周报',
+      status: 'running',
+      endedAt: null,
+      requestedBy: 'chief',
+    } as const
+    const output = { confirm: true, taskId: task.id, title: task.title, botId: 'secretary' }
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [task] })
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: { ...stamp(1), kind: 'tool', name: 'amend_task', output: { ...output, text: '改成英文', revision: 0 } },
+    })
+    const list = within(screen.getByTestId('messages'))
+    expect(list.getByText('改成英文')).toBeInTheDocument()
+    expect(list.getByText(/发起.*秘书.*执行/)).toBeInTheDocument()
+    expect(bridge.amendTask).not.toHaveBeenCalled()
+    await user.click(list.getByRole('button', { name: '确认更正' }))
+    expect(bridge.amendTask).toHaveBeenCalledWith('secretary', task.id, '改成英文', 0)
+    await emit({
+      kind: 'tasks',
+      botId: 'secretary',
+      tasks: [{ ...task, amendments: [{ text: '改成英文', isDelivered: true }] }],
+    })
+    expect(list.queryByRole('button', { name: '确认更正' })).not.toBeInTheDocument()
+    expect(list.getByText('已送达任务')).toBeInTheDocument()
+    await emit({ kind: 'entry', botId: 'chief', entry: { ...stamp(2), kind: 'tool', name: 'stop_task', output } })
+    expect(bridge.stopTask).not.toHaveBeenCalled()
+    await user.click(list.getByRole('button', { name: '确认停下' }))
+    expect(bridge.stopTask).toHaveBeenCalledWith('secretary', task.id)
+  })
+
+  it('keeps the draft when another change arrives and when the task ends during editing', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '展开面板' }))
+    const task = { ...failedTask(), id: 't1', title: '周报', status: 'running', endedAt: null } as const
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [task] })
+    const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+    await user.click(panel.getByRole('button', { name: '查看任务 周报' }))
+    await user.click(panel.getByRole('button', { name: '改要求' }))
+    await user.type(panel.getByRole('textbox', { name: '新要求' }), '附上表格')
+    const updated = { ...task, amendments: [{ text: '只要摘要', isDelivered: true }] }
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [updated] })
+    expect(panel.queryByRole('button', { name: '发送更正' })).not.toBeInTheDocument()
+    await user.click(panel.getByRole('button', { name: '已核对' }))
+    expect(panel.getByRole('button', { name: '发送更正' })).toBeEnabled()
+    await emit({ kind: 'tasks', botId: 'chief', tasks: [{ ...updated, status: 'done', endedAt: Date.now() }] })
+    expect(panel.getByRole('textbox', { name: '新要求' })).toHaveValue('附上表格')
+    expect(panel.queryByRole('button', { name: '发送更正' })).not.toBeInTheDocument()
+    expect(bridge.amendTask).not.toHaveBeenCalled()
+  })
+
   it('reads what an earlier task did once the open one says it continues that task', async () => {
     const user = userEvent.setup()
     renderApp()
@@ -738,7 +872,7 @@ describe('App on a scripted bridge', () => {
   it('shows why a task could not be stopped', async () => {
     const user = userEvent.setup()
     bridge.stopTask = vi.fn(async () => {
-      throw new Error("Error invoking remote method 'nengyongbot:stopTask': Error: 没有进行中的任务 t1")
+      throw new Error("Error invoking remote method 'app:stopTask': Error: 没有进行中的任务 t1")
     })
     renderApp()
     await user.click(screen.getByRole('button', { name: '展开面板' }))
@@ -783,7 +917,7 @@ describe('updates', () => {
   }
   const openReleaseNotes = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^Nengyong Bot \d+\.\d+\.\d+(-[\w.]+)? · / }))
+    await user.click(screen.getByRole('button', { name: /^New Bot \d+\.\d+\.\d+(-[\w.]+)? · / }))
   }
 
   it('offers a newer version found after launch, and downloads it only when asked', async () => {
@@ -811,9 +945,7 @@ describe('updates', () => {
   it('says it is restarting once the download is done, and why when it fails', async () => {
     const installUpdate = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValueOnce(
-        new Error("Error invoking remote method 'nengyongbot:installUpdate': Error: 新版本没下载完"),
-      )
+      .mockRejectedValueOnce(new Error("Error invoking remote method 'app:installUpdate': Error: 新版本没下载完"))
       .mockResolvedValueOnce(undefined)
     bridge = { ...fakeBridge(), checkForUpdate: vi.fn(async () => NEWER), installUpdate }
     const user = await launch()
@@ -858,7 +990,7 @@ describe('updates', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: '发现新版本 9.0.0' })).not.toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^Nengyong Bot .* · 有新版本$/ }))
+    await user.click(screen.getByRole('button', { name: /^New Bot .* · 有新版本$/ }))
     expect(screen.getByRole('status')).toHaveTextContent('发现新版本 9.0.0（12月1日发布）')
     expect(screen.getByRole('button', { name: '立即更新' })).toBeInTheDocument()
   })
@@ -891,7 +1023,7 @@ describe('updates', () => {
     bridge = {
       ...fakeBridge(),
       checkForUpdate: vi.fn(async () =>
-        Promise.reject(new Error("Error invoking remote method 'nengyongbot:checkForUpdate': Error: 连不上 GitHub")),
+        Promise.reject(new Error("Error invoking remote method 'app:checkForUpdate': Error: 连不上 GitHub")),
       ),
     }
     const user = userEvent.setup()
@@ -909,7 +1041,7 @@ describe('updates', () => {
   })
 
   it('says once what the new version brought, on its first run', async () => {
-    localStorage.setItem('nengyongbot:lastVersion', JSON.stringify('0.9.0'))
+    localStorage.setItem('app:lastVersion', JSON.stringify('0.9.0'))
     const user = userEvent.setup()
     const { unmount } = renderApp()
     expect(screen.getByRole('heading', { name: `已更新到 ${RELEASES[0].version}` })).toBeInTheDocument()
@@ -1464,7 +1596,7 @@ describe('the island at the top of the chat', () => {
     Array.from({ length: count }, (_, index) => ({ ...stamp(index + 1), kind: 'user' as const, text: '在吗' }))
   const island = () => screen.findByRole('button', { name: /小满\s*Lv\.\s*2/ })
 
-  const debugOff = () => localStorage.setItem('nengyongbot:preferences', JSON.stringify({ isDebug: false }))
+  const debugOff = () => localStorage.setItem('app:preferences', JSON.stringify({ isDebug: false }))
 
   it("shows the open bot's level, and its details on a click until Esc", async () => {
     debugOff()
@@ -1521,6 +1653,211 @@ describe('the island at the top of the chat', () => {
     await user.click(screen.getByRole('button', { name: '打开' }))
     expect(screen.getByRole('textbox', { name: '跟 秘书Bot 说点什么' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '打开' })).not.toBeInTheDocument()
+  })
+
+  function routinePair(seq: number, kind: 'unchanged' | 'review' = 'unchanged') {
+    const taskId = 'task-' + seq
+    return [
+      {
+        ...stamp(seq),
+        kind: 'task-result' as const,
+        taskId,
+        title: '五仓库巡检',
+        status: 'done' as const,
+        isRoutine: true,
+        text: '巡检结论' + seq,
+      },
+      {
+        ...stamp(seq + 1),
+        kind: 'bot' as const,
+        text: '巡检回复' + seq,
+        routineReport: { taskId, routineId: 'r1', kind },
+      },
+    ]
+  }
+
+  it('opens and closes all quiet reports in place and keeps their task conclusions accessible', async () => {
+    bridge = { ...fakeBridge(), history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]) }
+    const user = userEvent.setup()
+    renderApp()
+    const group = await screen.findByRole('button', { name: /连续 2 轮无变化/, expanded: false })
+    expect(screen.queryByText('巡检回复1')).not.toBeInTheDocument()
+    await user.click(group)
+    expect(screen.getByText('巡检回复3')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: '五仓库巡检 · 已完成' })[0])
+    expect(screen.getByText('巡检结论1')).toBeInTheDocument()
+    await user.click(group)
+    expect(screen.queryByText('巡检回复3')).not.toBeInTheDocument()
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
+  it('merges another live report while the group is open and keeps its original replies selectable', async () => {
+    bridge = { ...fakeBridge(), history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]) }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: /连续 2 轮无变化/ }))
+    for (const entry of routinePair(5)) await emit({ kind: 'entry', botId: 'chief', entry })
+    expect(screen.getByRole('button', { name: /连续 3 轮无变化/, expanded: true })).toBeInTheDocument()
+    const messages = within(screen.getByTestId('messages'))
+    await user.click(messages.getAllByRole('button', { name: '更多' })[1])
+    await user.click(screen.getByRole('menuitem', { name: '多选' }))
+    expect(messages.getAllByRole('checkbox')).toHaveLength(3)
+    expect(messages.getAllByRole('checkbox')[1]).toBeChecked()
+  })
+
+  it('reopens a collapsed group on each jump to the same search hit', async () => {
+    const hit = {
+      botId: 'chief',
+      seq: 4,
+      kind: 'bot' as const,
+      at: Date.now(),
+      snippet: [{ text: '巡检回复3', marked: true }],
+    }
+    bridge = {
+      ...fakeBridge(),
+      history: vi.fn(async () => [...routinePair(1), ...routinePair(3)]),
+      searchChats: vi.fn(async () => ({
+        groups: [{ botId: 'chief', count: 1, latestAt: hit.at, hits: [hit] }],
+        elapsedMs: 1,
+      })),
+    }
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    renderApp()
+    for (const count of [1, 2]) {
+      const group = await screen.findByRole('button', { name: /连续 2 轮无变化/, expanded: false })
+      const search = screen.getByRole('searchbox', { name: '搜索 Bot 和聊天记录' })
+      await user.clear(search)
+      await user.type(search, '巡检回复3')
+      await user.click(await screen.findByText('巡检回复3'))
+      const messages = within(screen.getByTestId('messages'))
+      expect(await messages.findByText('巡检回复3')).toHaveProperty('tagName', 'MARK')
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThanOrEqual(count)
+      await user.click(group)
+      expect(messages.queryByText('巡检回复3')).not.toBeInTheDocument()
+    }
+  })
+
+  it('checks only requested historical reports and folds them after a review', async () => {
+    const reviewRoutineReports = vi.fn(async () => {})
+    bridge = {
+      ...fakeBridge(),
+      reviewRoutineReports,
+      history: vi.fn(async () => [...routinePair(1, 'review'), ...routinePair(3, 'review')]),
+    }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click((await screen.findAllByRole('button', { name: '五仓库巡检 · 已完成' }))[0])
+    expect(reviewRoutineReports).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /用主模型判断这 2 轮/ }))
+    expect(reviewRoutineReports).toHaveBeenCalledWith('chief', [2, 4])
+    await emit({
+      kind: 'routine-reviews',
+      botId: 'chief',
+      reviews: [
+        { taskId: 'task-1', replySeq: 2, isUnchanged: true },
+        { taskId: 'task-3', replySeq: 4, isUnchanged: true },
+      ],
+    })
+    expect(screen.getByRole('button', { name: /连续 2 轮无变化/, expanded: false })).toBeInTheDocument()
+  })
+
+  it('opens a task result restored without a model or a follow-up reply without rerunning it', async () => {
+    const result = { kind: 'task-result', taskId: 't1', title: '排班', status: 'done', text: '九点集合' } as const
+    bridge = { ...fakeBridge(), history: vi.fn(async () => [{ ...stamp(1), ...result }]) }
+    const user = userEvent.setup()
+    renderApp()
+    const button = await screen.findByRole('button', { name: '排班 · 已完成', expanded: false })
+    await user.click(button)
+    expect(screen.getByText('九点集合')).toBeInTheDocument()
+    await user.click(button)
+    expect(screen.queryByText('九点集合')).not.toBeInTheDocument()
+    expect(bridge.send).not.toHaveBeenCalled()
+    expect(bridge.taskConclusion).not.toHaveBeenCalled()
+  })
+
+  it('loads a clipped conclusion only on expansion, using the chat entry and never a ref in the text', async () => {
+    const result = {
+      ...stamp(7),
+      kind: 'task-result' as const,
+      taskId: 't1',
+      title: '排班',
+      status: 'done' as const,
+      text: '开头… (the conclusion has 3004 characters; open t1#88 with read_history for all of it, reading on as it says)',
+    }
+    bridge = {
+      ...fakeBridge(),
+      history: vi.fn(async () => [result]),
+      taskConclusion: vi.fn(async () => '开头\n\n**九点集合**'),
+    }
+    const user = userEvent.setup()
+    renderApp()
+    const button = await screen.findByRole('button', { name: '排班 · 已完成' })
+    expect(bridge.taskConclusion).not.toHaveBeenCalled()
+    await user.click(button)
+    expect(await screen.findByText('九点集合')).toBeInTheDocument()
+    expect(screen.queryByText(/read_history/)).not.toBeInTheDocument()
+    expect(bridge.taskConclusion).toHaveBeenCalledWith('chief', 7)
+    await user.click(button)
+    await user.click(button)
+    expect(bridge.taskConclusion).toHaveBeenCalledTimes(1)
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
+  it('keeps a clipped preview on a failed read and retries without a new chat turn', async () => {
+    const result = {
+      ...stamp(8),
+      kind: 'task-result' as const,
+      taskId: 't2',
+      title: '排班',
+      status: 'done' as const,
+      text: '已排妥…（结论共 3004 字，全文用 read_history 打开 t2#3，按提示续读）',
+    }
+    bridge = {
+      ...fakeBridge(),
+      history: vi.fn(async () => [result]),
+      taskConclusion: vi.fn(async () => '已排妥，九点集合').mockRejectedValueOnce(new Error('读取失败')),
+    }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: '排班 · 已完成' }))
+    expect(await screen.findByText(/已排妥/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '重新读取' }))
+    expect(await screen.findByText('已排妥，九点集合')).toBeInTheDocument()
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
+  it('opens a delegated task from the original chat even when it has left the recent task list', async () => {
+    const task: TaskView = {
+      id: 't1',
+      title: '上季复盘',
+      status: 'done',
+      statusText: '',
+      createdAt: 100,
+      endedAt: 500,
+      requestedBy: 'chief',
+      isRoutine: false,
+    }
+    const tool = {
+      ...stamp(1),
+      kind: 'tool' as const,
+      name: 'start_task',
+      input: { botId: 'secretary', title: task.title },
+      output: { taskId: task.id },
+    }
+    bridge = {
+      ...fakeBridge(),
+      history: vi.fn(async (botId) => (botId === 'chief' ? [tool] : [])),
+      taskProcess: vi.fn(async () => ({ task, process: null })),
+    }
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: '查看任务 上季复盘' }))
+    expect(bridge.taskProcess).toHaveBeenCalledWith('secretary', 't1')
+    expect(await screen.findByRole('heading', { name: task.title })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '近况' }))
+    expect(screen.queryByRole('button', { name: '查看任务 上季复盘' })).not.toBeInTheDocument()
   })
 
   it('announces a task of the open bot ending, with what following a flow earned', async () => {
@@ -1642,13 +1979,13 @@ describe('新手指引', () => {
     const { user } = renderDemoApp()
     await user.click(screen.getByRole('button', { name: '展开面板' }))
     const tabs = screen.getByRole('group', { name: '面板内容' })
-    for (const name of ['Bot 核心', '小程序', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
+    for (const name of ['Bot 核心', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
     expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
   })
 
   it('leaves the main bot with its chat alone once the user graduates', async () => {
     localStorage.setItem(
-      'nengyongbot:guide',
+      'app:guide',
       JSON.stringify({
         startedAt: 0,
         done: ['hello', 'island', 'hire', 'section', 'routine', 'panel', 'theme'],

@@ -7,7 +7,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const QUESTION = /第三天下午要不要订岚山小火车/
+const QUESTION = /^第三天下午要不要订岚山小火车/
 
 /** The travel bot's chat, where one question waits; tail: the resting island's button naming it, not its line in the chat. */
 async function openTravelChat() {
@@ -73,4 +73,13 @@ it('lets an ask go without answering it, and takes that back', async () => {
   await user.click(screen.getByRole('button', { name: '撤销' }))
   expect(await within(messages).findByRole('button', { name: QUESTION })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '先不订' })).toBeInTheDocument()
+})
+
+it('keeps the island question and badge while the user asks about another topic', async () => {
+  const { user, travel, messages, tail } = await openTravelChat()
+  await user.type(screen.getByRole('textbox', { name: /说点什么/ }), '明天几点开会？{enter}')
+  await within(messages).findByText(/收到，已记录/, undefined, { timeout: 3000 })
+  expect(within(messages).getByRole('button', { name: QUESTION })).toBeInTheDocument()
+  expect(tail()).toBeInTheDocument()
+  expect(within(travel).getByText('等你决定 · 1 件')).toBeInTheDocument()
 })

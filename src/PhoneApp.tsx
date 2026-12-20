@@ -1,7 +1,7 @@
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useReducer, useState, useSyncExternalStore } from 'react'
 import { BotId, MAIN_BOT_ID } from '../shared/bot'
-import type { NengyongBotBridge } from '../shared/bridge'
+import type { AppBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
@@ -38,7 +38,7 @@ const OpenBotId = BotId.nullable().catch(null)
 const PREFERENCES = Preferences.parse(undefined) // a phone has no settings: the ones a computer starts with
 
 interface Props {
-  bridge: NengyongBotBridge
+  bridge: AppBridge
   connection: ConnectionStore
   initialSidebar: SidebarState
 }
@@ -134,7 +134,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     <MotionConfig reducedMotion="user">
       <BotActivityContext value={activity.activities}>
         <NavigationContext value={navigation}>
-          <TasksContext value={harness.tasks}>
+          <TasksContext value={{ ...harness.tasks, amend: undefined }}>
             <SkillsContext value={{ reader: bridge }}>
               <div data-list={!bot || undefined} className="flex h-dvh flex-col overflow-hidden data-list:bg-side">
                 {status === 'offline' && <ConnectionBanner />}
@@ -185,8 +185,11 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                     <BotPanel
                       bot={bot}
                       bots={sidebar.bots}
-                      entries={thread.entries}
-                      panel={thread.panel}
+                      thread={thread}
+                      onPlanDuty={(text) => {
+                        setIsPanelOpen(false)
+                        harness.send(bot.id, text, [], null, null)
+                      }}
                       tab={panelNav.tab}
                       task={panelNav.task}
                       ability={panelNav.ability}

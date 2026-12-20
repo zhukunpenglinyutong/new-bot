@@ -18,8 +18,8 @@ import type { Price, UsageView } from './usage'
 
 /** The contract between the Electron main process (harness) and the renderer. */
 
-/** What preload exposes as window.nengyongbot; a paired device's browser gets the methods it may use over HTTP (src/remote). */
-export interface NengyongBotBridge {
+/** What preload exposes as window.appBridge; a paired device's browser gets the methods it may use over HTTP (src/remote). */
+export interface AppBridge {
   isMac: boolean // macOS draws its window buttons over the sidebar's top bar; other platforms keep that space free
   getLanguage: () => Promise<Language> // the app's, which the renderer sets before it shows anything
   setLanguage: (language: Language) => Promise<void> // from the next text made; the renderer reloads to show it
@@ -32,14 +32,16 @@ export interface NengyongBotBridge {
     quoteSeq: number | null,
     miniAppId: string | null,
   ) => Promise<void>
-  attachmentUrl: (path: string) => string // where an <img> loads an attachment from
+  attachmentUrl: (path: string) => string // images, plus PDF previews on desktop
   miniAppUrl: (botId: string, miniAppId: string, version: number, dataAt: number | null) => string // a sandboxed iframe's src
-  askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // nengyongbot.ask: sent to its bot as the user
-  saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // nengyongbot.save
+  askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // newbot.ask: sent to its bot as the user
+  saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // newbot.save
   restoreMiniApp: (botId: string, miniAppId: string, version: number) => Promise<void> // a new version with that one's page
   deleteMiniApp: (botId: string, miniAppId: string) => Promise<void> // its versions and data too
   miniAppHtml: (botId: string, miniAppId: string, version: number) => Promise<string> // one file that runs offline, to export
   history: (botId: string) => Promise<Entry[]>
+  reviewRoutineReports?: (botId: string, replySeqs: number[]) => Promise<void>
+  taskConclusion: (botId: string, resultSeq: number) => Promise<string> // from the task result in the requesting chat
   searchChats: (request: ChatSearchRequest) => Promise<ChatSearchResult> // user and bot messages across active roster bots
   deleteMessages: (botId: string, seqs: number[]) => Promise<void> // user and bot messages of its chat; gone from every read, the model's included
   previews: () => Promise<Record<string, Preview>> // of every bot, for the sidebar before its chat is read
@@ -78,7 +80,8 @@ export interface NengyongBotBridge {
   revealSkill: (botId: string, name: string) => Promise<void> // shows its folder in Finder
   stopReply: (botId: string, runId: string) => Promise<void> // only while that turn still runs; what it wrote so far stays
   stopTask: (botId: string, taskId: string) => Promise<void> // only a task this bot runs
-  taskProcess: (botId: string, taskId: string) => Promise<TaskProcess | null> // what it has done so far; null before its first step
+  amendTask: (botId: string, taskId: string, text: string, revision: number) => Promise<void>
+  taskProcess: (botId: string, taskId: string) => Promise<{ task: TaskView; process: TaskProcess | null } | null>
   getSidebar: () => Promise<SidebarState | null> // null until the first save
   needsOnboarding: () => Promise<boolean> // the onboarding has not run yet: it comes first, even over saved data
   saveSidebar: (sidebar: SidebarState) => Promise<NewBot[]> // returns bots the harness created that the sidebar has not shown yet
@@ -132,6 +135,13 @@ export interface NengyongBotBridge {
   onEvent: (cb: (e: HarnessEvent) => void) => () => void
 }
 
+export const REPORT_REVIEW_LIMIT = 8
+export interface ReportReview {
+  taskId: string
+  replySeq: number
+  isUnchanged: boolean
+}
+
 const stamp = { seq: z.number(), at: z.number() }
 
 /** The message of the same chat a user message replies to: its seq, and the start of its text. */
@@ -142,27 +152,37 @@ export type Quote = z.infer<typeof Quote>
 export const TaskResult = z.object({
   kind: z.literal('task-result'),
   isRoutine: z.boolean().optional(),
+  routineId: z.string().optional(),
+  isUnchanged: z.boolean().optional(),
   taskId: z.string(),
   title: z.string(),
   status: z.enum(['done', 'failed']),
   text: z.string(),
+  isClipped: z.literal(true).optional(), // the chat holds a preview; the task's last entry holds the full conclusion
   flowId: z.string().optional(), // the flow of this chat's bot the task followed
   model: z.string().optional(), // what it ran on, absent on results from before it was recorded
   fallbackFrom: z.string().optional(), // as on a bot entry
 })
 export type TaskResult = z.infer<typeof TaskResult>
 
+export const UserInput = z.object({
+  kind: z.literal('user'),
+  text: z.string(),
+  appliedToTask: z.string().optional(), // already handled before the chat read the message
+  attachments: z.array(z.string()).optional(), // library paths
+  quote: Quote.optional(),
+  // the mini app of this bot that was open when the user wrote it, or that sent it for them (newbot.ask)
+  miniApp: z.object({ id: z.string(), name: z.string(), version: z.number(), isSentByApp: z.boolean() }).optional(),
+})
+export type UserInput = z.infer<typeof UserInput>
+
 /** One record of a transcript: a bot's chat or a task's run. Append-only. */
 export const Entry = z.discriminatedUnion('kind', [
-  z.object({
+  UserInput.extend({
     ...stamp,
-    kind: z.literal('user'),
-    text: z.string(),
-    attachments: z.array(z.string()).optional(), // library paths
-    quote: Quote.optional(),
-    // the mini app of this bot that was open when the user wrote it, or that sent it for them (nengyongbot.ask)
-    miniApp: z.object({ id: z.string(), name: z.string(), version: z.number(), isSentByApp: z.boolean() }).optional(),
+    isLegacyReply: z.literal(true).optional(), // an unquoted message from when typing cleared earlier questions
   }),
+  UserInput.extend({ ...stamp, kind: z.literal('unsent') }),
   // a message the user sees; suggestions: things to try, under the onboarding's greeting, each fills the message box;
   // model: what wrote it, absent on replies from before it was recorded; requestId: the model API's id for the call that
   // wrote it, when the API gave one
@@ -171,6 +191,13 @@ export const Entry = z.discriminatedUnion('kind', [
     kind: z.literal('bot'),
     text: z.string(),
     suggestions: z.array(z.string()).optional(),
+    routineReport: z
+      .object({
+        taskId: z.string(),
+        routineId: z.string(),
+        kind: z.enum(['unchanged', 'review', 'kept']),
+      })
+      .optional(),
     model: z.string().optional(),
     fallbackFrom: z.string().optional(), // the model it was set to, which could not be reached: `model`, the main one, stood in
     requestId: z.string().optional(),
@@ -203,6 +230,7 @@ export const Entry = z.discriminatedUnion('kind', [
     ...stamp,
     kind: z.literal('tool'),
     name: z.string(),
+    isOutdated: z.literal(true).optional(), // duty card from before the user agreed to a newer duty, even in another chat
     input: z.unknown().optional(),
     output: z.unknown().optional(),
   }), // audit trail, not shown
@@ -218,10 +246,11 @@ export type Activity = { kind: 'thinking' } | { kind: 'typing' } | { kind: 'tool
 
 export type HarnessEvent =
   | { kind: 'entry'; botId: string; entry: Entry }
+  | { kind: 'routine-reviews'; botId: string; reviews: ReportReview[] }
   | { kind: 'deleted'; botId: string; seqs: number[]; count: number; preview: Preview }
   | { kind: 'streaming'; botId: string; text: string } // the message being streamed right now ('' clears it)
   | { kind: 'busy'; botId: string; busy: boolean; runId: string } // runId: the turn starting or ending, which stopReply names
-  | { kind: 'queued'; botId: string; texts: string[] } // user messages waiting for the running turn to end; [] once read
+  | { kind: 'queued'; botId: string; texts: string[]; taskNotice?: string } // user messages waiting for the running turn to end; [] once read
   | { kind: 'activity'; botId: string; activity: Activity } // what the bot is doing right now, for the progress row
   | { kind: 'bot-created'; bot: NewBot }
   | { kind: 'bot-renamed'; botId: string; name: string }
@@ -297,6 +326,12 @@ export interface LibraryVersion {
   content: string
 }
 
+export const TASK_AMENDMENT_MAX_CHARS = 4000
+export const TaskAmendment = z.object({
+  text: z.string().trim().min(1).max(TASK_AMENDMENT_MAX_CHARS),
+  isDelivered: z.boolean(),
+})
+
 export interface TaskView {
   id: string
   title: string
@@ -315,6 +350,7 @@ export interface TaskView {
   miniAppId?: string // the mini app of its bot it changes
   model?: string // what it is set to run on; undefined: the main model
   failureReason?: string // why it failed, when it did
+  amendments?: z.infer<typeof TaskAmendment>[]
 }
 
 /** The models a bot works with, for its panel: shown there, changed only by asking the bot in its chat. */

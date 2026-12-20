@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { NewBot } from '../shared/bot'
-import { type Entry, TaskStatus } from '../shared/bridge'
+import { type Entry, TaskAmendment, TaskStatus } from '../shared/bridge'
 import { Duty, dutyOf } from '../shared/duty'
 import { Flow } from '../shared/flow'
 import { listOf } from '../shared/listOf'
@@ -78,6 +78,8 @@ export const Task = z.object({
   continues: z.string().optional(), // the task whose coding agent session it took up
   endedAt: z.number().optional(),
   failureReason: z.string().optional(),
+  reportReview: z.object({ replySeq: z.number().int().positive(), isUnchanged: z.boolean() }).optional(),
+  amendments: TaskAmendment.array().optional(),
   flowId: z.string().optional(), // the flow of its bot it follows
   miniAppId: z.string().optional(), // the mini app of its bot it changes
   model: ModelChoice.optional().catch(undefined), // its own, else its flow's, else its bot's task model, when it started; undefined: the main model

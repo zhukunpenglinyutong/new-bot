@@ -64,10 +64,10 @@ const revenuePage = (hasMonths: boolean) => `<!doctype html><html><head><meta ch
   }
   for (const id of ['week', 'month']) {
     const button = document.getElementById(id)
-    if (button) button.onclick = () => { view = id; document.querySelectorAll('[aria-pressed]').forEach((each) => each.setAttribute('aria-pressed', String(each.id === id))); render(nengyongbot.data) }
+    if (button) button.onclick = () => { view = id; document.querySelectorAll('[aria-pressed]').forEach((each) => each.setAttribute('aria-pressed', String(each.id === id))); render(newbot.data) }
   }
-  nengyongbot.onData(render)
-  render(nengyongbot.data)
+  newbot.onData(render)
+  render(newbot.data)
 </script></body></html>`
 
 const DAILY_DATA = {
@@ -104,13 +104,13 @@ const DAILY_PAGE = `<!doctype html><html><head><meta charset="utf-8">${STYLE}
     choice.innerHTML = ${JSON.stringify(`<button data-pick="${words.daily.addIt}">${words.daily.addIt}</button> <button data-pick="${words.daily.skipIt}">${words.daily.skipIt}</button>`)}
     choice.querySelectorAll('button').forEach((button) => button.onclick = () => {
       const decision = button.dataset.pick
-      nengyongbot.save({ ...data, decision })
-      nengyongbot.ask(${JSON.stringify(words.daily.ask('%s'))}.replace('%s', decision))
+      newbot.save({ ...data, decision })
+      newbot.ask(${JSON.stringify(words.daily.ask('%s'))}.replace('%s', decision))
       render({ ...data, decision })
     })
   }
-  nengyongbot.onData(render)
-  render(nengyongbot.data)
+  newbot.onData(render)
+  render(newbot.data)
 </script></body></html>`
 
 export const DEMO_MINI_APPS: MiniApp[] = [

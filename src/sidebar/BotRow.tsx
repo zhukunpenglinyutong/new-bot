@@ -11,7 +11,7 @@ import { StatusAvatar } from './StatusAvatar'
 import { StatusLine } from './StatusLine'
 import { UnreadBadge } from './UnreadBadge'
 
-export const BOT_DRAG_TYPE = 'application/x-nengyongbot-bot'
+export const BOT_DRAG_TYPE = 'application/x-app-bot'
 
 export function BotRow({
   bot,

@@ -6,13 +6,13 @@ import { beforeEach, expect, it } from 'vitest'
 import { miniAppTools } from '../harness/miniApps'
 import { createStore, type Store } from '../harness/store'
 import { createWorkspace, type Workspace } from '../harness/workspace'
-import { imageResponse, libraryFileResponse, miniAppResponse } from './libraryResponses'
+import { imageResponse, libraryFileResponse, miniAppResponse, pdfResponse } from './libraryResponses'
 
 let store: Store
 let workspace: Workspace
 beforeEach(() => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'library-responses-'))
-  store = createStore(path.join(dir, 'nengyongbot.db'))
+  store = createStore(path.join(dir, 'app.db'))
   store.syncRoster([{ id: 'chief', name: '小满' }])
   workspace = createWorkspace(path.join(dir, 'library'))
 })
@@ -56,4 +56,23 @@ it('shows a HEIC photo, which the panel lists as media, on a device as an image'
 
 it('serves no image from outside the library', async () => {
   expect((await imageResponse(workspace, '..%2F..%2Fsecret.png')).status).toBe(404)
+})
+
+it('streams a library PDF inline on desktop without sharing it with paired devices', async () => {
+  const file = '合作方案 #1.PDF'
+  const bytes = new Uint8Array([37, 80, 68, 70, 45, 255, 0])
+  workspace.write(file, bytes)
+  const response = await pdfResponse(workspace, encodeURIComponent(file))
+  expect(response.headers.get('content-type')).toBe('application/pdf')
+  expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
+  expect((await libraryFileResponse(workspace, encodeURIComponent(file))).status).toBe(403)
+  expect((await imageResponse(workspace, encodeURIComponent(file))).status).toBe(404)
+})
+
+it('refuses a PDF outside the library and a PDF link to a different file type', async () => {
+  workspace.write('../outside.pdf', 'private')
+  workspace.write('page.html', '<script>alert(1)</script>')
+  fs.symlinkSync('page.html', path.join(workspace.root, 'link.pdf'))
+  expect((await pdfResponse(workspace, '..%2Foutside.pdf')).status).toBe(404)
+  expect((await pdfResponse(workspace, 'link.pdf')).status).toBe(404)
 })

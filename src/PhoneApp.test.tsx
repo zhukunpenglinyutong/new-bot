@@ -1,6 +1,6 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
 import { createDemoBridge } from './demo/demoBridge'
 import { DEMO_SIDEBAR } from './demo/demoData'
@@ -55,7 +55,7 @@ const reply = (botId: string, text: string): HarnessEvent => ({
 
 it('lists the bots in the sections the computer arranged', () => {
   renderPhone()
-  expect(screen.getByRole('heading', { name: 'Nengyong Bot' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'New Bot' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /GitHub 数据日报/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '我的 App' })).toHaveAttribute('aria-expanded', 'true')
 })
@@ -65,7 +65,7 @@ it('opens a chat on a tap and goes back to the list', async () => {
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
   expect(screen.getByRole('textbox')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '返回' }))
-  expect(screen.getByRole('heading', { name: 'Nengyong Bot' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'New Bot' })).toBeInTheDocument()
 })
 
 it('keeps what was typed to a bot after going back to the list and opening it again', async () => {
@@ -75,6 +75,18 @@ it('keeps what was typed to a bot after going back to the list and opening it ag
   await userEvent.click(screen.getByRole('button', { name: '返回' }))
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
   expect(screen.getByRole('textbox')).toHaveTextContent('明天再发')
+})
+
+it('opens a mini app from the library and closes the panel on the phone', async () => {
+  renderPhone()
+  await userEvent.click(screen.getByRole('button', { name: /内容运营/ }))
+  await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
+  const panel = within(screen.getByRole('complementary', { name: 'Bot 详情' }))
+  await userEvent.click(panel.getByRole('button', { name: '资料库' }))
+  await userEvent.click(panel.getByRole('button', { name: '小程序' }))
+  await userEvent.click(panel.getByRole('button', { name: /收入汇总\s*v2/ }))
+  expect(screen.getByRole('region', { name: '收入汇总' })).toBeVisible()
+  expect(screen.queryByRole('complementary', { name: 'Bot 详情' })).toBeNull()
 })
 
 it('puts the edit of a docked mini app into the message box of its bot when asked from the list', async () => {
@@ -136,6 +148,21 @@ it('shows the panel as a sheet, with the name and the look not to be changed', a
   expect(within(sheet).queryByRole('button', { name: '换头像' })).not.toBeInTheDocument()
 })
 
+it('requests a duty card from the sheet and returns to the chat with the draft intact', async () => {
+  const demo = createDemoBridge()
+  const send = vi.spyOn(demo, 'send')
+  renderPhone(demo)
+  await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+  await userEvent.type(screen.getByRole('textbox'), '明天再发')
+  await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
+  const sheet = screen.getByRole('dialog', { name: 'GitHub 数据日报 的面板' })
+  await userEvent.click(within(sheet).getByRole('button', { name: /^Bot 核心/ }))
+  await userEvent.click(within(sheet).getByRole('button', { name: /规划职责/ }))
+  await waitFor(() => expect(sheet).not.toBeInTheDocument())
+  expect(send).toHaveBeenCalledExactlyOnceWith('repo', expect.stringContaining('职责卡'), [], null, null)
+  expect(screen.getByRole('textbox')).toHaveTextContent('明天再发')
+})
+
 it('counts a reply that came while the list was shown, and drops a card about it', () => {
   const phone = renderPhone()
   phone.emit(reply('repo', '新的日报好了'))
@@ -160,5 +187,5 @@ it('stops at a page that says so once the computer removed this device', () => {
   const phone = renderPhone()
   phone.setConnection('removed')
   expect(screen.getByRole('heading', { name: '这台设备已被移除' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Nengyong Bot' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'New Bot' })).not.toBeInTheDocument()
 })

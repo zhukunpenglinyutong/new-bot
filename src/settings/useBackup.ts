@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { BackupView } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { useReadOnMount } from '../ui/useReadOnMount'
 import { useSubscription } from '../ui/useSubscription'
 
 /** The automatic backups as the main process last reported them; null until the first read lands. */
-export function useBackup(bridge: Pick<NengyongBotBridge, 'getBackup' | 'onEvent'>) {
+export function useBackup(bridge: Pick<AppBridge, 'getBackup' | 'onEvent'>) {
   const [backup, setBackup] = useState<BackupView | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 

@@ -4,7 +4,7 @@ import type { Flow } from '../../shared/flow'
 import { strings } from '../../shared/strings'
 import { FlowLink } from '../bot/FlowLink'
 import { useNavigation } from '../NavigationContext'
-import { runnerOf, STALL_AFTER_MS, silenceOf, taskPhase } from '../taskPhase'
+import { amendmentStatus, runnerOf, STALL_AFTER_MS, silenceOf, taskPhase } from '../taskPhase'
 import { useTasks } from '../TasksContext'
 import { BackButton } from '../ui/BackButton'
 import { Segmented } from '../ui/Segmented'
@@ -117,7 +117,18 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
           )}
         </div>
       </div>
+      {task.amendments?.length ? (
+        <div aria-live="polite" className="max-h-32 shrink-0 overflow-y-auto border-t border-line px-4 py-2">
+          {task.amendments.toReversed().map(({ text, isDelivered }, index, list) => (
+            <div key={list.length - index} className="flex items-baseline gap-2 py-1">
+              <span className="shrink-0 text-xs text-muted">{amendmentStatus(task, isDelivered)}</span>
+              <p className="min-w-0 text-sm whitespace-pre-wrap text-ink wrap-anywhere">{text}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <TaskFooter
+        botId={botId}
         task={task}
         phase={phase}
         name={runner.name}

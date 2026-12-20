@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import type { DevicesView, PairingRequest } from '../../shared/devices'
 import { type ModelServicesView, SERVICES } from '../../shared/modelServices'
 import { strings } from '../../shared/strings'
@@ -12,7 +12,7 @@ import type { SettingsPage } from './SettingsDialog'
  * `canAskForKey` is false while the onboarding is due: it connects a model itself. A failed read goes to `onFailure`.
  */
 export function useSettings(
-  bridge: NengyongBotBridge,
+  bridge: AppBridge,
   canAskForKey: boolean,
   onFailure: (what: string, error: unknown) => void,
 ) {

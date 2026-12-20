@@ -119,7 +119,7 @@ it('refuses a server under a name already taken, and keeps the one there as it w
   const mcp = open()
   await mcp.add(echoConfig('echo'))
   await expect(
-    mcp.add(JSON.stringify({ mcpServers: { echo: { command: 'nengyongbot-no-such-command' } } })),
+    mcp.add(JSON.stringify({ mcpServers: { echo: { command: 'new-bot-no-such-command' } } })),
   ).rejects.toThrow('已经有叫「echo」的 MCP 服务了')
   expect((await mcp.view()).servers).toMatchObject([{ kind: 'ready', name: 'echo' }])
   expect(open().configured()).toEqual(['echo'])
@@ -161,7 +161,7 @@ it('starts a local server in the app directory unless its config says otherwise'
 it('says how to fix a command that is not installed, and still connects the other servers', async () => {
   const config = {
     mcpServers: {
-      missing: { command: 'nengyongbot-no-such-command' },
+      missing: { command: 'new-bot-no-such-command' },
       echo: { command: process.execPath, args: ['-e', ECHO_SERVER] },
     },
   }

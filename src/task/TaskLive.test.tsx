@@ -34,6 +34,7 @@ function renderLive(patch: Partial<TaskView> = {}, process?: TaskProcess, earlie
     ...patch,
   }
   const stop = vi.fn()
+  const amend = vi.fn(async () => {})
   const openTask = vi.fn()
   const onFill = vi.fn()
   const tasks = [task, ...earlier]
@@ -53,18 +54,20 @@ function renderLive(patch: Partial<TaskView> = {}, process?: TaskProcess, earlie
     >
       <TasksContext
         value={{
-          tasksOf: () => tasks,
+          taskOf: (_botId, taskId) => tasks.find((candidate) => candidate.id === taskId),
           processOf: (_botId, taskId) => (taskId === task.id ? process : undefined),
+          taskConclusion: vi.fn(),
           mainModel: 'deepseek-flash',
           runningLimit: 3,
           stop,
+          amend,
         }}
       >
         <TaskLive botId="dev" task={task} tasks={tasks} flow={undefined} onFill={onFill} />
       </TasksContext>
     </NavigationContext>,
   )
-  return { user: userEvent.setup(), stop, openTask, onFill }
+  return { user: userEvent.setup(), stop, amend, openTask, onFill }
 }
 
 it('names who works on the task, on what model and in which folder', () => {
@@ -82,6 +85,40 @@ it('stops the task only once the user confirms', async () => {
   await user.click(screen.getByRole('button', { name: '停下' }))
   await user.click(screen.getByRole('button', { name: '停下' }))
   expect(stop).toHaveBeenCalledWith('dev', 't1')
+})
+
+it('sends a revision to the displayed task without changing the chat draft', async () => {
+  const { user, amend, onFill } = renderLive()
+  await user.click(screen.getByRole('button', { name: '改要求' }))
+  expect(screen.getByRole('button', { name: '发送更正' })).toBeDisabled()
+  await user.type(screen.getByRole('textbox', { name: '新要求' }), '只检查，不改文件')
+  await user.click(screen.getByRole('button', { name: '发送更正' }))
+  expect(amend).toHaveBeenCalledWith('dev', 't1', '只检查，不改文件', 0)
+  expect(onFill).not.toHaveBeenCalled()
+})
+
+it('keeps the correction for retry after a failed send', async () => {
+  const { user, amend } = renderLive()
+  amend.mockRejectedValueOnce(new Error('任务已结束'))
+  await user.click(screen.getByRole('button', { name: '改要求' }))
+  await user.type(screen.getByRole('textbox', { name: '新要求' }), '做摘要')
+  await user.click(screen.getByRole('button', { name: '发送更正' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('任务已结束')
+  expect(screen.getByRole('textbox', { name: '新要求' })).toHaveValue('做摘要')
+})
+
+it('recovers an undelivered change as an editable draft after interruption', async () => {
+  const { user, onFill } = renderLive({
+    status: 'interrupted',
+    agent: undefined,
+    endedAt: Date.now(),
+    amendments: [{ text: '只检查', isDelivered: false }],
+  })
+  expect(screen.getByText('只检查')).toBeInTheDocument()
+  expect(screen.getByText('未送达')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '改要求' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '填入聊天' }))
+  expect(onFill).toHaveBeenCalledWith(expect.stringMatching(/t1#1[\s\S]*只检查/))
 })
 
 it('says a silent task may be stuck, and waits two more minutes when asked', async () => {
@@ -205,7 +242,7 @@ it('prints that its coding agent ended after what it did, not under the line tha
 
 it('shows no terminal for a task the bot does itself', () => {
   renderLive({ agent: undefined })
-  expect(screen.getByText('Nengyong Bot · deepseek-flash')).toBeInTheDocument()
+  expect(screen.getByText('New Bot · deepseek-flash')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '终端' })).not.toBeInTheDocument()
 })
 

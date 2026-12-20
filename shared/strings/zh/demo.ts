@@ -1,8 +1,10 @@
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
+
 export const demo = {
   disclaimer: {
     banner: '演示模式：这里的 Bot、聊天和数字都是虚构的示例，不是任何人的真实数据',
     title: '这是演示',
-    body: '你在浏览器里打开的是 Nengyong Bot 的演示。侧边栏里的 Bot、聊天记录、小程序和数字都是写在代码里的示例，不是你的数据，也不是任何人的数据。想真正用起来，请下载桌面应用，或在项目里运行 npm run app。',
+    body: `你在浏览器里打开的是 ${APP_NAME} 的演示。侧边栏里的 Bot、聊天记录、小程序和数字都是写在代码里的示例，不是你的数据，也不是任何人的数据。想真正用起来，请下载桌面应用，或在项目里运行 npm run app。`,
     understood: '知道了',
   },
   bots: {
@@ -180,7 +182,7 @@ export const demo = {
     invoiceCheck: '核对报销发票',
   },
   library: {
-    export: 'exports/nengyongbot-export-小满.json',
+    export: `exports/${APP_SLUG}-export-小满.json`,
     syncPlan: 'sync/同步方案草稿.md',
     feedback: 'feedback/同步相关反馈清单.md',
     settingsShot: 'screenshots/同步设置页截图.png',
@@ -210,7 +212,8 @@ export const demo = {
     skillInstalled: (mention: string) => `装好了。以后做表格，我都先照 ${mention} 的做法来。`,
     skillDeclined: '好，不装了。',
     dutyOffer: '我先按我平时做的事整理了一版，你看一下卡片：数字都能改，哪里不对直接说。',
-    dutyAgreed: '定好了。以后我照这个做，每条指标有了新的数就更新到面板上。',
+    dutyAgreed: (hasOkr: boolean): string =>
+      hasOkr ? '定好了。以后我照这个做，每条指标有了新的数就更新到面板上。' : '职责定下来了，以后我就照这份职责做。',
     dutyDeclined: '好，先不定。你说说哪里不对，我改了再出一张。',
     greeting: (boss: string, team: string[]) =>
       `你好，我是${boss}。${team.length ? `先帮你招了 ${team.join('、')}。` : ''}`,

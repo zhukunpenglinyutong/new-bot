@@ -1,15 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/01-hero-en-dark.webp" />
-  <img alt="Nengyong Bot screenshot: the sidebar lists a team of bots in groups; the main bot hands three jobs to different bots, and the island at the top shows a background task" src="./assets/illustrations/01-hero-en-light.webp" />
+  <img alt="New Bot screenshot: the sidebar lists a team of bots in groups; the main bot hands three jobs to different bots, and the island at the top shows a background task" src="./assets/illustrations/01-hero-en-light.webp" />
 </picture>
 
 ---
 
 <div align="center"><a name="readme-top"></a>
 
-<img width="120" alt="Nengyong Bot icon" src="./build/icon-1024.png" />
+<img width="120" alt="New Bot icon" src="./build/icon-1024.png" />
 
-# Nengyong Bot
+# New Bot
 
 **A team of AI assistants on your desktop: the main bot takes the work and hands it out, every other bot owns one job**
 
@@ -23,7 +23,7 @@ English · [简体中文](./README.zh-CN.md)
 
 </div>
 
-Nengyong Bot is a desktop app that runs on your own computer. You keep a team of bots in the sidebar, each with one job. Hands-on work goes to background tasks, scheduled work runs as routines, a way of doing things that worked is saved as a flow, results can become mini apps you can tap, and every conclusion comes back to the chat.
+New Bot is a desktop app that runs on your own computer. You keep a team of bots in the sidebar, each with one job. Hands-on work goes to background tasks, scheduled work runs as routines, a way of doing things that worked is saved as a flow, results can become mini apps you can tap, and every conclusion comes back to the chat.
 
 ---
 
@@ -40,7 +40,7 @@ Nengyong Bot is a desktop app that runs on your own computer. You keep a team of
 </tr>
 </table>
 
-> Want to appear here? For sponsorship, contact [kz298@nau.edu](mailto:kz298@nau.edu?subject=Nengyong%20Bot%20Sponsorship)
+> Want to appear here? For sponsorship, contact [kz298@nau.edu](mailto:kz298@nau.edu?subject=New%20Bot%20Sponsorship)
 
 ---
 
@@ -50,23 +50,34 @@ Nengyong Bot is a desktop app that runs on your own computer. You keep a team of
 
 Get it from [Releases][release-link]: the `.dmg` for macOS (`arm64` for Apple silicon, `x64` for Intel), `Setup.exe` for Windows (x64), the `.AppImage` for Linux (x64; run `chmod +x` on it first). Once installed, it checks for a new version at every launch and asks before downloading it; it restarts into the new version once it has downloaded. You can also check any time on the Updates page in the settings.
 
-The first launch walks you through setup: name the main bot, tell it what to call you, connect a model service (DeepSeek, for example, needs only an API key), then hire a few bots based on what you do.
+On a fresh install, the app walks you through setup. You can name the main bot, tell it what to call you, connect a model service (DeepSeek, for example, needs only an API key), then hire a few bots based on what you do.
+
+### Upgrading from Nengyong Bot
+
+You can update directly from an installed beta to `1.0.0`. Open Updates in Settings, click **Check for updates**, then **Update now** when the release appears. Once you’re on a stable release, you’ll only get updates for newer stable releases.
+
+Connect any drive that holds your data before updating. For a manual install, quit the old app completely first. On first launch, New Bot automatically migrates the default app folder from `~/.nengyongbot` to `~/.new-bot`. After verification, it keeps the original folder at `~/.new-bot.before-upgrade` for recovery. If both app folders already contain data, choose which one to open. The other stays untouched.
+
+If you moved the data directory outside the app folder, it stays where you put it. New Bot creates `app.db` there and keeps the old database alongside it.
+
+If you install from a Mac disk image, press ⌘Q to quit Nengyong Bot and open New Bot from Applications. After migration, New Bot can offer to move a verified copy of the old app in the same folder to the Trash. If you pinned the old icon, remove it from the Dock, then right-click New Bot and choose Options → Keep in Dock.
+
+Keep the small file left at `~/.nengyongbot` after migration. It stops older versions from creating an empty database. If an older version reports that the folder already exists, quit it and open New Bot. If you set a custom app folder through an environment variable, use only New Bot to avoid writing to the old database.
 
 ### Run from source
 
 Requires Node.js 24 or later.
 
 ```sh
-git clone https://github.com/zhukunpenglinyutong/nengyong-bot.git
-cd nengyong-bot
+git clone https://github.com/zhukunpenglinyutong/new-bot.git
+cd new-bot
 npm install
 npm run app     # start the desktop app
 npm run dev     # the interface only, in a browser, with demo data and no model needed
 ```
 
 > [!TIP]
-> App data lives in `~/.nengyongbot` by default. If you also have the installed app, point development at another directory, or both will read and write the same data:
-> `NENGYONGBOT_HOME=/tmp/nengyongbot-dev npm run app`
+> To keep development data separate, run `NEW_BOT_HOME=/tmp/new-bot-dev npm run app`. An explicit app folder is upgraded in place. `NEW_BOT_HOME` takes precedence over the older `NENGYONGBOT_HOME` variable.
 
 <div align="right"><a href="#readme-top">Back to top ↑</a></div>
 
@@ -130,6 +141,7 @@ A background task can write a page the size of a phone screen and put data in it
 - Pages run in a sandboxed iframe with no network access.
 - Each change to the page is a new version; a task that only replaces the data does not bump the version.
 - A docked mini app keeps receiving new data from tasks for 5 minutes, then pauses. A closed one is kept for 30 minutes; after that, opening it starts it again.
+- Pages use `window.newbot` to read and save data or message their bot. Existing mini apps keep working with their original API names.
 - Pages and data are stored under `apps/<id>/` in the library.
 
 </details>
@@ -156,7 +168,7 @@ A badge hangs at the top of each bot's panel: days on the job, number of chats, 
 
 ## Security and privacy
 
-- Chats, bots, flows and the library are stored in the data directory on your computer (`~/.nengyongbot/data` by default); conversations are kept in SQLite.
+- The local data directory defaults to `~/.new-bot/data`. It holds the SQLite database `app.db` for chats, bots and flows, plus `library/` for files and `skills/` for installed skills.
 - API keys go only into the system keychain; the interface shows the last 4 characters.
 - The app has no server of its own and collects no usage data. Its only network requests go to the model services you connect, DeepSeek web search, web pages the bots open, MCP servers you connect, and LiteLLM's GitHub repository, once, when the bundled model catalog does not know a model.
 
@@ -195,13 +207,13 @@ Dependencies point one way: `shared/` depends on nothing, `harness/` and `src/` 
 
 ## Feedback
 
-- For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/nengyong-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
+- For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/new-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
 - Pull requests are not accepted during the beta. If you want to change something, open an issue about it first.
 
 <details>
 <summary><kbd>Star History</kbd></summary>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/nengyong-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/nengyong-bot&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/new-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/new-bot&Date)
 
 </details>
 
@@ -211,7 +223,7 @@ Dependencies point one way: `shared/` depends on nothing, `harness/` and `src/` 
 
 The code is released under the [MIT License](LICENSE): you may use, modify, distribute and sell it, as long as you keep the copyright and license notice.
 
-The name "Nengyong Bot" and the app icon are not covered by the MIT License; see [TRADEMARKS.md](TRADEMARKS.md) (in Chinese). Third-party data and its license are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The MIT License excludes the names “New Bot” and “Nengyong Bot” and the app icon. See [TRADEMARKS.md](TRADEMARKS.md) (in Chinese). Third-party data and its license are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
 
@@ -219,10 +231,10 @@ Trademarks mentioned here belong to their respective owners.
 
 <!-- LINK GROUP -->
 
-[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/nengyong-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
-[release-link]: https://github.com/zhukunpenglinyutong/nengyong-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/nengyong-bot?color=white&labelColor=black&style=flat-square
+[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
+[release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
+[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
 [license-link]: ./LICENSE
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
-[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/nengyong-bot?color=ffcb47&labelColor=black&style=flat-square
-[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/nengyong-bot?color=ff80eb&labelColor=black&style=flat-square
+[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
+[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square

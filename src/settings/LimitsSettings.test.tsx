@@ -73,7 +73,7 @@ it('shows why a value was not saved', async () => {
   renderPage(
     DEFAULT_LIMITS,
     vi.fn(async () => {
-      throw new Error("Error invoking remote method 'nengyongbot:setLimits': Error: 写不进 limits.json")
+      throw new Error("Error invoking remote method 'app:setLimits': Error: 写不进 limits.json")
     }),
   )
   const steps = screen.getByRole('spinbutton', { name: '每轮步数' })

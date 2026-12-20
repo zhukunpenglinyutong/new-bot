@@ -36,7 +36,7 @@ const NewMiniApp = z.object({
     .string()
     .max(MINI_APP_DATA_MAX_CHARS)
     .optional()
-    .describe('页面用的数据，JSON 文本，页面里用 nengyongbot.data 读；不填就保留原来的数据'),
+    .describe('页面用的数据，JSON 文本，页面里用 newbot.data 读；不填就保留原来的数据'),
 })
 
 interface MiniAppContext {
@@ -52,7 +52,7 @@ export function miniAppTools(context: MiniAppContext) {
   return {
     save_app: tool({
       description:
-        '存一个小程序：新做（不填 id）或者改已有的（填 id，存成新版本）。它显示在用户面板的「小程序」里，点开是一个手机大小的窗口。返回的 mention 原样写进结论。',
+        '存一个小程序：新做（不填 id）或者改已有的（填 id，存成新版本）。它显示在用户面板的「资料库」里，选「小程序」就能看到，点开是一个手机大小的窗口。返回的 mention 原样写进结论。',
       inputSchema: NewMiniApp,
       execute: async ({ id, html, data, change, ...look }) => {
         const parsed = data === undefined ? undefined : parseData(data)
@@ -151,7 +151,7 @@ export function deleteMiniApp(context: MiniAppContext, id: string) {
   fs.rmSync(context.workspace.resolve(miniAppFolder(id)), { recursive: true, force: true })
 }
 
-/** One version's page with its data and `window.nengyongbot` built in: what its window loads, or the user exports. */
+/** One version's page with its data and `window.newbot` built in: what its window loads, or the user exports. */
 export function miniAppHtml(store: Store, workspace: Workspace, botId: string, id: string, version: number): string {
   const app = miniAppOf(store, botId, id)
   return miniAppPage(readPage(workspace, app, version), readData(workspace, id))

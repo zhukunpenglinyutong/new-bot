@@ -31,6 +31,9 @@ export function imageType(name: string): string | undefined {
   return MODEL_IMAGE_EXTENSIONS.has(extensionOf(name)) ? mediaType(name) : undefined
 }
 
+export const isPdf = (name: string) => extensionOf(name) === 'pdf'
+export const PDF_TYPE = 'application/pdf'
+
 function extensionOf(name: string) {
   const dot = name.lastIndexOf('.')
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()

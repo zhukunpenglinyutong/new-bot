@@ -1,6 +1,6 @@
 import { useReducer } from 'react'
 import { z } from 'zod'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { useAutoDismiss } from '../ui/useAutoDismiss'
 import { usePersistentState } from '../ui/usePersistentState'
@@ -13,7 +13,7 @@ const QUIET_CHECK = 0
 const LastVersion = z.string().nullable().catch(null)
 
 /** 检查更新: a quiet check after launch, the user's own checks, and installing what they found once they ask. */
-export function useUpdate(bridge: Pick<NengyongBotBridge, 'checkForUpdate' | 'installUpdate' | 'onEvent'>) {
+export function useUpdate(bridge: Pick<AppBridge, 'checkForUpdate' | 'installUpdate' | 'onEvent'>) {
   const version = RELEASES[0].version
   const [lastVersion, setLastVersion] = usePersistentState('lastVersion', LastVersion)
   const [state, dispatch] = useReducer(updateState, lastVersion, (last) => initialUpdate(last, version))

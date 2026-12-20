@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderDemoApp } from '../demo/renderDemoApp'
@@ -86,6 +86,105 @@ describe('sidebar sections', () => {
     await user.click(item('删除'))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }))
     expect(section('生活')).toBeInTheDocument()
+  })
+})
+
+describe('dragging a section', () => {
+  const order = () => screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
+  const initial = ['我的 App', '生活', '家庭', '其他']
+  const pointer = { pointerId: 1, button: 0, clientX: 100 }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  function hold(name: string, clientY: number, height = 400) {
+    const list = section(name).parentElement
+    if (!list) throw new Error('No list around the section')
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 240, height))
+    for (const [index, label] of initial.entries()) {
+      vi.spyOn(section(label), 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, index * 100 - list.scrollTop, 240, 100),
+      )
+    }
+    const button = header(name)
+    vi.useFakeTimers()
+    fireEvent.pointerDown(button, { ...pointer, clientY })
+    act(() => vi.advanceTimersByTime(500))
+    return button
+  }
+
+  it('moves a whole section on release, keeps it expanded and saves the new order', async () => {
+    const { bridge, unmount } = renderDemoApp()
+    const button = hold('我的 App', 16)
+    fireEvent.pointerMove(button, { ...pointer, clientY: 295 })
+    expect(order()).toEqual(initial)
+    fireEvent.pointerUp(button, { ...pointer, clientY: 295 })
+    fireEvent.click(button, { detail: 1 })
+    const expected = ['生活', '家庭', '我的 App', '其他']
+    expect(order()).toEqual(expected)
+    expect(within(section('我的 App')).getByText('GitHub 数据日报')).toBeInTheDocument()
+    unmount()
+    renderDemoApp(bridge, (await bridge.getSidebar()) ?? undefined)
+    expect(order()).toEqual(expected)
+  })
+
+  it('moves a collapsed section to the top without expanding it', () => {
+    renderDemoApp()
+    fireEvent.click(header('家庭'))
+    const button = hold('家庭', 216)
+    fireEvent.pointerMove(button, { ...pointer, clientY: 5 })
+    fireEvent.pointerUp(button, { ...pointer, clientY: 5 })
+    fireEvent.click(button, { detail: 1 })
+    expect(order()).toEqual(['家庭', '我的 App', '生活', '其他'])
+    expect(header('家庭')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('keeps scrolling at the lower edge until the last movable section comes into view', () => {
+    renderDemoApp()
+    const button = hold('我的 App', 16, 180)
+    fireEvent.pointerMove(button, { ...pointer, clientY: 175 })
+    act(() => vi.advanceTimersByTime(1000))
+    expect(section('家庭').getBoundingClientRect().bottom).toBeLessThanOrEqual(180)
+    expect(section('家庭').getBoundingClientRect().top).toBeGreaterThan(0)
+    fireEvent.pointerUp(button, { ...pointer, clientY: 175 })
+    expect(order()).toEqual(['生活', '家庭', '我的 App', '其他'])
+  })
+
+  it('leaves a section alone on a stationary hold and still accepts keyboard activation', () => {
+    renderDemoApp()
+    const button = hold('生活', 116)
+    fireEvent.pointerUp(button, { ...pointer, clientY: 116 })
+    fireEvent.click(button, { detail: 1 })
+    expect(order()).toEqual(initial)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(button, { detail: 0 })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('leaves the order unchanged when the pointer is cancelled', () => {
+    renderDemoApp()
+    const button = hold('家庭', 216)
+    fireEvent.pointerMove(button, { ...pointer, clientY: 5 })
+    fireEvent.pointerCancel(button, pointer)
+    fireEvent.pointerUp(button, { ...pointer, clientY: 5 })
+    expect(order()).toEqual(initial)
+  })
+
+  it('cancels a drag with Escape and lets the next click collapse the section', () => {
+    renderDemoApp()
+    const button = hold('家庭', 216)
+    fireEvent.pointerMove(button, { ...pointer, clientY: 5 })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.pointerUp(button, { ...pointer, clientY: 5 })
+    fireEvent.click(button, { detail: 1 })
+    expect(order()).toEqual(initial)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.pointerDown(button, pointer)
+    fireEvent.pointerUp(button, pointer)
+    fireEvent.click(button, { detail: 1 })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -291,8 +390,8 @@ describe('sidebar width', () => {
     expect(screen.getByRole('button', { name: '展开侧边栏' })).toBeInTheDocument()
     drag(5, 0, 228, 300) // 228 expands; then follows the pointer
     expect(handle()).toHaveAttribute('aria-valuenow', '300')
-    expect(localStorage.getItem('nengyongbot:sidebarWidth')).toBe('300')
-    expect(localStorage.getItem('nengyongbot:sidebarCollapsed')).toBe('false')
+    expect(localStorage.getItem('app:sidebarWidth')).toBe('300')
+    expect(localStorage.getItem('app:sidebarCollapsed')).toBe('false')
   })
 
   it('drags the sidebar without updating the app until release', () => {
@@ -301,9 +400,9 @@ describe('sidebar width', () => {
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 288 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 330 })
     expect(handle).toHaveAttribute('aria-valuenow', '330')
-    expect(localStorage.getItem('nengyongbot:sidebarWidth')).toBe('288')
+    expect(localStorage.getItem('app:sidebarWidth')).toBe('288')
     fireEvent.pointerUp(handle, { pointerId: 1 })
-    expect(localStorage.getItem('nengyongbot:sidebarWidth')).toBe('330')
+    expect(localStorage.getItem('app:sidebarWidth')).toBe('330')
   })
 
   it('resizes with the keyboard: Home, End and arrows across the rail boundary', () => {
@@ -560,13 +659,10 @@ describe('sleeping bots', () => {
     expect(screen.getByRole('textbox', { name: '跟 家庭记账 说点什么' })).toBeInTheDocument()
   })
 
-  it('lists only the sleeping bots from their count in the search field, each one able to be let go', async () => {
+  it('keeps the sleeping bot count out of the search field', async () => {
     const { user } = renderDemoApp()
-    await user.click(await screen.findByRole('button', { name: '只看睡着了的 Bot（1 个）' }))
-    expect(screen.getByText('睡着了 · 1 个')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /健身教练/ })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '让“家庭记账”离职' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '离职' }))
-    expect(screen.queryByRole('button', { name: /家庭记账/ })).not.toBeInTheDocument()
+    await user.hover(await screen.findByRole('button', { name: '家庭记账' }))
+    await screen.findByText('睡着了')
+    expect(screen.queryByRole('button', { name: /只看睡着了的 Bot/ })).not.toBeInTheDocument()
   })
 })

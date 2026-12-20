@@ -10,23 +10,23 @@ import {
   BackupTargetInput,
   type BackupView,
   LOCAL_BACKUP,
+  previousBackupFolder,
   type SavedBackupTarget,
 } from '../shared/backup'
-import type { HarnessEvent, NengyongBotBridge } from '../shared/bridge'
+import type { HarnessEvent, AppBridge } from '../shared/bridge'
 import { newId } from '../shared/newId'
 import { strings } from '../shared/strings'
-import { KeyFile, keyFileOf, newDataKey, openKeyFile, PLAIN_CODEC, sealedCodec } from './backupCodec'
+import { KeyFile, keyFileOf, matchesDataKey, newDataKey, openKeyFile, PLAIN_CODEC, sealedCodec } from './backupCodec'
 import {
   afterRun,
   type BackupSecrets,
   type BackupSettings,
   dueIds,
-  readBackupSecrets,
+  openBackupSecrets,
   readBackupSettings,
   type SavedTarget,
   statusOf,
   toNotice,
-  writeBackupSecrets,
   writeBackupSettings,
 } from './backupSettings'
 import {
@@ -70,20 +70,27 @@ interface Options {
 export function createBackups({ home, dataDir, appDir, store, emit, window, restart }: Options) {
   let settings = readBackupSettings(home)
   writeBackupSettings(home, settings) // a first start keeps the id it just gave this computer
-  let secrets = readBackupSecrets(home)
+  const savedSecrets = openBackupSecrets(home)
+  let secrets = savedSecrets.value
+  if (
+    secrets.dataKey !== null &&
+    (!settings.keyFile || !matchesDataKey(settings.keyFile, Buffer.from(secrets.dataKey, 'base64')))
+  )
+    secrets = { ...secrets, dataKey: null }
   let progress: BackupProgress | null = null
   let running: Promise<void> | null = null
-  let isRestoring = false
+  let isMovingOrRestoring = false
   let progressShownAt = 0
   const hashes: HashCache = new Map()
 
   const localDir = () => settings.localDir ?? path.join(home, BACKUPS_DIR)
+  const isPreviousKey = (keyFile: KeyFile) => settings.previousKeySalts?.includes(keyFile.salt) ?? false
   const save = (next: BackupSettings) => {
     writeBackupSettings(home, next)
     settings = next
   }
   const saveSecrets = (next: BackupSecrets) => {
-    writeBackupSecrets(home, next)
+    savedSecrets.write(next)
     secrets = next
   }
 
@@ -122,7 +129,7 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
     showProgress({ kind: 'backup', percents }, true)
     let workDir: string | undefined
     try {
-      workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nengyongbot-backup-'))
+      workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'new-bot-backup-'))
       const files = await collectFiles(store, dataDir, workDir, hashes).catch((error) => {
         throw new Error(strings().backup.errors.collectFailed(messageOf(error)))
       })
@@ -131,7 +138,7 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
         let failure: string | null = null
         try {
           const place = placeOf(id)
-          if (id !== LOCAL_BACKUP && settings.keyFile) await place.store.write(KEY_FILE, keyFileText(settings.keyFile))
+          if (id !== LOCAL_BACKUP && settings.keyFile) await writeKeyFile(place.store, settings.keyFile)
           await writeSnapshot(place, files, at, { id: settings.computerId, name: os.hostname() }, (percent) => {
             percents[id] = Math.min(percent, 99)
             showProgress({ kind: 'backup', percents: { ...percents } })
@@ -159,10 +166,10 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
       statuses: { ...settings.statuses, [id]: afterRun(statusOf(settings, id), Date.now(), failure) },
     })
 
-  /** Backs up `ids` unless a backup or restore is running; a backup already running is waited for instead. */
+  /** Backs up `ids` unless a backup, move or restore is running; a backup already running is waited for instead. */
   function run(ids: string[]): Promise<void> {
     if (running) return running
-    if (isRestoring || ids.length === 0) return Promise.resolve()
+    if (isMovingOrRestoring || ids.length === 0) return Promise.resolve()
     running = backUp(ids).finally(() => {
       running = null
     })
@@ -205,6 +212,7 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
     const existing = input.id === null ? null : targetOf(input.id)
     const secret = input.secret || (existing ? (secrets.passwords[existing.id] ?? '') : '')
     if (!secret) throw new Error(strings().backup.errors.noSecret)
+    savedSecrets.ensureWritable()
     const target: SavedTarget = {
       id: existing?.id ?? newId('backup-'),
       provider: input.provider,
@@ -212,22 +220,21 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
       isPaused: existing?.isPaused ?? false,
     }
     const store = storeOf(target, secret)
+    const theirs = await readKeyFile(store, settings.keyFile)
+    if (!existing && !theirs) await checkPreviousFolder(target, secret)
     await store.check()
-    const theirs = await readKeyFile(store)
     let { dataKey } = secrets
     let { keyFile } = settings
     if (dataKey === null || keyFile === null) {
-      const known = theirs ?? keyFile
+      const known = theirs && keyFile && isPreviousKey(theirs) ? keyFile : (theirs ?? keyFile)
       if (password === null) return { kind: 'needs-password', isNew: known === null }
       const opened = known
         ? { dataKey: await openKeyFile(known, password), keyFile: known }
         : await newDataKey(password)
       dataKey = opened.dataKey.toString('base64')
       keyFile = opened.keyFile
-    } else if (theirs && theirs.keyId !== keyFile.keyId) {
-      throw new Error(strings().backup.errors.otherKey)
     }
-    await store.write(KEY_FILE, keyFileText(keyFile))
+    await writeKeyFile(store, keyFile)
     saveSecrets({ dataKey, passwords: { ...secrets.passwords, [target.id]: secret } })
     const targets = existing
       ? settings.targets.map((item) => (item.id === target.id ? target : item))
@@ -252,33 +259,57 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
     const picked = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
     const chosen = picked.canceled ? undefined : picked.filePaths[0]
     if (!chosen) return null
-    const target = path.join(chosen, words.folderName)
-    if (isInside(target, dataDir)) throw new Error(words.errors.insideData)
-    if (isInside(target, appDir)) throw new Error(words.errors.insideApp)
-    if (isInside(target, localDir())) throw new Error(words.errors.insideBackups)
-    if (fs.existsSync(target)) throw new Error(words.errors.folderExists(target))
-    if (running || isRestoring) throw new Error(words.errors.busy)
-    try {
-      if (fs.existsSync(localDir())) await fs.promises.cp(localDir(), target, { recursive: true })
-    } catch (error) {
-      await fs.promises.rm(target, { recursive: true, force: true })
-      throw new Error(words.errors.moveFailed(messageOf(error)))
-    }
+    if (running || isMovingOrRestoring) throw new Error(words.errors.busy)
     const previous = localDir()
-    save({ ...settings, localDir: target })
-    await fs.promises.rm(previous, { recursive: true, force: true })
+    const parentDir = fs.realpathSync.native(chosen)
+    const source = fs.lstatSync(previous, { throwIfNoEntry: false })
+    if (source && !source.isDirectory()) throw new Error(words.errors.unreadable)
+    const current = source ? fs.realpathSync.native(previous) : previous
+    const inside = (folder: string) => isInside(parentDir, folder) || isInside(folder, current)
+    if (inside(fs.realpathSync.native(dataDir))) throw new Error(words.errors.insideData)
+    if (inside(fs.realpathSync.native(appDir))) throw new Error(words.errors.insideApp)
+    if (isInside(parentDir, current) || isInside(fs.realpathSync.native(home), current))
+      throw new Error(words.errors.insideBackups)
+    const target = path.join(chosen, words.folderName)
+    const destination = path.join(parentDir, words.folderName)
+    if (fs.lstatSync(destination, { throwIfNoEntry: false })) throw new Error(words.errors.folderExists(target))
+    isMovingOrRestoring = true
+    let staging: string | undefined
+    try {
+      staging = await fs.promises.mkdtemp(path.join(parentDir, '.moving-'))
+      const copied = source ? await copyLocalBackups(current, staging) : []
+      if (fs.lstatSync(destination, { throwIfNoEntry: false }) || fs.realpathSync.native(chosen) !== parentDir)
+        throw new Error(words.errors.folderExists(target))
+      fs.renameSync(staging, destination)
+      staging = undefined
+      save({ ...settings, localDir: target })
+      if (copied.length) await removeCopiedBackups(current, copied).catch(cleanupFailed)
+    } catch (error) {
+      if (staging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(cleanupFailed)
+      throw new Error(words.errors.moveFailed(messageOf(error)))
+    } finally {
+      isMovingOrRestoring = false
+    }
     publish()
     return target
   }
 
+  async function writeKeyFile(store: BackupStore, keyFile: KeyFile) {
+    const theirs = await readKeyFile(store, keyFile)
+    // A different computer may have changed the password. Only replace a version this computer explicitly superseded.
+    if (theirs && (theirs.salt === keyFile.salt || !isPreviousKey(theirs))) return
+    await store.write(KEY_FILE, Buffer.from(JSON.stringify(keyFile, null, 2)))
+  }
+
   async function changePassword(current: string, next: string) {
-    if (!settings.keyFile) throw new Error(strings().backup.errors.noDataKey)
+    if (!settings.keyFile || secrets.dataKey === null) throw new Error(strings().backup.errors.noDataKey)
     const dataKey = await openKeyFile(settings.keyFile, current)
     const keyFile = await keyFileOf(dataKey, next)
-    save({ ...settings, keyFile })
+    const previousKeySalts = [...(settings.previousKeySalts ?? []), settings.keyFile.salt]
+    save({ ...settings, keyFile, previousKeySalts })
     for (const target of settings.targets) {
       try {
-        await placeOf(target.id).store.write(KEY_FILE, keyFileText(keyFile))
+        await writeKeyFile(placeOf(target.id).store, keyFile)
       } catch {
         // a place that cannot be reached now gets the new key file with its next backup
       }
@@ -287,12 +318,12 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
   }
 
   async function restore(source: string, id: string) {
-    if (running || isRestoring) throw new Error(strings().backup.errors.busy)
+    if (running || isMovingOrRestoring) throw new Error(strings().backup.errors.busy)
     const place = placeOf(source)
-    isRestoring = true
+    isMovingOrRestoring = true
     let staging: string | undefined
     try {
-      staging = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nengyongbot-restore-'))
+      staging = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'new-bot-restore-'))
       showProgress({ kind: 'restore', step: 'download', percent: 0 }, true)
       await restoreSnapshot(place, id, staging, (percent) =>
         showProgress({ kind: 'restore', step: 'download', percent }),
@@ -301,7 +332,7 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
       showProgress({ kind: 'restore', step: 'replace', percent: 100 }, true)
     } catch (error) {
       if (staging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(cleanupFailed)
-      isRestoring = false
+      isMovingOrRestoring = false
       progress = null
       publish()
       throw error
@@ -359,7 +390,7 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
     changeBackupPassword: (current, next) => changePassword(BackupPassword.parse(current), BackupPassword.parse(next)),
     backupSnapshots: (source) => snapshotsOf(placeOf(Source.parse(source)), settings.computerId),
     restoreBackup: (source, id) => restore(Source.parse(source), SnapshotId.parse(id)),
-  } satisfies Partial<Record<keyof NengyongBotBridge, Handler>>
+  } satisfies Partial<Record<keyof AppBridge, Handler>>
 
   return {
     handlers,
@@ -376,6 +407,51 @@ const viewOf = ({ lastAt, failure }: ReturnType<typeof statusOf>) => ({ lastAt, 
 
 const cleanupFailed = (error: unknown) => console.error('could not remove the temporary backup directory:', error)
 
+// Only move the files this app owns. A backup folder can also contain unrelated documents.
+interface CopiedBackup {
+  file: string
+  stat: fs.BigIntStats
+}
+
+async function copyLocalBackups(source: string, staging: string) {
+  const copied: CopiedBackup[] = []
+  await fs.promises.cp(source, staging, {
+    recursive: true,
+    async filter(file) {
+      if (file === source) return true
+      const [folder, name] = path.relative(source, file).split(path.sep)
+      if (folder !== 'blobs' && folder !== 'snapshots') return false
+      const stat = await fs.promises.lstat(file, { bigint: true })
+      if (!name) {
+        if (!stat.isDirectory()) throw new Error(strings().backup.errors.unreadable)
+        return true
+      }
+      const pattern = folder === 'blobs' ? /^[0-9a-f]{64}$/ : SNAPSHOT
+      if (!pattern.test(name)) return false
+      if (!stat.isFile()) throw new Error(strings().backup.errors.unreadable)
+      copied.push({ file, stat })
+      return true
+    },
+  })
+  return copied
+}
+
+async function removeCopiedBackups(source: string, copied: CopiedBackup[]) {
+  for (const { file, stat } of copied) {
+    const current = await fs.promises.lstat(file, { bigint: true })
+    if (current.dev === stat.dev && current.ino === stat.ino && current.ctimeNs === stat.ctimeNs)
+      await fs.promises.unlink(file)
+  }
+  for (const dir of [path.join(source, 'snapshots'), path.join(source, 'blobs'), source]) {
+    try {
+      await fs.promises.rmdir(dir)
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error && (error.code === 'ENOTEMPTY' || error.code === 'ENOENT')))
+        throw error
+    }
+  }
+}
+
 function storeOf(target: Pick<SavedTarget, 'provider' | 'connection'>, secret: string): BackupStore {
   const { connection } = target
   switch (connection.kind) {
@@ -388,16 +464,36 @@ function storeOf(target: Pick<SavedTarget, 'provider' | 'connection'>, secret: s
   }
 }
 
-async function readKeyFile(store: BackupStore): Promise<KeyFile | null> {
-  const text = await store.read(KEY_FILE)
-  if (!text) return null
+const hasSnapshots = async (store: BackupStore) => (await store.list('snapshots')).some((name) => SNAPSHOT.test(name))
+
+// WebDAV check() creates folders. This probe must stay read-only, even when access to the previous folder is denied.
+async function checkPreviousFolder(target: SavedTarget, secret: string) {
+  const folder = previousBackupFolder(target.provider, target.connection.folder)
+  if (!folder) return
+  const previous = storeOf({ provider: target.provider, connection: { ...target.connection, folder } }, secret)
+  let hasBackups: boolean
   try {
-    return KeyFile.parse(JSON.parse(text.toString('utf8')))
+    hasBackups = (await previous.read(KEY_FILE)) !== null || (await hasSnapshots(previous))
+  } catch (error) {
+    throw new Error(strings().backup.errors.cannotCheckPrevious(folder, messageOf(error)), { cause: error })
+  }
+  if (hasBackups) throw new Error(strings().backup.errors.previousFolder(folder))
+}
+
+async function readKeyFile(store: BackupStore, expected: KeyFile | null): Promise<KeyFile | null> {
+  const text = await store.read(KEY_FILE)
+  if (!text) {
+    if (await hasSnapshots(store)) throw new Error(strings().backup.errors.missingKey)
+    return null
+  }
+  let keyFile: KeyFile
+  try {
+    keyFile = KeyFile.parse(JSON.parse(text.toString('utf8')))
   } catch (error) {
     throw new Error(strings().backup.errors.unreadable, { cause: error })
   }
+  if (expected && keyFile.keyId !== expected.keyId) throw new Error(strings().backup.errors.otherKey)
+  return keyFile
 }
-
-const keyFileText = (keyFile: KeyFile) => Buffer.from(JSON.stringify(keyFile, null, 2))
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

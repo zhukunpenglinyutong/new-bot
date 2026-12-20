@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { mediaType } from '../shared/attachment'
+import { isPdf, mediaType } from '../shared/attachment'
 import type { Entry, HarnessEvent, LibraryFile, LibraryItem, LibrarySave, LibraryVersion } from '../shared/bridge'
 import { BYTES_PER_MB } from '../shared/limits'
 import { strings } from '../shared/strings'
@@ -34,7 +34,7 @@ export function libraryFile(workspace: Workspace, wanted: string) {
 export function readLibraryFile(workspace: Workspace, wanted: string): LibraryFile {
   const { absolute } = libraryFile(workspace, wanted)
   const { size, mtimeMs } = fs.statSync(absolute)
-  const data = size > LIBRARY_TEXT_MAX_BYTES ? null : fs.readFileSync(absolute)
+  const data = isPdf(absolute) || size > LIBRARY_TEXT_MAX_BYTES ? null : fs.readFileSync(absolute)
   return {
     path: path.relative(workspace.root, absolute),
     text: data === null ? null : textOf(data),

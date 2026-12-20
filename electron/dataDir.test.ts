@@ -4,11 +4,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createStore, type Store } from '../harness/store'
+import { DATA_LOCK_FILE, lockDataDir } from './homeLock'
 import {
   checkBackup,
   DATABASE_FILE,
   exportData,
   importData,
+  installationDir,
+  isInside,
   LIBRARY_DIR,
   moveData,
   moveOutOfApp,
@@ -23,7 +26,7 @@ let appDir: string
 let store: Store
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'))
-  appDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'install-')), 'Nengyong Bot')
+  appDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'install-')), 'New Bot')
   fs.mkdirSync(appDir)
   dataDir = resolveDataDir(home)
   store = createStore(path.join(dataDir, DATABASE_FILE))
@@ -36,12 +39,13 @@ const entriesIn = (dir: string) => createStore(path.join(dir, DATABASE_FILE)).hi
 
 it('keeps the data in data/ under the app home', () => {
   expect(dataDir).toBe(path.join(home, 'data'))
+  expect(fs.existsSync(path.join(dataDir, 'app.db'))).toBe(true)
 })
 
 it('exports a dated folder with the database and the library', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'export-'))
   const target = exportData(store, dataDir, parent, appDir, new Date('2026-11-18T23:05:00+08:00'))
-  expect(path.basename(target)).toBe('Nengyong Bot 备份 2026-11-18 2305')
+  expect(path.basename(target)).toBe('New Bot 备份 2026-11-18 2305')
   expect(entriesIn(target)).toMatchObject([{ text: '你好' }])
   expect(fs.existsSync(path.join(target, LIBRARY_DIR, '周报.md'))).toBe(true)
 })
@@ -63,9 +67,15 @@ it('imports a backup in place of the current data and keeps the current data nex
   expect(entriesIn(kept)).toHaveLength(2)
 })
 
-it('refuses to import a folder that holds no Nengyong Bot database', () => {
+it('refuses to import a folder that holds no New Bot database', () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'random-'))
-  expect(() => checkBackup(folder, dataDir)).toThrow('没有 Nengyong Bot 的数据')
+  expect(() => checkBackup(folder, dataDir)).toThrow('没有 New Bot 的数据')
+})
+
+it('refuses a backup that links to the live database instead of containing a copy', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'linked-'))
+  fs.symlinkSync(path.join(dataDir, DATABASE_FILE), path.join(folder, 'nengyongbot.db'))
+  expect(() => checkBackup(folder, dataDir)).toThrow('nengyongbot.db')
 })
 
 it('keeps the current data if the database disappears while the import is being confirmed', () => {
@@ -130,6 +140,42 @@ it('moves the data dir into the chosen folder and opens it there from then on', 
   expect(fs.existsSync(dataDir)).toBe(false)
 })
 
+it('moves a live data folder without copying its lock or dropping similarly named user files', () => {
+  const release = lockDataDir(dataDir)
+  const target = moveTarget(home, dataDir, appDir)
+  fs.writeFileSync(path.join(dataDir, LIBRARY_DIR, DATA_LOCK_FILE), 'keep')
+  fs.writeFileSync(path.join(dataDir, DATA_LOCK_FILE + '.notes'), 'keep')
+  moveData(store, home, dataDir, target)
+  release?.()
+  expect(fs.existsSync(path.join(target, DATA_LOCK_FILE))).toBe(false)
+  expect(fs.readFileSync(path.join(target, LIBRARY_DIR, DATA_LOCK_FILE), 'utf8')).toBe('keep')
+  expect(fs.readFileSync(path.join(target, DATA_LOCK_FILE + '.notes'), 'utf8')).toBe('keep')
+})
+
+it('does not import a lock from another data folder', () => {
+  const source = exportData(store, dataDir, home, appDir)
+  const release = lockDataDir(source)
+  fs.writeFileSync(path.join(source, LIBRARY_DIR, DATA_LOCK_FILE), 'keep')
+  importData(store, dataDir, source)
+  expect(fs.existsSync(path.join(dataDir, DATA_LOCK_FILE))).toBe(false)
+  expect(fs.readFileSync(path.join(dataDir, LIBRARY_DIR, DATA_LOCK_FILE), 'utf8')).toBe('keep')
+  expect(lockDataDir(source)).toBeNull()
+  release?.()
+})
+
+it('refuses a conflicting lock name in a backup instead of dropping a user file', () => {
+  const source = exportData(store, dataDir, home, appDir)
+  fs.writeFileSync(path.join(source, DATA_LOCK_FILE), 'user data')
+  expect(() => importData(store, dataDir, source)).toThrow(DATA_LOCK_FILE)
+  expect(fs.readFileSync(path.join(source, DATA_LOCK_FILE), 'utf8')).toBe('user data')
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+})
+
+it('recognizes child names beginning with two dots without accepting siblings', () => {
+  expect(isInside(path.join(home, '..backups'), home)).toBe(true)
+  expect(isInside(path.join(home, '..', 'backups'), home)).toBe(false)
+})
+
 it('refuses to move the data dir into itself', () => {
   expect(() => moveTarget(path.join(dataDir, LIBRARY_DIR), dataDir, appDir)).toThrow('当前数据目录里面')
 })
@@ -143,9 +189,9 @@ it('refuses to export a backup into the app folder', () => {
 })
 
 it('moves a data dir inside the app folder next to it and opens it there from then on', () => {
-  const inside = path.join(appDir, 'Nengyong Bot 数据')
+  const inside = path.join(appDir, 'New Bot 数据')
   moveData(store, home, dataDir, inside)
-  const outside = path.join(path.dirname(appDir), 'Nengyong Bot 数据')
+  const outside = path.join(path.dirname(appDir), 'New Bot 数据')
   expect(moveOutOfApp(home, inside, appDir)).toBe(outside)
   expect(resolveDataDir(home)).toBe(outside)
   expect(entriesIn(outside)).toMatchObject([{ text: '你好' }])
@@ -157,10 +203,154 @@ it('leaves a data dir outside the app folder where it is', () => {
   expect(resolveDataDir(home)).toBe(dataDir)
 })
 
+it('treats the entire macOS application bundle as the install folder', () => {
+  const bundle = path.join(appDir, 'New Bot.app')
+  const resources = path.join(bundle, 'Contents', 'Resources')
+  fs.mkdirSync(resources, { recursive: true })
+  const installation = installationDir(path.join(bundle, 'Contents', 'MacOS', 'New Bot'))
+  expect(installation).toBe(bundle)
+  expect(() => moveTarget(resources, dataDir, installation)).toThrow('安装目录')
+  expect(() => moveOutOfApp(home, path.join(bundle, 'Contents'), installation)).toThrow('安装目录')
+  const ordinary = path.join(appDir, 'Contents', 'MacOS')
+  expect(installationDir(path.join(ordinary, 'tool'))).toBe(ordinary)
+})
+
+it.each(['Nengyong Bot.exe', 'Uninstall Nengyong Bot.exe'])(
+  'protects the old Windows install folder when NSIS nested the new app beside %s',
+  (evidence) => {
+    const previous = path.join(appDir, 'Nengyong Bot')
+    const current = path.join(previous, 'New Bot')
+    const exe = path.join(current, 'New Bot.exe')
+    fs.mkdirSync(current, { recursive: true })
+    expect(installationDir(exe)).toBe(current)
+    fs.writeFileSync(path.join(previous, evidence), '')
+    expect(installationDir(exe)).toBe(previous)
+    fs.writeFileSync(exe, 'keep')
+    expect(() => moveOutOfApp(home, current, previous)).toThrow('安装目录')
+    const inside = path.join(previous, 'old user data')
+    moveData(store, home, dataDir, inside)
+    const outside = moveOutOfApp(home, inside, installationDir(exe))
+    expect(outside).toBe(path.join(appDir, 'New Bot 数据'))
+    expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
+  },
+)
+
+it('does not broaden the Windows install folder for unrelated files or symlinks', () => {
+  const current = path.join(appDir, 'New Bot')
+  const exe = path.join(current, 'New Bot.exe')
+  fs.mkdirSync(current)
+  fs.writeFileSync(path.join(appDir, 'Nengyong Bot.exe'), '')
+  expect(installationDir(exe)).toBe(current)
+  const previous = path.join(appDir, 'Nengyong Bot')
+  fs.mkdirSync(previous)
+  fs.symlinkSync(path.join(appDir, 'Nengyong Bot.exe'), path.join(previous, 'Nengyong Bot.exe'))
+  expect(installationDir(path.join(previous, 'New Bot', 'New Bot.exe'))).toBe(path.join(previous, 'New Bot'))
+})
+
+it('rescues data reached through an external alias without removing the linked folder', () => {
+  const inside = path.join(appDir, 'data')
+  moveData(store, home, dataDir, inside)
+  const alias = path.join(home, 'alias')
+  fs.symlinkSync(inside, alias, 'junction')
+  fs.writeFileSync(path.join(home, 'data-dir.txt'), alias)
+  const outside = moveOutOfApp(home, alias, appDir)
+  expect(outside).toBe(path.join(path.dirname(appDir), 'New Bot 数据'))
+  expect(resolveDataDir(home)).toBe(outside)
+  expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
+  expect(entriesIn(alias)).toMatchObject([{ text: '你好' }])
+})
+
+it('keeps external data intact when the app folder contains a link to it', () => {
+  const inside = path.join(appDir, 'link')
+  store.close()
+  fs.symlinkSync(dataDir, inside, 'junction')
+  fs.writeFileSync(path.join(home, 'data-dir.txt'), inside)
+  expect(moveOutOfApp(home, inside, appDir)).toBe(path.join(path.dirname(appDir), 'New Bot 数据'))
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+  expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
+})
+
+it('never moves the installation itself or a parent directory via a link', () => {
+  fs.writeFileSync(path.join(appDir, 'New Bot.exe'), 'keep')
+  const alias = path.join(appDir, 'link')
+  fs.symlinkSync(path.dirname(appDir), alias, 'junction')
+  expect(() => moveOutOfApp(home, alias, appDir)).toThrow('安装目录')
+  expect(() => moveOutOfApp(home, appDir, appDir)).toThrow('安装目录')
+  expect(moveOutOfApp(home, path.dirname(appDir), appDir)).toBeNull()
+  expect(fs.readFileSync(path.join(appDir, 'New Bot.exe'), 'utf8')).toBe('keep')
+  expect(resolveDataDir(home)).toBe(dataDir)
+})
+
 it('refuses to move onto a folder that already exists', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'move-'))
   fs.mkdirSync(moveTarget(parent, dataDir, appDir))
   expect(() => moveTarget(parent, dataDir, appDir)).toThrow('已有同名的文件夹')
+})
+
+it('leaves a folder created while the move was being confirmed completely untouched', () => {
+  const target = moveTarget(home, dataDir, appDir)
+  fs.mkdirSync(target)
+  fs.mkdirSync(path.join(target, DATABASE_FILE))
+  fs.writeFileSync(path.join(target, 'other.txt'), 'keep')
+  expect(() => moveData(store, home, dataDir, target)).toThrow('已有同名的文件夹')
+  expect(fs.readFileSync(path.join(target, 'other.txt'), 'utf8')).toBe('keep')
+  expect(fs.readdirSync(target).sort()).toEqual([DATABASE_FILE, 'other.txt'])
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+})
+
+it('never overwrites a destination that appeared while exporting', () => {
+  const now = new Date('2026-11-18T23:05:00+08:00')
+  const target = path.join(home, 'New Bot 备份 2026-11-18 2305')
+  const backup = store.backupTo
+  vi.spyOn(store, 'backupTo').mockImplementationOnce((file) => {
+    fs.mkdirSync(target, { recursive: true })
+    fs.writeFileSync(path.join(target, DATABASE_FILE), 'keep')
+    backup(file)
+  })
+  expect(() => exportData(store, dataDir, home, appDir, now)).toThrow('已有同名的备份')
+  expect(fs.readFileSync(path.join(target, DATABASE_FILE), 'utf8')).toBe('keep')
+  expect(fs.readdirSync(home).sort()).toEqual([path.basename(target), 'data'])
+})
+
+it('rejects moving or exporting through a link inside the data or install folder', () => {
+  const library = path.join(home, 'library-link')
+  const application = path.join(home, 'app-link')
+  fs.symlinkSync(path.join(dataDir, LIBRARY_DIR), library, 'junction')
+  fs.symlinkSync(appDir, application, 'junction')
+  expect(() => moveTarget(library, dataDir, appDir)).toThrow('当前数据目录')
+  expect(() => moveTarget(application, dataDir, appDir)).toThrow('安装目录')
+  expect(() => exportData(store, dataDir, application, appDir)).toThrow('安装目录')
+  expect(() => exportData(store, dataDir, library, appDir)).toThrow('当前数据目录')
+})
+
+it('rechecks the physical parent when a link changes after confirmation', () => {
+  const link = path.join(home, 'destination')
+  fs.symlinkSync(path.dirname(appDir), link, 'junction')
+  const target = moveTarget(link, dataDir, appDir)
+  fs.unlinkSync(link)
+  fs.symlinkSync(path.join(dataDir, LIBRARY_DIR), link, 'junction')
+  expect(() => moveData(store, home, dataDir, target)).toThrow('当前数据目录')
+  expect(resolveDataDir(home)).toBe(dataDir)
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+})
+
+it('does not truncate an existing location when a disk fills while saving the new one', () => {
+  const target = moveTarget(home, dataDir, appDir)
+  const pointer = path.join(home, 'data-dir.txt')
+  fs.writeFileSync(pointer, dataDir)
+  const write = fs.writeFileSync
+  const failure = vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((file, _contents, options) => {
+    write(file, '', options)
+    throw new Error('ENOSPC')
+  })
+  try {
+    expect(() => moveData(store, home, dataDir, target)).toThrow('ENOSPC')
+  } finally {
+    failure.mockRestore()
+  }
+  expect(resolveDataDir(home)).toBe(dataDir)
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+  expect(fs.readdirSync(home).sort()).toEqual(['data', 'data-dir.txt'])
 })
 
 it('refuses to start on a moved data dir that is gone, instead of creating an empty one', () => {
@@ -171,14 +361,21 @@ it('refuses to start on a moved data dir that is gone, instead of creating an em
   expect(fs.existsSync(target)).toBe(false)
 })
 
-it('imports a folder an older Super Bot version used, with the writes still in its -wal', () => {
+it('does not fall back to a fresh database if the data directory pointer is a dangling link', () => {
+  fs.symlinkSync(path.join(home, 'disconnected'), path.join(home, 'data-dir.txt'))
+  expect(() => resolveDataDir(home)).toThrow('data-dir.txt')
+})
+
+it.each(['nengyongbot.db', 'superbot.db'])('imports %s with the writes still in its own -wal', (name) => {
   store.append('chief', { kind: 'user', text: '还在 -wal 里' })
   const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-'))
   for (const suffix of ['', '-wal', '-shm']) {
-    fs.copyFileSync(path.join(dataDir, DATABASE_FILE + suffix), path.join(legacy, `superbot.db${suffix}`))
+    fs.copyFileSync(path.join(dataDir, DATABASE_FILE + suffix), path.join(legacy, name + suffix))
   }
   checkBackup(legacy, dataDir)
   importData(store, dataDir, legacy)
+  expect(fs.existsSync(path.join(legacy, name))).toBe(true)
+  expect(fs.existsSync(path.join(dataDir, name))).toBe(false)
   expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }, { text: '还在 -wal 里' }])
 })
 
@@ -190,10 +387,70 @@ it('leaves an older -wal alone when the imported folder already holds the new da
   expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
 })
 
-it('imports a backup an older Super Bot version exported', () => {
+it('does not replay an orphaned app.db WAL onto an imported older database', () => {
+  const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
+  fs.renameSync(path.join(backup, DATABASE_FILE), path.join(backup, 'nengyongbot.db'))
+  store.append('chief', { kind: 'user', text: 'not part of the export' })
+  for (const suffix of ['-wal', '-shm']) {
+    fs.copyFileSync(path.join(dataDir, DATABASE_FILE + suffix), path.join(backup, 'app.db' + suffix))
+  }
+  importData(store, dataDir, backup)
+  expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+  expect(fs.existsSync(path.join(backup, 'app.db-wal'))).toBe(true)
+})
+
+it('ignores a newer orphaned log when restoring an older Super Bot export', () => {
   const backup = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'export-')), appDir)
   fs.renameSync(path.join(backup, DATABASE_FILE), path.join(backup, 'superbot.db'))
+  fs.writeFileSync(path.join(backup, 'nengyongbot.db-wal'), 'unrelated log')
   checkBackup(backup, dataDir)
   importData(store, dataDir, backup)
   expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
+})
+
+it('refuses an ambiguous pair of live databases before replacing any data', () => {
+  const source = exportData(store, dataDir, fs.mkdtempSync(path.join(os.tmpdir(), 'two-databases-')), appDir)
+  fs.copyFileSync(path.join(source, DATABASE_FILE), path.join(source, 'nengyongbot.db'))
+  expect(() => checkBackup(source, dataDir)).toThrow('app.db')
+  expect(store.history('chief')).toHaveLength(1)
+})
+
+it('does not replace a reserved import archive even when the folder is empty', () => {
+  const now = new Date('2026-11-18T23:05:00+08:00')
+  const backup = exportData(store, dataDir, home, appDir, now)
+  const kept = dataDir + '.before-import-2026-11-18 2305'
+  fs.mkdirSync(kept)
+  expect(() => importData(store, dataDir, backup, now)).toThrow(kept)
+  expect(fs.readdirSync(kept)).toEqual([])
+  expect(entriesIn(dataDir)).toHaveLength(1)
+})
+
+it('rechecks a backup replaced with a link to the live data during confirmation', () => {
+  const backup = exportData(store, dataDir, home, appDir)
+  checkBackup(backup, dataDir)
+  fs.renameSync(backup, backup + '.moved')
+  fs.symlinkSync(dataDir, backup, 'junction')
+  expect(() => importData(store, dataDir, backup)).toThrow('不能导入')
+  expect(entriesIn(dataDir)).toHaveLength(1)
+})
+
+it('uses the published path even if deleting the old database succeeds but removing its folder fails', () => {
+  const inside = path.join(appDir, 'data')
+  moveData(store, home, dataDir, inside)
+  const remove = fs.rmSync
+  vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+    if (String(file) === fs.realpathSync.native(inside)) {
+      fs.unlinkSync(path.join(inside, DATABASE_FILE))
+      throw new Error('EBUSY')
+    }
+    remove(file, options)
+  })
+  try {
+    const target = moveOutOfApp(home, inside, appDir)
+    expect(target).toBe(resolveDataDir(home))
+    expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
+    expect(fs.existsSync(path.join(inside, DATABASE_FILE))).toBe(false)
+  } finally {
+    vi.restoreAllMocks()
+  }
 })

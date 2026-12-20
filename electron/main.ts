@@ -4,28 +4,30 @@ import { scheduleRoutines } from '../harness/routines'
 import { createStore, type Store } from '../harness/store'
 import type { Workspace } from '../harness/workspace'
 import type { HarnessEvent } from '../shared/bridge'
-import { setLanguage } from '../shared/language'
+import { APP_ID, APP_NAME } from '../shared/appIdentity'
+import { isPdf } from '../shared/attachment'
 import { strings } from '../shared/strings'
-import { appHome, DATABASE_FILE, LIBRARY_DIR, moveOutOfApp, resolveDataDir } from './dataDir'
+import { DATABASE_FILE, installationDir, LIBRARY_DIR, moveOutOfApp } from './dataDir'
 import { createBackups } from './backups'
 import { createDataDirHandlers } from './dataDirHandlers'
 import { createHandlers, type Handler } from './handlers'
-import { lockHome } from './homeLock'
-import { savedLanguage } from './language'
+import { configureProfile, loadPage, startup, warnIfPreviousRunning } from './startup'
+import { offerPreviousCleanup } from './upgradePrompt'
 import { createLanAccess, type LanAccess } from './lanAccess'
-import { imageResponse, miniAppResponse } from './libraryResponses'
+import { imageResponse, miniAppResponse, pdfResponse } from './libraryResponses'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
-const ATTACHMENT_SCHEME = 'nengyongbot-attachment' // preload.ts builds the URLs
-const MINI_APP_SCHEME = 'nengyongbot-app' // preload.ts builds the URLs
+const ATTACHMENT_SCHEME = 'new-bot-attachment' // preload.ts builds the URLs
+const MINI_APP_SCHEME = 'new-bot-app' // preload.ts builds the URLs
 // set by scripts/dev.mjs, which starts Electron again when it exits with this code
-const DEV_RESTART_CODE = process.env.NENGYONGBOT_DEV_RESTART_CODE
-const APP_DIR = path.dirname(app.getPath('exe')) // the folder the installer owns
+const DEV_RESTART_CODE = process.env.NEW_BOT_DEV_RESTART_CODE
+const APP_DIR = installationDir(app.getPath('exe'))
 
 // the installed app holds the profile's localStorage lock while it runs; a dev app sharing it silently keeps localStorage in memory
-if (DEV_URL) app.setPath('userData', `${app.getPath('userData')}-dev`)
+configureProfile(Boolean(DEV_URL))
 // a second copy in the same profile hands over to the running one; one with another profile needs lockHome, taken below
-if (!app.requestSingleInstanceLock()) app.exit(0)
+if (app.requestSingleInstanceLock()) void app.whenReady().then(start)
+else void warnIfPreviousRunning().finally(() => app.exit(0))
 
 let win: BrowserWindow | null = null
 let tray: Tray | null = null // an unreferenced Tray is garbage-collected and its icon disappears
@@ -35,7 +37,7 @@ let releaseHome: (() => void) | null = null
 let stopTasks: (() => void) | null = null
 
 const emit = (event: HarnessEvent) => {
-  win?.webContents.send('nengyongbot:event', event)
+  win?.webContents.send('app:event', event)
   lan?.broadcast(event)
 }
 
@@ -51,12 +53,12 @@ function restart() {
   app.exit(0)
 }
 
-function registerIpc(home: string, dataDir: string, store: Store) {
+function registerIpc(home: string, dataDir: string, store: Store, previousLibrary?: string) {
   const onLanguageChange = () => {
     buildMenu(dataDir)
     tray?.setContextMenu(trayMenu())
   }
-  const core = createHandlers({ home, dataDir, store, emit, window: () => win, onLanguageChange })
+  const core = createHandlers({ home, dataDir, previousLibrary, store, emit, window: () => win, onLanguageChange })
   stopTasks = core.harness.stopAllTasks
   const access = createLanAccess({
     home,
@@ -76,7 +78,7 @@ function registerIpc(home: string, dataDir: string, store: Store) {
     ...backups.handlers,
   }
   for (const [name, handle] of Object.entries(handlers))
-    ipcMain.handle(`nengyongbot:${name}`, (_e, ...args: unknown[]) => handle(...args))
+    ipcMain.handle(`app:${name}`, (_e, ...args: unknown[]) => handle(...args))
   serveAttachments(core.workspace)
   serveMiniApps(store, core.workspace)
   scheduleRoutines(store, emit, core.harness.startRoutine)
@@ -86,27 +88,32 @@ function registerIpc(home: string, dataDir: string, store: Store) {
 }
 
 function serveAttachments(workspace: Workspace) {
-  protocol.handle(ATTACHMENT_SCHEME, (request) => imageResponse(workspace, new URL(request.url).pathname.slice(1)))
+  protocol.handle(ATTACHMENT_SCHEME, (request) => {
+    const file = new URL(request.url).pathname.slice(1)
+    return isPdf(file) ? pdfResponse(workspace, file) : imageResponse(workspace, file)
+  })
 }
 
-// nengyongbot-app://page/<botId>/<miniAppId>/<version>
+// new-bot-app://page/<botId>/<miniAppId>/<version>
 function serveMiniApps(store: Store, workspace: Workspace) {
   protocol.handle(MINI_APP_SCHEME, (request) =>
     miniAppResponse(store, workspace, new URL(request.url).pathname.slice(1)),
   )
 }
 
-function moveDataOutOfApp(home: string) {
-  const dataDir = resolveDataDir(home)
+function moveDataOutOfApp(home: string, dataDir: string) {
+  let target: string | null
   try {
-    const target = moveOutOfApp(home, dataDir, APP_DIR)
-    if (target === null) return
-    const { title, detail } = strings().main.dataLeftApp
-    dialog.showMessageBoxSync({ type: 'info', message: title, detail: detail(dataDir, target) })
+    target = moveOutOfApp(home, dataDir, APP_DIR)
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     dialog.showErrorBox(strings().main.dataInApp.title, strings().main.dataInApp.detail(dataDir, reason))
+    return false
   }
+  if (target === null) return false
+  const { title, detail } = strings().main.dataLeftApp
+  dialog.showMessageBoxSync({ type: 'info', message: title, detail: detail(dataDir, target) })
+  return true
 }
 
 function buildMenu(dataDir: string) {
@@ -138,7 +145,7 @@ function buildMenu(dataDir: string) {
 // a name ending in Template makes macOS tint it for a light or dark menu bar; electron-builder.yml packs build/tray*
 function createTray() {
   tray = new Tray(path.join(__dirname, '../build', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'))
-  tray.setToolTip('Nengyong Bot')
+  tray.setToolTip(APP_NAME)
   tray.setContextMenu(trayMenu())
   tray.on('click', showWindow)
 }
@@ -162,7 +169,17 @@ const openOutside = (url: string) => {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url)
 }
 
-function createWindow() {
+// Chromium's PDF viewer opens the document stream in a child frame on its own extension origin.
+const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/'
+
+function isPdfNavigation({ url, frame, initiator }: Electron.WebContentsWillFrameNavigateEventParams) {
+  if (!initiator || initiator !== frame?.parent) return false
+  if (initiator === win?.webContents.mainFrame)
+    return url.startsWith(`${ATTACHMENT_SCHEME}://library/`) && isPdf(new URL(url).pathname)
+  return initiator.url === `${PDF_VIEWER}index.html` && url.startsWith(PDF_VIEWER)
+}
+
+function createWindow(hasMigrated = false) {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -198,7 +215,7 @@ function createWindow() {
   // a mini app's page stays its own: a link in it opens in the browser instead of replacing it. Any other frame (a
   // library page previewed from srcdoc) just stays put: its script could otherwise open the browser unasked, again and again
   win.webContents.on('will-frame-navigate', (e) => {
-    if (e.isMainFrame || e.url.startsWith(`${MINI_APP_SCHEME}:`)) return
+    if (e.isMainFrame || e.url.startsWith(`${MINI_APP_SCHEME}:`) || isPdfNavigation(e)) return
     e.preventDefault()
     if (e.frame?.url.startsWith(`${MINI_APP_SCHEME}:`)) openOutside(e.url)
   })
@@ -208,8 +225,8 @@ function createWindow() {
     e.preventDefault()
     openOutside(url)
   })
-  if (DEV_URL) void win.loadURL(DEV_URL)
-  else void win.loadFile(path.join(__dirname, '../dist/index.html'))
+  void loadPage(win, hasMigrated ? 'migrated' : '')
+  return win
 }
 
 protocol.registerSchemesAsPrivileged([
@@ -217,45 +234,35 @@ protocol.registerSchemesAsPrivileged([
   { scheme: MINI_APP_SCHEME, privileges: { standard: true, secure: true } },
 ])
 
-app.whenReady().then(() => {
-  app.setAppUserModelId('com.nengyongbot.app')
-  const home = appHome()
-  setLanguage(savedLanguage(home, app.getPreferredSystemLanguages()[0] ?? app.getLocale()))
-  try {
-    releaseHome = lockHome(home)
-  } catch (error) {
-    dialog.showErrorBox(strings().main.cannotOpenData, error instanceof Error ? error.message : String(error))
-    return app.exit(1)
-  }
-  if (!releaseHome) {
-    dialog.showErrorBox(strings().main.homeInUse.title, strings().main.homeInUse.detail(home))
-    return app.exit(0)
-  }
+async function start() {
+  app.setAppUserModelId(APP_ID)
+  const ready = await startup()
+  if (!ready) return app.exit(0)
+  const { home, dataDir, previousLibrary, hasMigrated } = ready
+  releaseHome = ready.release
   app.on('quit', releaseHome)
-  let dataDir: string
-  let store: Store
   try {
-    moveDataOutOfApp(home)
-    dataDir = resolveDataDir(home)
-    store = createStore(path.join(dataDir, DATABASE_FILE))
+    if (moveDataOutOfApp(home, dataDir)) return restart()
+    const store = createStore(path.join(dataDir, DATABASE_FILE))
+    // Only frames inside the window can request permissions, including sandboxed mini apps.
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback, details) =>
+      callback(details.isMainFrame),
+    )
+    session.defaultSession.setPermissionCheckHandler((_contents, _permission, _origin, details) => details.isMainFrame)
+    registerIpc(home, dataDir, store, previousLibrary)
   } catch (error) {
     // nothing is opened on an unreadable database: an empty start would look like lost data
     dialog.showErrorBox(strings().main.cannotOpenData, error instanceof Error ? error.message : String(error))
     releaseHome()
     return app.exit(1)
   }
-  // Electron grants every permission unless told otherwise; the only frames inside the window are mini apps' pages
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback, details) =>
-    callback(details.isMainFrame),
-  )
-  session.defaultSession.setPermissionCheckHandler((_contents, _permission, _origin, details) => details.isMainFrame)
-  registerIpc(home, dataDir, store)
   buildMenu(dataDir)
-  createWindow()
+  const window = createWindow(hasMigrated)
+  window.once('show', () => void offerPreviousCleanup(window, home))
   createTray()
   app.on('activate', showWindow)
   app.on('second-instance', showWindow)
-})
+}
 
 app.on('before-quit', () => {
   isQuitting = true

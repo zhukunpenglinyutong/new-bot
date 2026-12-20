@@ -1,3 +1,4 @@
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
 import type { Strings } from '../../strings'
 
 const REGIONS: Record<string, string> = {
@@ -20,12 +21,12 @@ const REGIONS: Record<string, string> = {
 }
 
 export const backup: Strings['backup'] = {
-  folderName: 'Nengyong Bot Backups',
+  folderName: `${APP_NAME} Backups`,
   errors: {
     unreadable: 'Cannot read the backup: it may be incomplete, or sealed with another backup password',
     wrongPassword: 'Wrong backup password',
     insideData: 'Cannot go inside the data folder: whatever happens to the data would take the backups too',
-    insideApp: 'Cannot go inside the Nengyong Bot install folder: uninstalling deletes everything in it',
+    insideApp: `Cannot go inside the ${APP_NAME} install folder: uninstalling deletes everything in it`,
     insideBackups: 'Cannot go inside the current backup folder',
     folderExists: (target) => `A folder with that name already exists: ${target}`,
     moveFailed: (reason) => `Moving failed; the backups are where they were: ${reason}`,
@@ -33,6 +34,12 @@ export const backup: Strings['backup'] = {
     noDataKey: 'This computer has no backup password: connect this place again under Add cloud backup',
     otherKey:
       'This folder already holds backups sealed with another backup password. Pick another folder, or restore from them first',
+    previousFolder: (folder) =>
+      `Found earlier backups. Set the folder to “${folder}” and reconnect. Use your original backup password if asked. To keep backups separate, choose another folder.`,
+    cannotCheckPrevious: (folder, reason) =>
+      `Could not check the previous backup folder “${folder}”. ${reason}. Check read access or choose another folder and reconnect.`,
+    missingKey:
+      'This folder has backups but no key.json. Recover this file from the original computer or cloud version history first.',
     noKeychain: "This computer's keychain is unavailable, so cloud passwords cannot be saved",
     unknownTarget: 'No such backup place',
     noSecret: 'Fill in the password or secret',
@@ -47,7 +54,7 @@ export const backup: Strings['backup'] = {
     noNewFolder: (names) =>
       names.length === 0
         ? 'No new folder can be made at this level; put it inside a folder that is already there'
-        : `No new folder can be made at this level; put it inside one that is already there, as "folder/NengyongBot". There are: ${names.join(', ')}`,
+        : `No new folder can be made at this level; put it inside one that is already there, as "folder/${APP_SLUG}". There are: ${names.join(', ')}`,
     notWebdav:
       "This address isn't WebDAV: use the address and port shown in the NAS's WebDAV settings, not the one of its web admin page",
     full: 'Out of space',

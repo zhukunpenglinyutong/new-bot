@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 // a tool not listed shows by its name
 const VERBS: Record<string, string> = {
   read_file: '读',
@@ -15,10 +17,11 @@ const VERBS: Record<string, string> = {
 }
 
 export const task = {
-  self: 'Nengyong Bot', // who works on a task that hands nothing to a coding agent
+  self: APP_NAME, // who works on a task that hands nothing to a coding agent
   back: '近况',
   others: '这个 Bot 正在跑的任务',
   open: (title: string) => `查看任务 ${title}`,
+  stop: (title: string) => `停下任务 ${title}`,
   phase: {
     waiting: '排队中',
     running: '进行中',
@@ -105,6 +108,27 @@ export const task = {
     session: (id: string) => `会话 ${id}`,
     ended: '结束',
     goOn: (at: string, title: string) => `${at} 接着做：${title}`,
+  },
+  amendments: {
+    edit: '改要求',
+    review: '已核对',
+    replaceDraft: '填入聊天',
+    recover: (title: string, id: string, text: string) =>
+      `请先查看「${title}」的原委托 ${id}#1，核对已做过的操作，再按未送达的要求继续。\n${text}`,
+    replaced: '任务要求已更新，此更正已失效。',
+    ended: '任务已结束。可以把这段要求带回聊天，确认后再发。',
+    label: '新要求',
+    placeholder: '这项任务接下来要怎么做？',
+    hint: '任务下一步会读到。已经启动的命令会继续运行。',
+    send: '发送更正',
+    parties: (from: string, to: string, at: string) => `${from} 发起 · ${to} 执行 · ${at}`,
+    confirm: '确认更正',
+    stop: '确认停下',
+    stopHint: '已写入的文件会保留。',
+    pending: '等待送达',
+    delivered: '已送达任务',
+    missed: '未送达',
+    desktop: '请在电脑上确认更正。',
   },
   footer: {
     deadline: (at: string) => `最晚 ${at} 停下`,

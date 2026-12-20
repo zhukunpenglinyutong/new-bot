@@ -1,19 +1,19 @@
 {
-  "name": "nengyong-bot",
+  "name": "new-bot",
   "private": true,
-  "version": "1.0.0-beta.8",
+  "version": "1.0.0",
   "description": "A team of AI assistants on your desktop: the main bot takes the work and hands it out, every other bot owns one job",
   "author": {
     "name": "Zhu Kunpeng",
     "url": "https://github.com/zhukunpenglinyutong"
   },
-  "homepage": "https://github.com/zhukunpenglinyutong/nengyong-bot#readme",
+  "homepage": "https://github.com/zhukunpenglinyutong/new-bot#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zhukunpenglinyutong/nengyong-bot.git"
+    "url": "git+https://github.com/zhukunpenglinyutong/new-bot.git"
   },
   "bugs": {
-    "url": "https://github.com/zhukunpenglinyutong/nengyong-bot/issues"
+    "url": "https://github.com/zhukunpenglinyutong/new-bot/issues"
   },
   "license": "MIT",
   "type": "module",

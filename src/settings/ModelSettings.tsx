@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import {
   type AccountUse,
   type AccountView,
@@ -21,7 +21,7 @@ import { usesOf } from './usesOf'
 import { strings } from '../../shared/strings'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'listModels' | 'setChatModel' | 'setSearchAccount' | 'saveAccount' | 'removeAccount'>
+  bridge: Pick<AppBridge, 'listModels' | 'setChatModel' | 'setSearchAccount' | 'saveAccount' | 'removeAccount'>
   services: ModelServicesView
   onServicesChange: (services: ModelServicesView) => void
 }

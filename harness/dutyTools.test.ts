@@ -10,7 +10,7 @@ import { createStore, type Store } from './store'
 let store: Store
 
 beforeEach(() => {
-  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'duty-tools-')), 'data', 'nengyongbot.db'))
+  store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'duty-tools-')), 'data', 'app.db'))
   store.syncRoster([{ id: 'writer', name: '公众号运营' }])
   vi.setSystemTime(new Date('2026-12-07T12:00:00+08:00'))
   return () => vi.useRealTimers()

@@ -1,4 +1,8 @@
 import { strings } from '../../shared/strings'
+import dutyDraft from './releases/1.0.0/duty-draft.webp'
+import miniAppLibrary from './releases/1.0.0/mini-app-library.webp'
+import taskAmendment from './releases/1.0.0/task-amendment.webp'
+import unchangedReports from './releases/1.0.0/unchanged-reports.webp'
 import desk from './releases/1.0.0-beta.1/desk.webp'
 import deskStill from './releases/1.0.0-beta.1/desk-still.webp'
 import flow from './releases/1.0.0-beta.1/flow.webp'
@@ -47,6 +51,17 @@ const words = strings().releases
 
 /** Newest first; the first one is the version running now. */
 export const RELEASES: Release[] = [
+  {
+    version: '1.0.0',
+    date: '2026-12-20',
+    ...words.versions['1.0.0'],
+    highlights: [
+      image(words.highlights.taskAmendment, taskAmendment),
+      image(words.highlights.unchangedReports, unchangedReports),
+      image(words.highlights.dutyDraft, dutyDraft),
+      image(words.highlights.miniAppLibrary, miniAppLibrary),
+    ],
+  },
   {
     version: '1.0.0-beta.8',
     date: '2026-12-12',

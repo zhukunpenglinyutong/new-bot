@@ -1,9 +1,8 @@
 import { strings } from '../../shared/strings'
 import appIcon from '../appIcon.webp'
 
-/** Nengyong Key: a placeholder until the service at api.nengyongbot.com opens; it says how it will work. */
-export function NengyongKeySettings() {
-  const words = strings().settings.nengyongKey
+export function HostedKeySettings() {
+  const words = strings().settings.hostedKey
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-10 pt-20 pb-8">
       <div className="w-full max-w-[440px]">
@@ -12,7 +11,7 @@ export function NengyongKeySettings() {
           className="flex items-center justify-center gap-2.5 text-xl font-semibold tracking-tight"
         >
           <img src={appIcon} alt="" className="size-10" />
-          {strings().settings.dialog.pages.nengyongKey}
+          {strings().settings.dialog.pages.hostedKey}
         </h2>
         <p className="mt-1.5 text-center text-sm text-muted">{words.intro}</p>
         <p className="mx-auto mt-4 w-fit rounded-full bg-bubble px-3 py-1 text-xs text-soft">{words.comingSoon}</p>

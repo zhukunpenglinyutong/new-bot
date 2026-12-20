@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { type FormEvent, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import {
   ACCOUNT_NAME_MAX,
   type AccountUse,
@@ -23,7 +23,7 @@ interface Props {
   account: AccountView | null // null: connecting a new one
   services: ModelServicesView
   use: AccountUse | null // what it is being connected for
-  bridge: Pick<NengyongBotBridge, 'saveAccount' | 'removeAccount'>
+  bridge: Pick<AppBridge, 'saveAccount' | 'removeAccount'>
   onBack: (() => void) | null // back to the list it was picked from
   onDone: (services: ModelServicesView) => void
   onClose: () => void

@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { isBeingChanged, type MiniApp } from '../../shared/miniApp'
 import type { Thread } from '../harnessState'
 import { useNow } from '../ui/useNow'
@@ -12,7 +12,7 @@ const PHASE_REFRESH_MS = 15_000 // "4 分钟后挂起" ages, and a minimized pag
 interface Props {
   runs: Runs
   dispatch: (event: RunEvent) => void
-  bridge: NengyongBotBridge
+  bridge: AppBridge
   threadOf: (botId: string) => Thread
   botName: (botId: string) => string
   onEditInChat: (run: Run, app: MiniApp) => void

@@ -3,13 +3,14 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { type Bot, MAIN_BOT_ID, type NewBot } from '../shared/bot'
-import { Entry, type Preview, TaskResult } from '../shared/bridge'
-import { chatOffer, pendingDecisions } from '../shared/decisions'
+import { Entry, type Preview, type ReportReview, TaskResult, UserInput } from '../shared/bridge'
+import { chatOffer, checkDutyVersion, pendingDecisions } from '../shared/decisions'
 import { dutyOf } from '../shared/duty'
 import { strings } from '../shared/strings'
 import { SidebarState } from '../shared/sidebar'
 import { TaskProcess } from '../shared/taskProcess'
 import { checkVersion, migrate } from './migrations'
+import { chatHistory } from './chatHistory'
 import { createChatSearch } from './chatSearch'
 import { type BotBrain, type EntryInput, HarnessState, Task, type UsageCall, UsageRun } from './types'
 
@@ -61,7 +62,11 @@ export function createStore(file: string) {
   // case, not and: sqlite may evaluate json_extract first, and it throws on a hand-edited row that is not JSON
   // a user's save of a library file is noted in the chat without its text, which only the version history reads
   const readHistory = db.prepare(
-    `select case when json_valid(data) then case when json_extract(data, '$.kind') = 'file-edit' then json_remove(data, '$.content') else data end else data end as data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') <> 'tool' or json_extract(data, '$.name') in ('save_flow', 'install_skill', 'propose_duty', 'ask_user') end order by seq`,
+    `select case when json_valid(data) then case when json_extract(data, '$.kind') = 'file-edit' then json_remove(data, '$.content') else data end else data end as data
+     from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then
+       json_extract(data, '$.kind') <> 'tool' or json_extract(data, '$.name') in
+         ('save_flow', 'install_skill', 'propose_duty', 'ask_user', 'start_task', 'stop_task', 'amend_task')
+     end order by seq`,
   )
   const readLastEntryAt = db.prepare(
     `select json_extract(data, '$.at') as at from entries where transcript_id = ? and ${NOT_DELETED} and json_valid(data) order by seq desc limit 1`,
@@ -72,8 +77,8 @@ export function createStore(file: string) {
   const readDecisionEntries = db.prepare(
     `select data from entries where transcript_id = ? and decision_input = 1 and ${NOT_DELETED} order by seq`,
   )
-  const readLastPlainUserEntry = db.prepare(
-    `select data from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'user' and json_extract(data, '$.quote') is null end order by seq desc limit 1`,
+  const readLastLegacyReply = db.prepare(
+    `select data from entries where transcript_id = ? and seq <= ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'user' and json_extract(data, '$.quote') is null end order by seq desc limit 1`,
   )
   const readIgnores = db.prepare(
     `select seq from entries where transcript_id = ? and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') = 'ask-ignored' and json_extract(data, '$.ask') = ? end`,
@@ -101,13 +106,18 @@ export function createStore(file: string) {
   )
   const readDeleted = db.prepare('select 1 from deleted where transcript_id = ? and seq = ?')
   const countMessages = db.prepare(
-    `select count(*) as count from entries where transcript_id = ? and seq in (select value from json_each(?)) and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') in ('user', 'bot') end`,
+    `select count(*) as count from entries where transcript_id = ? and seq in (select value from json_each(?)) and ${NOT_DELETED} and case when json_valid(data) then json_extract(data, '$.kind') in ('user', 'bot', 'unsent') end`,
   )
   const insertDeleted = db.prepare('insert into deleted (transcript_id, seq) select ?, value from json_each(?)')
   const countDeleted = db.prepare('select count(*) as count from deleted where transcript_id = ? and seq <= ?')
   const deletedThrough = (id: string, seq: number) => Number(countDeleted.get(id, seq)?.count)
   const nextSeq = db.prepare('select coalesce(max(seq), 0) + 1 as seq from entries where transcript_id = ?')
   const insertEntry = db.prepare('insert into entries (transcript_id, seq, data) values (?, ?, ?)')
+  const insertQueued = db.prepare('insert into queued (bot_id, run_id, data) values (?, ?, ?)')
+  const readBatches = db.prepare('select bot_id, run_id from queued group by bot_id, run_id order by min(id)')
+  const readQueued = db.prepare('select data from queued where bot_id = ? and run_id = ? order by id')
+  const clearBatch = db.prepare('delete from queued where bot_id = ? and run_id = ?')
+  const deleteQueued = db.prepare('delete from queued where bot_id = ?')
   const writeTask = db.prepare('insert or replace into tasks (id, bot_id, data, pending_result) values (?, ?, ?, ?)')
   const readPendingResults = db.prepare(
     'select pending_result as data from tasks where pending_result is not null order by rowid',
@@ -117,7 +127,11 @@ export function createStore(file: string) {
     'update tasks set pending_result = null where requested_by = ? and pending_result is not null',
   )
   const readTask = db.prepare('select data from tasks where id = ?')
+  const writeReportReview = db.prepare("update tasks set data = json_set(data, '$.reportReview', json(?)) where id = ?")
   const readTasksOf = db.prepare(`select data from tasks where bot_id = ? order by ${UNFINISHED_FIRST} limit ?`)
+  const readOlderUnfinished = db.prepare(
+    'select data from tasks where bot_id = ? and unfinished = 1 order by created_at desc limit -1 offset ?',
+  )
   const readTasksRequestedBy = db.prepare(
     `select data from tasks where requested_by = ? order by ${UNFINISHED_FIRST} limit ?`,
   )
@@ -142,6 +156,7 @@ export function createStore(file: string) {
     'delete from task_processes where task_id in (select id from tasks where bot_id = ?)',
   )
   const deleteUsage = db.prepare('delete from usage where bot_id = ?')
+  const deleteLegacyReplies = db.prepare("delete from kv where key = 'legacyReplyThrough:' || ?")
 
   const value = (key: string) => readValue.get(key)?.value
   let state: HarnessState = load()
@@ -190,6 +205,22 @@ export function createStore(file: string) {
     save({ ...state, bots: { ...state.bots, [botId]: { ...bot, ...patch } } })
   }
 
+  function append(transcriptId: string, input: EntryInput): Entry {
+    const entry: Entry = { ...input, seq: Number(nextSeq.get(transcriptId)?.seq), at: Date.now() }
+    insertEntry.run(transcriptId, entry.seq, JSON.stringify(entry))
+    if (input.kind === 'task-result') delivered.run(input.taskId)
+    return entry
+  }
+
+  function task(id: string): Task | undefined {
+    const [saved] = parseRows(Task, readTask.all(id))
+    return saved
+  }
+
+  function saveTask(task: Task, result?: TaskResult) {
+    writeTask.run(task.id, task.botId, JSON.stringify(task), result ? JSON.stringify(result) : null)
+  }
+
   function hide(transcriptId: string, seqs: number[]) {
     const through = state.bots[transcriptId]?.summarizedUpTo ?? 0
     transaction(() => {
@@ -219,12 +250,22 @@ export function createStore(file: string) {
     }
   }
 
-  const decisionEntries = (botId: string) => parseRows(Entry, readDecisionEntries.all(botId))
+  const legacyThrough = (botId: string) => Number(value(`legacyReplyThrough:${botId}`) ?? 0)
+  const dutyVersion = (botId: string) => state.bots[botId]?.duty.version
 
-  function decisionsOf(botId: string) {
-    const entries = [...decisionEntries(botId), ...parseRows(Entry, readLastPlainUserEntry.all(botId))]
-    return pendingDecisions(entries, Date.now())
+  function decisionEntries(botId: string) {
+    const entries = parseRows(Entry, readDecisionEntries.all(botId)).map((entry) =>
+      checkDutyVersion(entry, dutyVersion),
+    )
+    const through = legacyThrough(botId)
+    if (through) {
+      const [reply] = parseRows(Entry, readLastLegacyReply.all(botId, through))
+      if (reply?.kind === 'user') entries.push({ ...reply, isLegacyReply: true })
+    }
+    return entries
   }
+
+  const decisionsOf = (botId: string) => pendingDecisions(decisionEntries(botId), Date.now())
 
   return {
     get: () => state,
@@ -233,12 +274,18 @@ export function createStore(file: string) {
     deletedThrough,
     wasDeleted: (id: string, seq: number) => Boolean(readDeleted.get(id, seq)),
     seqsAfter: (id: string, after: number) => readSeqs.all(id, after).map((row) => Number(row.seq)),
-    /** The transcript without the tool audit trail: filtered in SQL, so tool outputs are never loaded. */
-    history: (transcriptId: string) => parseRows(Entry, readHistory.all(transcriptId)),
+    history(transcriptId: string) {
+      const entries = parseRows(Entry, readHistory.all(transcriptId))
+      return chatHistory(entries, transcriptId, legacyThrough(transcriptId), dutyVersion, task)
+    },
     search: createChatSearch(db),
     /** Entries `from`..`to` by seq (to the end by default), tool records included. */
     range: (transcriptId: string, from: number, to = Number.MAX_SAFE_INTEGER) =>
       parseRows(Entry, readRange.all(transcriptId, from, to)),
+    lastEntry(transcriptId: string): Entry | undefined {
+      const seq = Number(nextSeq.get(transcriptId)?.seq) - 1
+      return parseRows(Entry, readRange.all(transcriptId, seq, seq))[0]
+    },
     preview(transcriptId: string): Preview {
       const [entry] = parseRows(Entry, readLastReply.all(transcriptId))
       const at = readLastEntryAt.get(transcriptId)?.at
@@ -269,16 +316,25 @@ export function createStore(file: string) {
       const seqs = readIgnores.all(transcriptId, askSeq).map((row) => Number(row.seq))
       hide(transcriptId, seqs)
     },
-    append(transcriptId: string, input: EntryInput): Entry {
-      const entry: Entry = { ...input, seq: Number(nextSeq.get(transcriptId)?.seq), at: Date.now() }
-      const insert = () => insertEntry.run(transcriptId, entry.seq, JSON.stringify(entry))
-      if (input.kind === 'task-result') {
-        transaction(() => {
-          insert()
-          delivered.run(input.taskId)
-        })
-      } else insert()
-      return entry
+    append(transcriptId: string, input: EntryInput) {
+      if (input.kind === 'task-result') return transaction(() => append(transcriptId, input))
+      return append(transcriptId, input)
+    },
+    queue(botId: string, runId: string, input: UserInput) {
+      insertQueued.run(botId, runId, JSON.stringify(input))
+    },
+    queuedBatches: () =>
+      readBatches.all().map(({ bot_id, run_id }) => ({
+        botId: String(bot_id),
+        runId: String(run_id),
+        inputs: parseRows(UserInput, readQueued.all(bot_id, run_id)),
+      })),
+    appendTurn(botId: string, runId: string, inputs: EntryInput[]) {
+      return transaction(() => {
+        const entries = inputs.map((input) => append(botId, input))
+        clearBatch.run(botId, runId)
+        return entries
+      })
     },
     /** Hides user and bot messages of a chat from every read; the entries themselves are kept as written. */
     deleteMessages(transcriptId: string, seqs: number[]) {
@@ -288,15 +344,33 @@ export function createStore(file: string) {
         throw new Error(strings().harness.store.chatOnly)
       hide(transcriptId, unique)
     },
-    saveTask(task: Task, result?: TaskResult) {
-      writeTask.run(task.id, task.botId, JSON.stringify(task), result ? JSON.stringify(result) : null)
+    saveTask,
+    saveReportReviews(botId: string, reviews: ReportReview[]) {
+      transaction(() => {
+        for (const { taskId, replySeq, isUnchanged } of reviews) {
+          const saved = task(taskId)
+          if (saved?.requestedBy !== botId || saved.status !== 'done' || readDeleted.get(botId, replySeq))
+            throw new Error(strings().harness.chat.reviewUnavailable)
+          writeReportReview.run(JSON.stringify({ replySeq, isUnchanged }), taskId)
+        }
+      })
+    },
+    deliverAmendment(taskId: string, index: number) {
+      const current = task(taskId)
+      const change = current?.amendments?.[index]
+      if (!current?.amendments || current.status !== 'running' || !change || change.isDelivered) return
+      const amendments = current.amendments.map((item, position) =>
+        position === index ? { ...item, isDelivered: true } : item,
+      )
+      transaction(() => {
+        append(taskId, { kind: 'user', text: change.text })
+        saveTask({ ...current, amendments })
+      })
     },
     pendingResults: () => parseRows(TaskResult, readPendingResults.all()),
-    task(id: string): Task | undefined {
-      const [task] = parseRows(Task, readTask.all(id))
-      return task
-    },
+    task,
     tasksOf: (botId: string, limit: number) => parseRows(Task, readTasksOf.all(botId, limit)),
+    olderUnfinished: (botId: string, offset: number) => parseRows(Task, readOlderUnfinished.all(botId, offset)),
     /** What a task has done step by step, for its live view; kept apart from the task, which is read far more often. */
     saveProcess(process: TaskProcess) {
       writeProcess.run(process.taskId, JSON.stringify(process))
@@ -346,10 +420,12 @@ export function createStore(file: string) {
       transaction(() => {
         deleteDeleted.run(botId, botId)
         deleteEntries.run(botId, botId)
+        deleteQueued.run(botId)
         deleteProcesses.run(botId)
         deleteTasks.run(botId)
         discardResults.run(botId)
         deleteUsage.run(botId)
+        deleteLegacyReplies.run(botId)
         const bots = Object.fromEntries(Object.entries(state.bots).filter(([id]) => id !== botId))
         save({
           ...state,
@@ -397,7 +473,7 @@ function parseRows<T>(schema: z.ZodType<T>, rows: Record<string, unknown>[]): T[
   })
 }
 
-/** Throws a readable reason unless `file` is a Nengyong Bot database this version can open. */
+/** Throws a readable reason unless `file` is a database this version can open. */
 export function checkDatabase(file: string) {
   const db = new DatabaseSync(file, { readOnly: true })
   try {

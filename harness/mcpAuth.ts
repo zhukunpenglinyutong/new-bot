@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import http from 'node:http'
 import { auth, type OAuthClientProvider } from '@ai-sdk/mcp'
 import { z } from 'zod'
+import { APP_NAME } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 
 const LOGIN_TIMEOUT_MS = 5 * 60_000
@@ -82,7 +83,7 @@ function providerOf(url: string, store: McpLoginStore, browser: Browser | null):
     },
     get clientMetadata() {
       return {
-        client_name: 'Nengyong Bot',
+        client_name: APP_NAME,
         redirect_uris: [redirectUrl()],
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
@@ -145,7 +146,7 @@ async function listenForCallback(): Promise<Callback> {
     const words = strings().harness.mcp
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
     response.end(
-      `<!doctype html><meta charset="utf-8"><title>Nengyong Bot</title><p>${code ? words.loginDone : words.loginFailedPage}</p>`,
+      `<!doctype html><meta charset="utf-8"><title>${APP_NAME}</title><p>${code ? words.loginDone : words.loginFailedPage}</p>`,
     )
     if (code) settle.resolve({ code, state: query.get('state') ?? undefined })
     else settle.reject(new Error(words.loginRefused(query.get('error_description') ?? query.get('error') ?? '')))

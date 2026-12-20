@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { HarnessEvent, NengyongBotBridge } from '../../shared/bridge'
+import type { HarnessEvent, AppBridge } from '../../shared/bridge'
 import { BYTES_KEY, REMOTE_API, RemoteSession } from '../../shared/devices'
 import { strings } from '../../shared/strings'
 
@@ -21,7 +21,7 @@ const desktopOnly = () => Promise.reject(new Error(strings().remote.desktopOnly)
 const pathOf = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
 /** The bridge of a paired device's browser: the same methods as preload's, over HTTP to the computer it paired with. */
-export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: ConnectionStore } {
+export function createRemoteBridge(): { bridge: AppBridge; connection: ConnectionStore } {
   const listeners = new Set<(event: HarnessEvent) => void>()
   const watchers = new Set<() => void>()
   let connection: Connection = 'online'
@@ -35,7 +35,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     for (const watcher of watchers) watcher()
   }
 
-  async function call<T>(method: keyof NengyongBotBridge, args: unknown[]): Promise<T> {
+  async function call<T>(method: keyof AppBridge, args: unknown[]): Promise<T> {
     const response = await fetch(REMOTE_API.call + method, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -91,7 +91,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
   }, WATCH_MS)
   connect()
 
-  const bridge: NengyongBotBridge = {
+  const bridge: AppBridge = {
     isMac: false,
     getLanguage: () => call('getLanguage', []),
     setLanguage: desktopOnly,
@@ -106,6 +106,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     deleteMiniApp: (botId, miniAppId) => call('deleteMiniApp', [botId, miniAppId]),
     miniAppHtml: (botId, miniAppId, version) => call('miniAppHtml', [botId, miniAppId, version]),
     history: (botId) => call('history', [botId]),
+    taskConclusion: (botId, resultSeq) => call('taskConclusion', [botId, resultSeq]),
     searchChats: desktopOnly,
     deleteMessages: (botId, seqs) => call('deleteMessages', [botId, seqs]),
     previews: () => call('previews', []),
@@ -125,6 +126,7 @@ export function createRemoteBridge(): { bridge: NengyongBotBridge; connection: C
     libraryVersions: desktopOnly,
     stopReply: (botId, runId) => call('stopReply', [botId, runId]),
     stopTask: (botId, taskId) => call('stopTask', [botId, taskId]),
+    amendTask: desktopOnly,
     taskProcess: (botId, taskId) => call('taskProcess', [botId, taskId]),
     ignoreAsk: (botId, seq, isIgnored) => call('ignoreAsk', [botId, seq, isIgnored]),
     // installing, removing and the Finder belong to the computer; a device only looks at a skill's files

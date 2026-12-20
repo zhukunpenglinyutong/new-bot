@@ -1,35 +1,75 @@
-import { Fragment } from 'react'
-import { type Duty, latestReport, type Okr, okrRatio } from '../../shared/duty'
+import { AnimatePresence } from 'motion/react'
+import { Fragment, useState } from 'react'
+import { pendingDecisions } from '../../shared/decisions'
+import { latestReport, type Okr, okrRatio } from '../../shared/duty'
 import { cycleLabel, cycleProgress, daysLeft } from '../../shared/okrCycle'
 import { strings } from '../../shared/strings'
 import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
+import { AskDialog } from '../island/AskDialog'
 import { useNavigation } from '../NavigationContext'
 import { Icon } from '../ui/Icon'
 import { useNow } from '../ui/useNow'
+import { useAbilities } from './AbilitiesContext'
 import { OkrBar, percent, VerdictLabel } from './OkrParts'
 import { PanelAddRow, PanelCard } from './PanelCard'
-
-interface Props {
-  botId: string
-  duty: Duty
-  isOkrOn: boolean
-  onFill: (text: string) => void // puts a message in the box for the user to finish and send
-}
 
 /**
  * The panel's 职责: why the bot is there and what it does, when; while OKR mode is on, how far its OKR has come. Each card
  * opens the duty dialog, where the rest is.
  */
-export function DutyTab({ botId, duty, isOkrOn, onFill }: Props) {
+export function DutyTab() {
+  const { bot, bots, thread, onAnswerDuty, accent } = useAbilities()
+  const { duty } = thread.panel
+  const [looking, setLooking] = useState<number>()
+  const pending = !duty.version
+    ? pendingDecisions(thread.entries, Date.now()).find(({ ask }) => ask.kind === 'duty' && ask.offer.botId === bot.id)
+    : undefined
+  return (
+    <>
+      {duty.version ? (
+        <Agreed />
+      ) : pending?.ask.kind === 'duty' ? (
+        <button
+          type="button"
+          className="mt-3.5 flex w-full items-center gap-3 rounded-lg bg-surface px-3.5 py-3 text-left shadow-ring"
+          onClick={() => setLooking(pending.seq)}
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="text-md font-medium">{strings().bot.duty.review}</span>
+            <small className="text-sm text-soft wrap-anywhere">{pending.ask.offer.plan.purpose}</small>
+          </span>
+          <Icon name="chevron" size={16} />
+        </button>
+      ) : (
+        <NotSet />
+      )}
+      <AnimatePresence>
+        {pending && looking === pending.seq && (
+          <AskDialog
+            decision={pending}
+            bot={bot}
+            bots={bots}
+            accent={accent}
+            onAnswerDuty={onAnswerDuty}
+            onClose={() => setLooking(undefined)}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+function Agreed() {
+  const { bot, thread, isOkrOn, onFill } = useAbilities()
+  const { duty } = thread.panel
   const words = strings().bot.duty
   const { openDuty } = useNavigation()
-  if (!duty.version) return <NotSet purpose={duty.purpose} onFill={onFill} />
   return (
     <>
       <SectionHead title={words.title} note={words.version(duty.version)} />
       <button
         type="button"
-        onClick={() => openDuty(botId, { kind: 'duty' })}
+        onClick={() => openDuty(bot.id, { kind: 'duty' })}
         className="flex w-full flex-col rounded-lg bg-surface px-3.5 pt-3.5 pb-3 text-left shadow-ring"
       >
         <span className="flex items-start gap-3">
@@ -51,7 +91,7 @@ export function DutyTab({ botId, duty, isOkrOn, onFill }: Props) {
           </span>
         )}
       </button>
-      {isOkrOn && <OkrSection okr={duty.okr} onOpen={() => openDuty(botId, { kind: 'overview' })} onFill={onFill} />}
+      {isOkrOn && <OkrSection okr={duty.okr} onOpen={() => openDuty(bot.id, { kind: 'overview' })} onFill={onFill} />}
       <PanelAddRow title={words.adjust} hint={words.adjustHint} onClick={() => onFill(words.adjustStarter)} />
     </>
   )
@@ -157,8 +197,16 @@ function DraftCard({ title, hint, onClick }: { title: string; hint: string; onCl
   )
 }
 
-function NotSet({ purpose, onFill }: { purpose: string; onFill: (text: string) => void }) {
+function NotSet() {
+  const { thread, onPlanDuty } = useAbilities()
+  const { purpose } = thread.panel.duty
   const words = strings().bot.duty
+  if (thread.dutyRequest === 'pending')
+    return (
+      <p role="status" className="py-6 text-center text-md text-soft">
+        {words.planning}
+      </p>
+    )
   return (
     <>
       <p className="pt-3.5 pb-2.5 text-sm text-muted">{words.intro}</p>
@@ -182,7 +230,12 @@ function NotSet({ purpose, onFill }: { purpose: string; onFill: (text: string) =
           {words.notSetHint}
         </span>
       </p>
-      <PanelAddRow title={words.plan} hint={words.planHint} onClick={() => onFill(words.planStarter)} />
+      <PanelAddRow title={words.plan} hint={words.planHint} onClick={() => onPlanDuty(words.planStarter)} />
+      {thread.dutyRequest && (
+        <p role="alert" className="mt-2 text-sm wrap-anywhere text-danger">
+          {thread.dutyRequest.error}
+        </p>
+      )}
     </>
   )
 }

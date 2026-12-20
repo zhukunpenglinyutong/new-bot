@@ -15,6 +15,12 @@ it('turns a wrong backup password away', async () => {
   await expect(openKeyFile(keyFile, 'wrong horse')).rejects.toThrow('备份密码不对')
 })
 
+it('rejects a key file whose identifier does not match the data key inside', async () => {
+  const { keyFile } = await newDataKey('correct horse')
+  const keyId = keyFile.keyId === '0000000000000000' ? '1111111111111111' : '0000000000000000'
+  await expect(openKeyFile({ ...keyFile, keyId }, 'correct horse')).rejects.toThrow('读不出来')
+})
+
 it('keeps the same data key under a new password, so earlier backups still open', async () => {
   const { dataKey } = await newDataKey('correct horse')
   const changed = await keyFileOf(dataKey, 'battery staple')

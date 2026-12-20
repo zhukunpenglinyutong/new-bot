@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 
 const SHELL_TIMEOUT_MS = 10_000
 const ENV_MAX_BYTES = 10_000_000
-const MARKER = '__NENGYONGBOT_ENV__'
+const MARKER = '__NEW_BOT_ENV__'
 // PATH on its own as well: an `env` without -0 prints nothing, and PATH alone still finds npx and node
 const SCRIPT = `printf '${MARKER}%s${MARKER}' "$PATH"; /usr/bin/env -0; printf '${MARKER}'`
 let cached: Promise<Record<string, string> | undefined> | undefined

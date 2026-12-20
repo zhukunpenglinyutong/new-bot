@@ -1,7 +1,8 @@
 import { AnimatePresence } from 'motion/react'
 import { type FormEvent, useState } from 'react'
+import { APP_SLUG } from '../../shared/appIdentity'
 import { BACKUP_PROVIDERS, type BackupProviderId, BackupTargetInput, type BackupTargetView } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { timeLabel } from '../timeLabel'
@@ -17,7 +18,7 @@ interface Props {
   provider: BackupProviderId
   target: BackupTargetView | null // null: connecting a new one
   draft: BackupTargetInput | null // what was filled in before stepping on to the password and back
-  bridge: Pick<NengyongBotBridge, 'saveBackupTarget' | 'removeBackupTarget' | 'pauseBackupTarget'>
+  bridge: Pick<AppBridge, 'saveBackupTarget' | 'removeBackupTarget' | 'pauseBackupTarget'>
   onBack: (() => void) | null
   onNeedsPassword: (input: BackupTargetInput, isNew: boolean) => void
   onDone: () => void
@@ -37,7 +38,7 @@ export function BackupTargetForm({ provider, target, draft, bridge, onBack, onNe
     start?.kind === 'object-storage' ? start.region : known.kind === 'object-storage' ? (known.regions[0] ?? '') : '',
   )
   const [bucket, setBucket] = useState(start?.kind === 'object-storage' ? start.bucket : '')
-  const [folder, setFolder] = useState(start?.folder ?? (known.kind === 'webdav' ? known.folder : 'nengyongbot'))
+  const [folder, setFolder] = useState(start?.folder ?? (known.kind === 'webdav' ? known.folder : APP_SLUG))
   const [secret, setSecret] = useState(draft?.secret ?? '')
   const [isSecretShown, setIsSecretShown] = useState(false)
   const [isPending, setIsPending] = useState(false)

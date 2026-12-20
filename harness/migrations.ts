@@ -97,6 +97,10 @@ const MIGRATIONS = [
        and json_extract(data, '$.seq') between 1 and 9007199254740991
      then json_extract(data, '$.output.used') end end);
    create index skill_uses on entries(used_skill, transcript_id, json_extract(data, '$.at')) where used_skill is not null;`,
+  `insert into kv(key, value)
+   select 'legacyReplyThrough:' || transcript_id, cast(max(seq) as text)
+   from chat_text where kind = 'user' group by transcript_id;`,
+  'create table queued (id integer primary key, bot_id text not null, run_id text not null, data text not null) strict;',
 ]
 
 export function migrate(db: DatabaseSync) {

@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { Store } from '../harness/store'
 import { BACKUP_KEEP_DAYS, type BackupSnapshotView } from '../shared/backup'
@@ -10,7 +10,8 @@ import { strings } from '../shared/strings'
 import { TIMEZONE } from '../shared/timezone'
 import type { BackupCodec } from './backupCodec'
 import { type BackupStore, ifMissing } from './backupStore'
-import { DATABASE_FILE, LIBRARY_DIR, SKILLS_DIR } from './dataDir'
+import { fileHash } from './fileHash'
+import { DATABASE_FILE, LEGACY_DATABASE_FILE, LIBRARY_DIR, SKILLS_DIR } from './dataDir'
 
 /** Where one backup goes, and how it is stored there. */
 export interface BackupPlace {
@@ -18,7 +19,7 @@ export interface BackupPlace {
   codec: BackupCodec
 }
 
-/** A file of the data, ready to back up: `path` inside the data dir, `file` where to read it now. */
+// Other computers read the v1 manifest's path even when their local database file has a different name.
 interface DataFile {
   path: string
   file: string
@@ -37,7 +38,7 @@ const DataPath = z
   .max(1000)
   .refine(
     (value) =>
-      (value === DATABASE_FILE || value.startsWith(`${LIBRARY_DIR}/`) || value.startsWith(`${SKILLS_DIR}/`)) &&
+      (value === LEGACY_DATABASE_FILE || value.startsWith(`${LIBRARY_DIR}/`) || value.startsWith(`${SKILLS_DIR}/`)) &&
       !value.includes('\\') &&
       value.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
   )
@@ -77,9 +78,9 @@ export async function collectFiles(
   store.backupTo(database)
   const described: DataFile[] = [
     {
-      path: DATABASE_FILE,
+      path: LEGACY_DATABASE_FILE,
       file: database,
-      hash: await hashOf(database),
+      hash: await fileHash(database),
       bytes: (await fs.promises.stat(database)).size,
     },
   ]
@@ -93,7 +94,7 @@ export async function collectFiles(
       const stat = await fs.promises.stat(file)
       const fingerprint = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`
       const known = hashes.get(file)
-      const hash = known?.fingerprint === fingerprint ? known.hash : await hashOf(file)
+      const hash = known?.fingerprint === fingerprint ? known.hash : await fileHash(file)
       hashes.set(file, { fingerprint, hash })
       described.push({ path: path.relative(dataDir, file).split(path.sep).join('/'), file, hash, bytes: stat.size })
     }
@@ -114,12 +115,14 @@ export async function writeSnapshot(
   onProgress: (percent: number) => void,
 ) {
   const { store, codec } = place
+  const manifest = Manifest.parse({ version: 1, at, computer, files })
+  const name = snapshotName(manifest)
   await store.check()
   const stored = new Set(await store.list('blobs'))
   const missing = [...new Map(files.map((file) => [codec.blobName(file.hash), file])).entries()].filter(
     ([name]) => !stored.has(name),
   )
-  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nengyongbot-blob-'))
+  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'new-bot-blob-'))
   try {
     for (const [index, [name, file]] of missing.entries()) {
       const encoded = path.join(workDir, name)
@@ -130,35 +133,36 @@ export async function writeSnapshot(
       if (hash.digest('hex') !== file.hash) throw new Error(strings().backup.errors.fileChanged(file.path))
       await store.upload(`blobs/${name}`, encoded)
       await fs.promises.rm(encoded, { force: true })
-      stored.add(name)
       onProgress(Math.round(((index + 1) / (missing.length + 1)) * 100))
     }
   } finally {
     await fs.promises.rm(workDir, { recursive: true, force: true })
   }
-  const manifest: Manifest = {
-    version: 1,
-    at,
-    computer,
-    files: files.map(({ path: dataPath, hash, bytes }) => ({ path: dataPath, hash, bytes })),
-  }
-  await store.write(`snapshots/${dayOf(at)}_${computer.id}`, await codec.seal(Buffer.from(JSON.stringify(manifest))))
-  await prune(place, stored)
+  await store.write(`snapshots/${name}`, await codec.seal(Buffer.from(JSON.stringify(manifest))))
+  await prune(place, manifest)
 }
 
-async function prune({ store, codec }: BackupPlace, stored: Set<string>) {
-  const names = await snapshotNames(store)
+const snapshotName = (manifest: Manifest) => `${dayOf(manifest.at)}_${manifest.computer.id}`
+
+async function prune(place: BackupPlace, written: Manifest) {
+  const { store, codec } = place
+  const names = [...new Set(await snapshotNames(store))]
   const byComputer = Map.groupBy(names, (name) => SNAPSHOT.exec(name)?.[2] ?? '')
-  const old = [...byComputer.values()].flatMap((days) => days.slice(BACKUP_KEEP_DAYS))
-  for (const name of old) await store.remove(`snapshots/${name}`)
-  const kept: Manifest[] = []
-  for (const name of names.filter((name) => !old.includes(name))) {
-    const manifest = await readManifest({ store, codec }, name).catch(() => null)
-    if (!manifest) return // a day that cannot be read might still need its contents: delete none
-    kept.push(manifest)
+  const old = new Set([...byComputer.values()].flatMap((days) => days.slice(BACKUP_KEEP_DAYS)))
+  const current = snapshotName(written)
+  if (!old.size || !names.includes(current) || old.has(current)) return
+  // An unreferenced blob may be another computer's unfinished upload. Only expired manifests establish ownership.
+  const expired = new Set<string>()
+  const needed = new Set<string>()
+  for (const name of names) {
+    const manifest = await readManifest(place, name).catch(() => null)
+    if (!manifest || snapshotName(manifest) !== name) return
+    if (name === current && !isDeepStrictEqual(manifest, written)) return
+    const blobs = old.has(name) ? expired : needed
+    for (const file of manifest.files) blobs.add(codec.blobName(file.hash))
   }
-  const needed = new Set(kept.flatMap((manifest) => manifest.files.map((file) => codec.blobName(file.hash))))
-  for (const name of stored) if (!needed.has(name)) await store.remove(`blobs/${name}`)
+  for (const name of old) await store.remove(`snapshots/${name}`)
+  for (const name of expired) if (!needed.has(name)) await store.remove(`blobs/${name}`)
 }
 
 /** The backups `place` holds, newest first; `computer` is null on the ones from the computer `thisComputer` names. */
@@ -193,15 +197,17 @@ export async function restoreSnapshot(
   const manifest = await readManifest(place, id)
   const total = manifest.files.reduce((sum, file) => sum + file.bytes, 0) || 1
   let done = 0
-  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'nengyongbot-blob-'))
+  const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'new-bot-blob-'))
   try {
     for (const file of manifest.files) {
       const encoded = path.join(workDir, 'blob')
-      const target = path.join(toDir, ...file.path.split('/'))
+      const decoded = path.join(workDir, 'decoded')
+      const target = path.join(toDir, file.path === LEGACY_DATABASE_FILE ? DATABASE_FILE : file.path)
       await place.store.download(`blobs/${place.codec.blobName(file.hash)}`, encoded)
+      await place.codec.decode(encoded, decoded)
+      if ((await fileHash(decoded)) !== file.hash) throw new Error(strings().backup.errors.damaged(file.path))
       await fs.promises.mkdir(path.dirname(target), { recursive: true })
-      await place.codec.decode(encoded, target)
-      if ((await hashOf(target)) !== file.hash) throw new Error(strings().backup.errors.damaged(file.path))
+      await fs.promises.copyFile(decoded, target, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE)
       done += file.bytes
       onProgress(Math.round((done / total) * 100))
     }
@@ -218,10 +224,4 @@ async function readManifest({ store, codec }: BackupPlace, name: string): Promis
   } catch (error) {
     throw new Error(strings().backup.errors.unreadable, { cause: error })
   }
-}
-
-async function hashOf(file: string): Promise<string> {
-  const hash = crypto.createHash('sha256')
-  await pipeline(fs.createReadStream(file), hash)
-  return hash.digest('hex')
 }

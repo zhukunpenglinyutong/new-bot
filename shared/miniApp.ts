@@ -42,6 +42,8 @@ export type MiniApp = z.infer<typeof MiniApp>
 
 export const latestVersion = (app: MiniApp): MiniAppVersion => app.versions.at(-1) ?? { version: 1, change: '', at: 0 }
 
+export const miniAppUpdatedAt = (app: MiniApp) => Math.max(app.dataAt ?? 0, latestVersion(app).at)
+
 /** Whether an unfinished task of its bot is changing the mini app. */
 export const isBeingChanged = (miniAppId: string, tasks: TaskView[]) =>
   tasks.some((task) => isUnfinished(task) && task.miniAppId === miniAppId)
@@ -60,8 +62,8 @@ export function miniAppIdsIn(text: string): string[] {
 
 /** What a page posts to the window it sits in (see miniAppPage): untrusted, parsed when it arrives. */
 export const MiniAppMessage = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('save'), data: z.unknown() }), // nengyongbot.save(data): keep what the user changed
-  z.object({ kind: z.literal('ask'), text: z.string().trim().min(1).max(MESSAGE_MAX_CHARS) }), // nengyongbot.ask(text)
+  z.object({ kind: z.literal('save'), data: z.unknown() }), // newbot.save(data): keep what the user changed
+  z.object({ kind: z.literal('ask'), text: z.string().trim().min(1).max(MESSAGE_MAX_CHARS) }), // newbot.ask(text)
   z.object({ kind: z.literal('error'), message: z.string() }), // an error its own scripts did not catch
 ])
 export type MiniAppMessage = z.infer<typeof MiniAppMessage>

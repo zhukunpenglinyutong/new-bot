@@ -1,12 +1,9 @@
-import type { LibraryFile, LibraryVersion, NengyongBotBridge } from '../../shared/bridge'
+import type { LibraryFile, LibraryVersion, AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 
 const DAY_MS = 86_400_000
 
-type LibraryMethods = Pick<
-  NengyongBotBridge,
-  'readLibraryFile' | 'saveLibraryFile' | 'libraryVersions' | 'revealLibraryItem'
->
+type LibraryMethods = Pick<AppBridge, 'readLibraryFile' | 'saveLibraryFile' | 'libraryVersions' | 'revealLibraryItem'>
 
 /** The library files of the browser demo that have text: each written once by its bot; saving works, in memory only. */
 export function demoLibrary(webOnly: () => Promise<never>): LibraryMethods {

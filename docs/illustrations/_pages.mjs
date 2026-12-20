@@ -7,6 +7,7 @@
  */
 
 import { writeFileSync } from 'node:fs'
+import { APP_NAME } from '../../shared/appIdentity.ts'
 
 const PAGES = [
   {
@@ -30,12 +31,12 @@ const PAGES = [
       },
     ],
     zh: {
-      eyebrow: 'Nengyong Bot',
+      eyebrow: APP_NAME,
       headline: '一群 Bot<br />各管一摊',
       lede: '主 Bot 接活、分派，其他 Bot 在后台把事做完，结论都回到聊天里。聊天记录和 Key 都存在你自己的电脑上。',
     },
     en: {
-      eyebrow: 'Nengyong Bot',
+      eyebrow: APP_NAME,
       headline: 'Your own<br />team of bots',
       lede: 'The main bot takes your request and hands it out. The others work in the background and report back in the chat. Chats and keys stay on your computer.',
     },

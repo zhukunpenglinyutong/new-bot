@@ -17,6 +17,7 @@ import {
 } from './backupSnapshot'
 import { createFolderStore } from './backupStore'
 import { DATABASE_FILE, LIBRARY_DIR, SKILLS_DIR } from './dataDir'
+import oldSnapshot from './fixtures/backup-beta.8.json'
 
 const DAY_MS = 86_400_000
 const AT = Date.parse('2026-12-01T09:00:00+08:00')
@@ -48,6 +49,28 @@ const restored = async (day: string) => {
   await restoreSnapshot(place, day, toDir, nothing)
   return toDir
 }
+
+it('lists and restores a sealed v1.0.0-beta.8 snapshot using its original data key', async () => {
+  place = { store: place.store, codec: sealedCodec(Buffer.alloc(32, 7)) }
+  await place.store.write(`snapshots/${idOf(AT)}`, Buffer.from(oldSnapshot.manifest, 'base64'))
+  await place.store.write(`blobs/${oldSnapshot.blob}`, Buffer.from(oldSnapshot.content, 'base64'))
+  expect(await snapshotsOf(place, COMPUTER.id)).toMatchObject([{ id: idOf(AT), at: AT, computer: null }])
+  const toDir = await restored(idOf(AT))
+  expect(fs.readdirSync(toDir)).toEqual(['app.db'])
+  const restoredStore = createStore(path.join(toDir, DATABASE_FILE))
+  expect(restoredStore.history('chief')).toMatchObject([{ text: 'Old chat' }])
+  restoredStore.close()
+})
+
+it('keeps the v1 database name on the wire for older computers sharing this backup location', async () => {
+  await backUp(AT)
+  const sealed = await place.store.read(`snapshots/${idOf(AT)}`)
+  if (!sealed) throw new Error('Missing manifest')
+  expect(JSON.parse((await place.codec.open(sealed)).toString())).toMatchObject({
+    version: 1,
+    files: expect.arrayContaining([expect.objectContaining({ path: 'nengyongbot.db' })]),
+  })
+})
 
 it('restores the database, the library and the skills as they were on the day', async () => {
   await backUp(AT)
@@ -99,6 +122,45 @@ it('replaces the backup of the same day instead of adding one', async () => {
   await backUp(AT)
   await backUp(AT + 60_000)
   expect(await snapshotsOf(place, COMPUTER.id)).toMatchObject([{ id: idOf(AT), at: AT + 60_000, computer: null }])
+})
+
+it('deletes only expired references, leaving unrelated files and another computer’s pending uploads intact', async () => {
+  const pending = 'a'.repeat(64)
+  await place.store.write('blobs/notes.txt', Buffer.from('unrelated'))
+  await place.store.write(`blobs/${pending}`, Buffer.from('upload'))
+  for (let day = 0; day <= BACKUP_KEEP_DAYS; day++) await backUp(AT + day * DAY_MS)
+  expect(await place.store.list('blobs')).toEqual(expect.arrayContaining(['notes.txt', pending]))
+  expect(await place.store.list('snapshots')).toHaveLength(BACKUP_KEEP_DAYS)
+})
+
+it.each(['expired', 'retained', 'missing', 'stale'] as const)(
+  'preserves every snapshot and blob if cleanup cannot verify a manifest (%s)',
+  async (problem) => {
+    for (let day = 0; day < BACKUP_KEEP_DAYS; day++) await backUp(AT + day * DAY_MS)
+    const next = AT + BACKUP_KEEP_DAYS * DAY_MS
+    if (problem === 'expired' || problem === 'retained')
+      await place.store.write(`snapshots/${idOf(problem === 'expired' ? AT : AT + DAY_MS)}`, Buffer.from('corrupt'))
+    const { list, read } = place.store
+    if (problem === 'missing')
+      place.store.list = async (folder) => (await list(folder)).filter((name) => name !== idOf(next))
+    if (problem === 'stale')
+      place.store.read = (name) => read(name === `snapshots/${idOf(next)}` ? `snapshots/${idOf(AT)}` : name)
+    store.append('chief', { kind: 'user', text: '今天' })
+    await backUp(next)
+    place.store.read = read
+    expect(await list('snapshots')).toHaveLength(BACKUP_KEEP_DAYS + 1)
+    const restoredStore = createStore(path.join(await restored(idOf(next)), DATABASE_FILE))
+    expect(restoredStore.history('chief').at(-1)).toMatchObject({ text: '今天' })
+    restoredStore.close()
+  },
+)
+
+it('rejects an invalid path before replacing the day’s readable backup', async () => {
+  await backUp(AT)
+  const files = await collectFiles(store, dataDir, workDir(), hashes)
+  files[0].path = 'library/invalid\\name.md'
+  await expect(writeSnapshot(place, files, AT + 60_000, COMPUTER, nothing)).rejects.toThrow()
+  expect(await snapshotsOf(place, COMPUTER.id)).toMatchObject([{ at: AT }])
 })
 
 it('keeps the previous backup when a file changes between scanning and uploading', async () => {
@@ -155,4 +217,18 @@ it('refuses to restore a file whose content no longer matches its hash', async (
   await PLAIN_CODEC.encode(fs.createReadStream(damaged), `${damaged}.gz`)
   for (const name of await place.store.list('blobs')) await place.store.upload(`blobs/${name}`, `${damaged}.gz`)
   await expect(restored(idOf(AT))).rejects.toThrow('已经损坏')
+})
+
+it('refuses a filename collision on the destination volume without overwriting the first restored file', async () => {
+  const files = await collectFiles(store, dataDir, workDir(), hashes)
+  const toDir = workDir()
+  const names = path.join(toDir, LIBRARY_DIR)
+  fs.mkdirSync(names)
+  fs.writeFileSync(path.join(names, 'a.txt'), 'probe')
+  const second = fs.existsSync(path.join(names, 'A.txt')) ? 'A.txt' : 'a.txt'
+  fs.unlinkSync(path.join(names, 'a.txt'))
+  files.push({ ...files[1], path: 'library/a.txt' }, { ...files[2], path: `library/${second}` })
+  await writeSnapshot(place, files, AT, COMPUTER, nothing)
+  await expect(restoreSnapshot(place, idOf(AT), toDir, nothing)).rejects.toThrow()
+  expect(fs.readFileSync(path.join(names, 'a.txt'), 'utf8')).toBe('# 周报')
 })

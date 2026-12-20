@@ -1,6 +1,7 @@
 import dns from 'node:dns/promises'
 import net from 'node:net'
 import { z } from 'zod'
+import { APP_SLUG } from '../shared/appIdentity'
 import { BYTES_PER_MB, type Limits } from '../shared/limits'
 import { clip, textWindow } from './textWindow'
 
@@ -111,7 +112,7 @@ export async function fetchUrl(raw: string, limits: Limits, accept?: string, off
   let res: Response | undefined
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublic(url)
-    const headers: Record<string, string> = { 'User-Agent': 'NengyongBot/0.1', Accept: accept ?? '*/*' }
+    const headers: Record<string, string> = { 'User-Agent': `${APP_SLUG}/0.1`, Accept: accept ?? '*/*' }
     // the token only ever goes to the GitHub API, never to whatever host a page points at
     if (url.hostname === 'api.github.com' && process.env.GITHUB_TOKEN)
       headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`

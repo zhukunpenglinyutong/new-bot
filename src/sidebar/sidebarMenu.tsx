@@ -43,7 +43,7 @@ export function sidebarMenu(sidebar: SidebarState, target: MenuTarget, actions: 
 }
 
 /** Asks before a bot leaves the sidebar for the recycle bin. */
-export function letGoConfirmation(bot: Bot, update: Actions['update']): Confirmation {
+function letGoConfirmation(bot: Bot, update: Actions['update']): Confirmation {
   const words = strings().sidebar.menu
   return {
     title: words.letGoTitle(bot.name),

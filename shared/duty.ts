@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Cycle, quarterOf } from './okrCycle'
+import { strings } from './strings'
 
 export const MAX_RESPONSIBILITIES = 6
 export const MAX_BOUNDARIES = 5
@@ -86,6 +87,15 @@ export const Duty = z.preprocess(fromOldPlan, DutyFields)
 export type Duty = z.infer<typeof DutyFields>
 
 export const dutyOf = (purpose: string): Duty => ({ purpose, responsibilities: [], outOfScope: [], version: 0 })
+
+export function isDutyRequest(
+  text: string,
+  attachments: readonly unknown[] | undefined,
+  quoteSeq: number | null | undefined,
+  miniAppId: string | null | undefined,
+): boolean {
+  return text === strings().bot.duty.planStarter && !attachments?.length && quoteSeq == null && miniAppId == null
+}
 
 /** Where a key result stands: its last report. */
 export const latestReport = (keyResult: KeyResult): Report | undefined => keyResult.reports.at(-1)

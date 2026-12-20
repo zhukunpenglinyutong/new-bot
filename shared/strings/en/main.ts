@@ -6,29 +6,72 @@ export const main: Strings['main'] = {
     settings: 'Settings…',
     openLibrary: 'Open Library',
     openDataDir: 'Open Data Folder',
-    openApp: 'Open Nengyong Bot',
-    quit: 'Quit Nengyong Bot',
+    openApp: 'Open New Bot',
+    quit: 'Quit New Bot',
   },
-  cannotOpenData: 'Nengyong Bot cannot open its data',
+  cannotOpenData: 'New Bot cannot open its data',
+  migration: {
+    title: 'Nengyong Bot is now New Bot',
+    progress: 'Moving and checking your data. Your original files will be kept.',
+    done: 'Your chats and settings are ready to use.',
+    stillRunning: 'Nengyong Bot is still running',
+    quitPrevious: 'Wait for any tasks to finish, press ⌘Q to quit Nengyong Bot, then open New Bot from Applications.',
+    cleanup: 'Move the old Nengyong Bot app to the Trash?',
+    cleanupDetail: (file) =>
+      `Your data has been migrated. Only the old app will move. Your chats, settings and backups will stay in place.\n\n${file}\n\nIf the old icon is pinned to the Dock, remove it. Right-click New Bot and choose Options → Keep in Dock.`,
+    keep: 'Keep old app',
+    trash: 'Move to Trash',
+    cleanupFailed: 'Could not move the old app to the Trash',
+    cleanupHelp:
+      'You can keep using New Bot. Quit the old app, then check its location and permissions in Finder before trying again.',
+    fileChanged: (file) =>
+      `The copy of ${file} differs from the original. Close any app editing it and try again. The original file was kept.`,
+    credentials: (file) =>
+      'Could not unlock ' +
+      file +
+      '. Sign in as the original user, unlock the keychain and allow access, then reopen the app. Your original file was kept.',
+    backupSettings: (file) =>
+      'Could not read backup settings in ' + file + '. Check the file and try again. Your original file was kept.',
+    conflict: (home, previous) =>
+      'Two sets of data were found. Choose one to open this time. The other will be left alone.\n\nNew Bot  ' +
+      home +
+      '\nNengyong Bot  ' +
+      previous,
+    current: 'Open New Bot data',
+    interruptedImport: (saved) =>
+      `The import was interrupted. Check the saved data in ${saved}. After confirming its contents, rename the folder back to data and try again.`,
+    previousChanged: (file) =>
+      `The old database at ${file} changed after the upgrade. Both copies were kept. Back up the entire data folder, then move the old database and its journals to a separate folder and retry to continue using app.db.`,
+    previous: 'Open Nengyong Bot data',
+    unavailable: (dir) =>
+      'Could not safely migrate ' +
+      dir +
+      '. Check that it contains a complete database, has enough free space and is writable, then try again.',
+    exists: (dir) =>
+      dir +
+      ' already exists. Check its contents and move it aside before trying again to prevent overwriting your data.',
+    retry: 'Retry',
+    quit: 'Quit',
+  },
   homeInUse: {
-    title: 'Two copies of Nengyong Bot cannot share one home',
     detail: (home) =>
-      `Another copy is using ${home}. The one that opens second would take the first one's running tasks for interrupted ones, and their results would never come back. Quit the copy that is open; when developing, point NENGYONGBOT_HOME at another home.`,
+      `Another copy is using ${home}. The one that opens second would take the first one's running tasks for interrupted ones, and their results would never come back. Quit the copy that is open; when developing, point NEW_BOT_HOME at another home.`,
   },
   data: {
     missing: (moved, file) =>
       `Cannot find the data folder ${moved}. If it is on an external drive, connect it and open the app again; if you no longer need it, delete ${file} to start over in the default location.`,
     notAbsolute: (file) =>
       `${file} should hold the full path of the data folder: correct it, or delete it to start over in the default location`,
-    folderName: 'Nengyong Bot Data',
+    folderName: 'New Bot Data',
     moveInside: 'Cannot move it inside the current data folder',
-    insideApp: 'Cannot go inside the Nengyong Bot install folder: uninstalling deletes everything in it',
+    exportInside: 'Choose a backup location outside the current data folder.',
+    insideApp: 'Cannot go inside the New Bot install folder: uninstalling deletes everything in it',
     folderExists: (target) => `A folder with that name already exists: ${target}`,
     moveFailed: (reason) => `Moving failed; the data is unchanged: ${reason}`,
-    backupName: (stamp) => `Nengyong Bot Backup ${stamp}`,
+    backupName: (stamp) => `New Bot Backup ${stamp}`,
     backupExists: (target) => `A backup with that name already exists: ${target}`,
     importInUse: 'Cannot import the data folder in use right now',
-    noData: (file) => `This folder has no Nengyong Bot data (${file})`,
+    noData: (file) => `This folder has no New Bot data (${file})`,
     importFailed: (reason) => `Importing failed; the data is unchanged: ${reason}`,
     importRollbackFailed: (kept, reason) =>
       `Import failed and the original data could not be put back (${reason}). Your original data is in ${kept}.`,
@@ -37,12 +80,12 @@ export const main: Strings['main'] = {
   dataLeftApp: {
     title: 'Your data moved out of the install folder',
     detail: (from, to) =>
-      `Your data was in the Nengyong Bot install folder (${from}), which uninstalling deletes. It is now in ${to} and opens from there.`,
+      `Your data was in the New Bot install folder (${from}), which uninstalling deletes. It is now in ${to} and opens from there.`,
   },
   dataInApp: {
     title: 'Your data is still in the install folder',
     detail: (dataDir, reason) =>
-      `Your data is in the Nengyong Bot install folder (${dataDir}), which uninstalling deletes, and moving it out failed: ${reason}. Change its location in Settings · Data.`,
+      `Your data is in the New Bot install folder (${dataDir}), which uninstalling deletes, and moving it out failed: ${reason}. Change its location in Settings · Data.`,
   },
   dataDialogs: {
     cancel: 'Cancel',
@@ -91,6 +134,10 @@ export const main: Strings['main'] = {
     empty: 'The message is empty',
   },
   accounts: {
+    cannotSave: (file) =>
+      `Could not safely save ${file}. The original file was kept. Check the keychain, free space and write permissions, then try again.`,
+    cannotRead: (file) =>
+      `Could not read ${file}. Unlock the keychain and restart the app. If the problem persists, back up the file and move it aside before restarting. The original file is unchanged.`,
     noKeychain: 'The system keychain is unavailable, so the key cannot be saved safely',
     searchNeedsDeepSeek: "Web search needs an account on DeepSeek's own address",
     invalidInput: 'The input is not valid',
@@ -107,6 +154,6 @@ export const main: Strings['main'] = {
     cannotDownload: "The new version didn't finish downloading. Try again later",
     cannotInstall: "The new version couldn't be installed. Download it from GitHub Releases",
     moveToApplications:
-      "Move Nengyong Bot to the Applications folder first: an app opened from its disk image or Downloads can't update itself",
+      "Move New Bot to the Applications folder first: an app opened from its disk image or Downloads can't update itself",
   },
 }

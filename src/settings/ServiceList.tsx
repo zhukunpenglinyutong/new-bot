@@ -20,8 +20,8 @@ export function ServiceList({ connected, onPick, onClose }: Props) {
   const [query, setQuery] = useState('')
   const [notice, flash] = useFlash<string>()
   const needle = query.trim().toLowerCase()
-  const nengyongKeyName = strings().settings.dialog.pages.nengyongKey
-  const isNengyongKeyShown = `${nengyongKeyName} ${words.nengyongKeyHint}`.toLowerCase().includes(needle)
+  const hostedKeyName = strings().settings.dialog.pages.hostedKey
+  const isHostedKeyShown = `${hostedKeyName} ${words.hostedKeyHint}`.toLowerCase().includes(needle)
   const services = Object.values(SERVICES).filter(
     (service) =>
       (service.kind === 'custom' || !connected.includes(service.id)) &&
@@ -47,17 +47,17 @@ export function ServiceList({ connected, onPick, onClose }: Props) {
         />
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-3">
-        {isNengyongKeyShown && (
+        {isHostedKeyShown && (
           <li>
             <button
               type="button"
-              onClick={() => flash(strings().settings.nengyongKey.comingSoon)}
+              onClick={() => flash(strings().settings.hostedKey.comingSoon)}
               className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left"
             >
               <img src={appIcon} alt="" className="size-7" />
               <span className="min-w-0 flex-1">
-                <span className="block text-md">{nengyongKeyName}</span>
-                <span className="block truncate text-xs text-muted">{notice ?? words.nengyongKeyHint}</span>
+                <span className="block text-md">{hostedKeyName}</span>
+                <span className="block truncate text-xs text-muted">{notice ?? words.hostedKeyHint}</span>
               </span>
             </button>
           </li>
@@ -80,7 +80,7 @@ export function ServiceList({ connected, onPick, onClose }: Props) {
             </button>
           </li>
         ))}
-        {services.length === 0 && !isNengyongKeyShown && (
+        {services.length === 0 && !isHostedKeyShown && (
           <li className="px-2 py-6 text-center text-sm text-muted">{words.noMatch(query, SERVICES.custom.name)}</li>
         )}
       </ul>

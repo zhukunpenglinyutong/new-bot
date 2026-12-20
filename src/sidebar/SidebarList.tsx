@@ -8,6 +8,8 @@ import { Collapsible } from '../ui/Collapsible'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { EASE_SHARP } from '../ui/motion'
+import { useListReorder } from '../ui/useListReorder'
+import { type LongPress, useLongPress } from '../ui/useLongPress'
 import { BOT_DRAG_TYPE, BotRow } from './BotRow'
 import { DOT_LABELS, dotKindOf } from './botStatus'
 import { InlineRename } from './InlineRename'
@@ -17,21 +19,20 @@ import { useBotEntry, useSidebar } from './SidebarContext'
 import { SidebarSearch } from './SidebarSearch'
 import { StatusAvatar } from './StatusAvatar'
 import { StatusDot } from './StatusDot'
-import { HIDDEN_NAME, moveToSection, renameSection, toggleSection } from './sidebarState'
+import { HIDDEN_NAME, moveSection, moveToSection, renameSection, toggleSection } from './sidebarState'
 import { cappedCount, UnreadBadge } from './UnreadBadge'
 import { useSidebarSearch } from './useSidebarSearch'
 
 const PIN_PITCH = 102
 const PIN_GAP = 6
 const STATUS_FILTERS = ['busy', 'deciding', 'failed'] as const
-const FILTERS = ['unread', ...STATUS_FILTERS, 'asleep'] as const
+const FILTERS = ['unread', ...STATUS_FILTERS] as const
 type Filter = (typeof FILTERS)[number]
 const FILTER_LABELS: Record<Filter, string> = {
   unread: strings().sidebar.status.unread,
   busy: DOT_LABELS.busy,
   failed: DOT_LABELS.failed,
   deciding: DOT_LABELS.deciding,
-  asleep: DOT_LABELS.asleep,
 }
 
 /** The bot list beside the rail: a search field over the matching bots and chats, status filters, or every section. */
@@ -44,30 +45,21 @@ export function SidebarList({
   searchFocusNonce: number
   onCreate: () => void
 }) {
-  const { sidebar, statusOf, letGo } = useSidebar()
+  const { sidebar, statusOf } = useSidebar()
   const listId = useId()
   const recentId = useId()
   const search = useSidebarSearch()
   const [filter, setFilter] = useState<{ kind: Filter; matchedWhenPressed: string[] } | null>(null)
   const { needle } = search
 
-  const isMatch = (kind: Filter, bot: Bot) => {
-    switch (kind) {
-      case 'unread':
-        return (sidebar.unread[bot.id] ?? 0) > 0
-      case 'asleep':
-        return statusOf(bot.id).kind === 'asleep'
-      default:
-        return dotKindOf(statusOf(bot.id)) === kind
-    }
-  }
+  const isMatch = (kind: Filter, bot: Bot) =>
+    kind === 'unread' ? (sidebar.unread[bot.id] ?? 0) > 0 : dotKindOf(statusOf(bot.id)) === kind
   const matching = (kind: Filter) => inSidebarOrder(sidebar).filter((bot) => isMatch(kind, bot))
   const counts: Record<Filter, number> = {
     unread: unreadTotal(sidebar),
     busy: matching('busy').length,
     failed: matching('failed').length,
     deciding: matching('deciding').length,
-    asleep: matching('asleep').length,
   }
   const toggleFilter = (kind: Filter) =>
     setFilter((current) =>
@@ -146,7 +138,6 @@ export function SidebarList({
             (bot) => isMatch(filter.kind, bot) || filter.matchedWhenPressed.includes(bot.id),
           )}
           onClear={() => setFilter(null)}
-          onLetGo={filter.kind === 'asleep' ? letGo : undefined}
         />
       )}
       {!needle && !filter && <Sections />}
@@ -180,7 +171,7 @@ function FilterChip({
       }
       data-kind={kind}
       onClick={onToggle}
-      className="flex h-6 shrink-0 overflow-hidden rounded-full text-xs font-medium tabular-nums aria-pressed:ring-1 aria-pressed:ring-current data-[kind=busy]:bg-working/12 data-[kind=busy]:text-working data-[kind=deciding]:bg-accent/10 data-[kind=deciding]:text-accent data-[kind=failed]:bg-danger/10 data-[kind=failed]:text-danger data-[kind=unread]:bg-accent/10 data-[kind=unread]:text-accent data-[kind=asleep]:bg-muted/14 data-[kind=asleep]:text-soft"
+      className="flex h-6 shrink-0 overflow-hidden rounded-full text-xs font-medium tabular-nums aria-pressed:ring-1 aria-pressed:ring-current data-[kind=busy]:bg-working/12 data-[kind=busy]:text-working data-[kind=deciding]:bg-accent/10 data-[kind=deciding]:text-accent data-[kind=failed]:bg-danger/10 data-[kind=failed]:text-danger data-[kind=unread]:bg-accent/10 data-[kind=unread]:text-accent"
     >
       <span className="flex items-center gap-1 px-1.5">
         {kind === 'unread' ? (
@@ -194,19 +185,16 @@ function FilterChip({
   )
 }
 
-/** onLetGo: each row offers it on hover, for the list of sleeping bots */
 function FilteredBots({
   label,
   count,
   bots,
   onClear,
-  onLetGo,
 }: {
   label: string
   count: number
   bots: Bot[]
   onClear: () => void
-  onLetGo?: (bot: Bot) => void
 }) {
   const { sidebar } = useSidebar()
   return (
@@ -220,22 +208,9 @@ function FilteredBots({
       {bots.length === 0 && (
         <p className="px-3 py-10 text-center text-sm text-muted">{strings().sidebar.list.noneOfKind(label)}</p>
       )}
-      {bots.map((bot) =>
-        onLetGo ? (
-          <div key={bot.id} className="group/row relative">
-            <BotRow bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
-            <button
-              aria-label={strings().sidebar.menu.letGoTitle(bot.name)}
-              onClick={() => onLetGo(bot)}
-              className="absolute top-1/2 right-2.5 h-6.5 -translate-y-1/2 rounded-full bg-surface px-2.5 text-xs text-danger opacity-0 shadow-ring transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100"
-            >
-              {strings().sidebar.menu.letGo}
-            </button>
-          </div>
-        ) : (
-          <BotRow key={bot.id} bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
-        ),
-      )}
+      {bots.map((bot) => (
+        <BotRow key={bot.id} bot={bot} dimmed={sidebar.hidden.includes(bot.id)} />
+      ))}
     </div>
   )
 }
@@ -244,6 +219,7 @@ function FilteredBots({
 function Sections() {
   const { sidebar, update, editing, setEditing, openSectionMenu } = useSidebar()
   const view = sidebarView(sidebar)
+  const reorder = useListReorder((id, offset) => update((state) => moveSection(state, id, offset)))
 
   return (
     <>
@@ -261,14 +237,21 @@ function Sections() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto px-2 pb-4">
+      <div ref={reorder.list} className="flex-1 overflow-y-auto px-2 pb-4 [overflow-anchor:none]">
         {view.sections.map((section) => (
-          <DropSection key={section.id} label={section.name} sectionId={section.id}>
+          <DropSection
+            key={section.id}
+            label={section.name}
+            sectionId={section.id}
+            isDragging={section.id === reorder.draggingId}
+            insert={section.id === reorder.insertion?.id ? reorder.insertion.side : undefined}
+          >
             <SectionHeader
               name={section.name}
               botIds={section.bots.map((bot) => bot.id)}
               collapsed={section.collapsed}
               editing={editing?.kind === 'section' && editing.id === section.id}
+              onHold={view.sections.length > 1 ? reorder.start : undefined}
               onToggle={() => update((state) => toggleSection(state, section.id))}
               onMenu={(event) => openSectionMenu(event, section)}
               onRename={(name) => {
@@ -355,13 +338,27 @@ function PinnedBot({ bot }: { bot: Bot }) {
 }
 
 /** A section a bot row can be dropped on; `sectionId` `null` is 其他. Lit up while a bot hovers it. */
-function DropSection({ label, sectionId, children }: { label: string; sectionId: string | null; children: ReactNode }) {
+function DropSection({
+  label,
+  sectionId,
+  isDragging,
+  insert,
+  children,
+}: {
+  label: string
+  sectionId: string | null
+  isDragging?: boolean
+  insert?: 'before' | 'after'
+  children: ReactNode
+}) {
   const { update } = useSidebar()
   const [isOver, setIsOver] = useState(false)
   return (
     <section
       aria-label={label}
       data-over={isOver || undefined}
+      data-reorder-id={sectionId}
+      data-dragging={isDragging || undefined}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes(BOT_DRAG_TYPE)) return
         event.preventDefault()
@@ -377,8 +374,14 @@ function DropSection({ label, sectionId, children }: { label: string; sectionId:
         const botId = event.dataTransfer.getData(BOT_DRAG_TYPE)
         if (botId) update((state) => moveToSection(state, botId, sectionId))
       }}
-      className="rounded-lg transition-colors duration-150 data-over:bg-hover"
+      className="group/section relative rounded-lg transition-colors duration-150 data-over:bg-hover data-dragging:[&>div]:opacity-40!"
     >
+      {insert && (
+        <span
+          data-side={insert}
+          className="pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-accent before:absolute before:-top-0.5 before:size-1.5 before:rounded-full before:bg-accent data-[side=before]:-top-1 data-[side=after]:-bottom-1"
+        />
+      )}
       {children}
     </section>
   )
@@ -389,13 +392,15 @@ interface HeaderProps {
   botIds: string[] // collapsed, the header counts those at work and those that failed
   collapsed: boolean
   editing?: boolean
+  onHold?: (press: LongPress) => void
   onToggle: () => void
   onMenu?: (event: MouseEvent) => void
   onRename?: (name: string | null) => void
 }
 
 /** Expanded: plain label, chevron on hover. Collapsed: grey pill with a right chevron. */
-function SectionHeader({ name, botIds, collapsed, editing, onToggle, onMenu, onRename }: HeaderProps) {
+function SectionHeader({ name, botIds, collapsed, editing, onHold, onToggle, onMenu, onRename }: HeaderProps) {
+  const longPress = useLongPress(onHold)
   if (editing && onRename) {
     return (
       <div className="mt-2 flex h-8 items-center px-1.5">
@@ -411,14 +416,20 @@ function SectionHeader({ name, botIds, collapsed, editing, onToggle, onMenu, onR
   }
   return (
     <button
+      {...longPress.handlers}
+      data-movable={onHold ? '' : undefined}
+      title={onHold && strings().sidebar.list.reorderSection}
       aria-expanded={!collapsed}
       onClick={onToggle}
       onContextMenu={onMenu}
-      className="group mt-2 flex h-8 w-full items-center rounded-md px-3 text-left text-sm text-muted transition-colors duration-150 hover:text-soft not-aria-expanded:bg-line"
+      className="group mx-auto mt-2 flex h-8 w-full scroll-my-2 items-center rounded-md px-3 text-left text-sm text-muted transition-colors duration-150 hover:text-soft not-aria-expanded:bg-line data-movable:touch-none group-data-dragging/section:relative group-data-dragging/section:z-10 group-data-dragging/section:w-4/5 group-data-dragging/section:cursor-grabbing group-data-dragging/section:bg-surface group-data-dragging/section:text-ink group-data-dragging/section:shadow-pop group-data-dragging/section:scale-none"
     >
+      <span className="mr-2 hidden text-accent group-data-dragging/section:block">
+        <Icon name="folder" size={15} />
+      </span>
       <span className="flex-1 truncate">{name}</span>
       {collapsed && <StatusSummary botIds={botIds} />}
-      <span className="transition-opacity duration-150 group-aria-expanded:opacity-0 group-aria-expanded:group-hover:opacity-100">
+      <span className="transition-opacity duration-150 group-aria-expanded:opacity-0 group-aria-expanded:group-hover:opacity-100 group-data-dragging/section:hidden">
         <Icon name={collapsed ? 'chevron' : 'down'} size={14} />
       </span>
     </button>

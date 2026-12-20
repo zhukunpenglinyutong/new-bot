@@ -1,15 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/01-hero-zh-dark.webp" />
-  <img alt="Nengyong Bot 截图：左边侧边栏按分组列出一群 Bot，右边主 Bot 小满把三件事派给不同的 Bot，顶部的灵动岛显示后台任务" src="./assets/illustrations/01-hero-zh-light.webp" />
+  <img alt="New Bot 截图：左边侧边栏按分组列出一群 Bot，右边主 Bot 小满把三件事派给不同的 Bot，顶部的灵动岛显示后台任务" src="./assets/illustrations/01-hero-zh-light.webp" />
 </picture>
 
 ---
 
 <div align="center"><a name="readme-top"></a>
 
-<img width="120" alt="Nengyong Bot 图标" src="./build/icon-1024.png" />
+<img width="120" alt="New Bot 图标" src="./build/icon-1024.png" />
 
-# Nengyong Bot（能用 Bot）
+# New Bot
 
 **一群在你电脑上干活的 AI 助手：主 Bot 接活分派，其他 Bot 各管一摊**
 
@@ -23,7 +23,7 @@
 
 </div>
 
-Nengyong Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bot，每个管一件事：要动手的活交给后台任务，到点的事按例行任务自动跑，做成过的做法存成流程，结果可以做成能点的小程序，结论都回到聊天里。
+New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bot，每个管一件事：要动手的活交给后台任务，到点的事按例行任务自动跑，做成过的做法存成流程，结果可以做成能点的小程序，结论都回到聊天里。
 
 ---
 
@@ -40,7 +40,7 @@ Nengyong Bot 是一个在本机运行的桌面应用。你在侧边栏里养一�
 </tr>
 </table>
 
-> 想出现在这里？赞助合作请联系 [kz298@nau.edu](mailto:kz298@nau.edu?subject=Nengyong%20Bot%20Sponsorship)
+> 想出现在这里？赞助合作请联系 [kz298@nau.edu](mailto:kz298@nau.edu?subject=New%20Bot%20Sponsorship)
 
 ---
 
@@ -50,23 +50,34 @@ Nengyong Bot 是一个在本机运行的桌面应用。你在侧边栏里养一�
 
 从 [Releases][release-link] 下载：macOS 用 `.dmg`（Apple 芯片选 `arm64`，Intel 选 `x64`），Windows（x64）用 `Setup.exe`，Linux（x64）用 `.AppImage`（下载后先 `chmod +x` 再运行）。装好以后，每次启动都会检查有没有新版本，有就弹窗问你，点「立即更新」才下载，下完自动重启；设置里的「更新记录」页也能随时检查。
 
-第一次启动会进入引导：给主 Bot 起名、告诉它怎么称呼你、接一个模型服务（比如 DeepSeek，填 API Key 即可），再按你的身份招几个 Bot。
+首次安装后，跟着引导给主 Bot 起名、告诉它怎么称呼你、接一个模型服务（比如 DeepSeek，填 API Key 即可），再按你的身份招几个 Bot。
+
+### 从 Nengyong Bot 升级
+
+已安装的测试版可以直接更新到 `1.0.0`。在设置的「更新记录」里点「检查更新」，找到新版本后点「立即更新」。升到正式版后，只会收到后续正式版的更新提示。
+
+如果数据放在移动硬盘上，请在升级前接好。手动安装时请先彻底退出旧版。第一次打开 New Bot 时，应用会自动把默认目录 `~/.nengyongbot` 里的数据迁到 `~/.new-bot`。校验通过后，原目录会保留在 `~/.new-bot.before-upgrade`，供需要时恢复。如果新旧目录里都有数据，应用会请你选择这次打开哪一份，另一份保持原样。
+
+如果你把数据目录移到了应用目录之外，升级后仍使用原位置。New Bot 会在这里生成 `app.db`，同时保留旧数据库。
+
+在 Mac 上用 DMG 手动升级时，先按 ⌘Q 退出 Nengyong Bot，再从「应用程序」打开 New Bot。迁移完成后，如果检测到同一目录下的旧应用并通过校验，可以选择将它移到废纸篓。如果之前固定了旧图标，请从 Dock 移除它，再右键点 New Bot，选择「选项」里的「在 Dock 中保留」。
+
+迁移后，原来的 `~/.nengyongbot` 会变成一个小文件，防止误开旧版时创建空数据库。请保留它。误开早期版本时，可能看到目录已存在的报错，退出并打开 New Bot 即可。通过环境变量指定应用目录的用户请只运行新版，以免继续向旧数据库写入。
 
 ### 从源码运行
 
 需要 Node.js 24 或更高版本。
 
 ```sh
-git clone https://github.com/zhukunpenglinyutong/nengyong-bot.git
-cd nengyong-bot
+git clone https://github.com/zhukunpenglinyutong/new-bot.git
+cd new-bot
 npm install
 npm run app     # 启动桌面应用
 npm run dev     # 只在浏览器里看界面，用演示数据，不用接模型
 ```
 
 > [!TIP]
-> 应用数据默认放在 `~/.nengyongbot`。已经装了安装版的话，开发时换一个目录，不然两边会同时读写同一份数据：
-> `NENGYONGBOT_HOME=/tmp/nengyongbot-dev npm run app`
+> 开发时可用 `NEW_BOT_HOME=/tmp/new-bot-dev npm run app` 把开发数据和日常数据分开。指定的应用目录会在原位升级。旧变量 `NENGYONGBOT_HOME` 仍可用，两者都设置时优先用 `NEW_BOT_HOME`。
 
 <div align="right"><a href="#readme-top">返回顶部 ↑</a></div>
 
@@ -130,6 +141,7 @@ Bot 的后台任务能写一个手机竖屏大小的页面，再把数据放进�
 - 页面跑在沙箱 iframe 里，不能联网。
 - 每改一次页面是一个新版本；任务只换数据时不升版本。
 - 收起的小程序 5 分钟内还收任务放进来的新数据，之后挂起；关掉的保留 30 分钟，之后再打开会重新启动。
+- 新页面通过 `window.newbot` 读写数据、给 Bot 发消息，旧小程序仍可使用原来的接口名。
 - 页面和数据存在资料库的 `apps/<id>/` 下。
 
 </details>
@@ -156,7 +168,7 @@ Bot 的后台任务能写一个手机竖屏大小的页面，再把数据放进�
 
 ## 安全与隐私
 
-- 聊天记录、Bot、流程和资料库都存在本机的数据目录（默认 `~/.nengyongbot/data`），对话存在 SQLite 里。
+- 本机数据目录默认为 `~/.new-bot/data`。聊天记录、Bot 和流程保存在 SQLite 数据库 `app.db` 里，资料库文件在 `library/` 下，安装的技能在 `skills/` 下。
 - API Key 只存进系统钥匙串，界面上只显示末 4 位。
 - 应用没有自己的服务器，也不收集使用数据。对外的网络请求只有：你接的模型服务、DeepSeek 网络搜索、Bot 打开的网页、你接的 MCP 服务，以及内置的模型目录查不到某个模型时，从 LiteLLM 的 GitHub 仓库下载一次最新目录。
 
@@ -195,13 +207,13 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 ## 反馈
 
-- 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/nengyong-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。
+- 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/new-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。
 - Beta 期间暂不接受 Pull Request。想改什么，先开 Issue 说说。
 
 <details>
 <summary><kbd>Star History</kbd></summary>
 
-[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/nengyong-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/nengyong-bot&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=zhukunpenglinyutong/new-bot&type=Date)](https://www.star-history.com/#zhukunpenglinyutong/new-bot&Date)
 
 </details>
 
@@ -211,7 +223,7 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 代码以 [MIT 许可证](LICENSE)开源：可以自由使用、修改、分发和商用，保留版权与许可声明即可。
 
-「Nengyong Bot」这个名字和应用图标不在 MIT 授权范围内，见 [TRADEMARKS.md](TRADEMARKS.md)。用到的第三方数据及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+「New Bot」和「Nengyong Bot」这两个名字和应用图标不在 MIT 授权范围内，见 [TRADEMARKS.md](TRADEMARKS.md)。用到的第三方数据及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 声明
 
@@ -219,10 +231,10 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 <!-- LINK GROUP -->
 
-[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/nengyong-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
-[release-link]: https://github.com/zhukunpenglinyutong/nengyong-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/nengyong-bot?color=white&labelColor=black&style=flat-square
+[release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
+[release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
+[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
 [license-link]: ./LICENSE
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
-[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/nengyong-bot?color=ffcb47&labelColor=black&style=flat-square
-[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/nengyong-bot?color=ff80eb&labelColor=black&style=flat-square
+[stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
+[issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square

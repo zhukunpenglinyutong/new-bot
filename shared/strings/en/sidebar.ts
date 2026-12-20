@@ -39,6 +39,7 @@ export const sidebar: Strings['sidebar'] = {
     botName: 'Bot name',
     nextRoutine: 'Next routine',
     sectionName: 'Section name',
+    reorderSection: 'Press and hold, then drag to reorder sections',
     unreadCount: (count) => plural(count, 'unread reply', 'unread replies'),
   },
   search: {

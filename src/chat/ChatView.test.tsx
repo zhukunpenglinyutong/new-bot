@@ -113,6 +113,17 @@ it('recalls user and queued text while skipping replies and attachment-only mess
   expect(input).toHaveTextContent('第一条')
 })
 
+it('marks an interrupted queued message as unsent and lets the user recall its text', async () => {
+  const { user, onSend } = renderChat([{ kind: 'unsent', seq: 1, at: 1, text: '改成内部版' }])
+  expect(screen.getByText('改成内部版')).toBeInTheDocument()
+  expect(screen.getByText(/排队时中断/)).toBeInTheDocument()
+  const input = screen.getByRole('textbox')
+  await user.click(input)
+  await user.keyboard('{arrowup}')
+  expect(input).toHaveTextContent('改成内部版')
+  expect(onSend).not.toHaveBeenCalled()
+})
+
 it('starts browsing the new bot history after switching bots and keeps their drafts separate', async () => {
   const { user, update, drafts } = renderChat([{ kind: 'user', seq: 1, at: 1, text: '主 Bot 的历史' }])
   const other = DEMO_SIDEBAR.bots.find((bot) => bot.id !== MAIN_BOT.id)
@@ -218,4 +229,16 @@ it('marks and scrolls the focused message into view once it appears, highlightin
   expect([...marks].map((mark) => mark.textContent)).toEqual(['定位', '指示点'])
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   expect(screen.getByText('第一条消息').closest('[data-focused]')).toBeNull()
+})
+
+it('starts a free-text reply to one pending question without sending until the user is ready', async () => {
+  const { user, onSend } = renderChat([
+    { kind: 'tool', name: 'ask_user', seq: 1, at: 1, output: { question: '补日报吗？', answers: ['补', '不补'] } },
+    { kind: 'tool', name: 'ask_user', seq: 2, at: 2, output: { question: '换方案吗？', answers: ['换', '不换'] } },
+  ])
+  await user.click(screen.getByRole('button', { name: '回复「换方案吗？」' }))
+  expect(screen.getByRole('textbox', { name: '回复…' })).toHaveFocus()
+  expect(onSend).not.toHaveBeenCalled()
+  await user.keyboard('等明天开完会再决定{enter}')
+  expect(onSend).toHaveBeenCalledWith('等明天开完会再决定', [], 2)
 })

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appIdentity'
 import type { Strings } from '../../strings'
 
 export const models: Strings['models'] = {
@@ -69,7 +70,7 @@ export const models: Strings['models'] = {
     noMatch: (query, customName) =>
       `No match for “${query}”. Anything OpenAI-compatible can connect through “${customName}”`,
     localHint: 'Models on this computer; the key is optional',
-    nengyongKeyHint: 'From Nengyong Bot, no sign-up',
+    hostedKeyHint: `From ${APP_NAME}, no sign-up`,
     customHint: 'Relays, company intranets and self-hosted services',
   },
   menu: {

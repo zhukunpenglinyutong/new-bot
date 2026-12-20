@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from 'react'
 import { type Bot, newBotId } from '../../shared/bot'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import type { SidebarState } from '../../shared/sidebar'
 import { CreateBotDialog } from '../bot/CreateBotDialog'
 import type { Thread } from '../harnessState'
@@ -17,7 +17,7 @@ import { SidebarContext } from './SidebarContext'
 import { SidebarList } from './SidebarList'
 import { SidebarRail } from './SidebarRail'
 import { resolveDrag, resolveKey, SIDEBAR_MAX, type SidebarLayout } from './sidebarLayout'
-import { letGoConfirmation, sidebarMenu } from './sidebarMenu'
+import { sidebarMenu } from './sidebarMenu'
 import { createBot } from './sidebarState'
 import { useSidebarMenus } from './useSidebarMenus'
 import { strings } from '../../shared/strings'
@@ -35,7 +35,7 @@ interface Props {
   onLayout: (next: SidebarLayout) => void
   onUsage: () => void
   onSettings: () => void
-  onSearchChats: NengyongBotBridge['searchChats']
+  onSearchChats: AppBridge['searchChats']
   mainBadge?: ReactNode
   newBotName?: string
 }
@@ -143,7 +143,6 @@ export function Sidebar({
         setEditing: menus.setEditing,
         openBotMenu: menus.openBotMenu,
         openSectionMenu: menus.openSectionMenu,
-        letGo: (bot) => menus.setConfirmation(letGoConfirmation(bot, onSidebarChange)),
         searchChats: onSearchChats,
         mainBadge,
       }}

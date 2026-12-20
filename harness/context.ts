@@ -68,7 +68,7 @@ function toolChars(tool: ToolSet[string]): number {
   return (tool.description?.length ?? 0) + JSON.stringify(schema).length
 }
 
-const NO_ENTRIES: Record<Entry['kind'], number> = {
+const NO_ENTRIES: ContextView['transcript']['counts'] = {
   user: 0,
   bot: 0,
   'from-bot': 0,
@@ -81,6 +81,9 @@ const NO_ENTRIES: Record<Entry['kind'], number> = {
   tool: 0,
 }
 
-function countKinds(entries: Entry[]): Record<Entry['kind'], number> {
-  return entries.reduce((counts, entry) => ({ ...counts, [entry.kind]: counts[entry.kind] + 1 }), NO_ENTRIES)
+function countKinds(entries: Entry[]) {
+  return entries.reduce((counts, entry) => {
+    if (entry.kind === 'unsent') return counts
+    return { ...counts, [entry.kind]: counts[entry.kind] + 1 }
+  }, NO_ENTRIES)
 }

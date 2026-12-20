@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BackupProviderId, BackupTargetInput, BackupTargetView } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { Dialog } from '../ui/Dialog'
 import { BackupPasswordStep } from './BackupPasswordStep'
 import { BackupProviderList } from './BackupProviderList'
@@ -14,7 +14,7 @@ type Step =
 
 interface Props {
   target: BackupTargetView | null // null: adding one
-  bridge: Pick<NengyongBotBridge, 'saveBackupTarget' | 'removeBackupTarget' | 'pauseBackupTarget'>
+  bridge: Pick<AppBridge, 'saveBackupTarget' | 'removeBackupTarget' | 'pauseBackupTarget'>
   onClose: () => void
 }
 

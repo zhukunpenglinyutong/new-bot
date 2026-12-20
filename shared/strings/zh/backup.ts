@@ -1,3 +1,5 @@
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
+
 const REGIONS: Record<string, string> = {
   'cn-hangzhou': '杭州',
   'cn-shanghai': '上海',
@@ -18,18 +20,23 @@ const REGIONS: Record<string, string> = {
 }
 
 export const backup = {
-  folderName: 'Nengyong Bot 自动备份',
+  folderName: `${APP_NAME} 自动备份`,
   errors: {
     unreadable: '备份文件读不出来：可能不完整，或者不是用这个备份密码加密的',
     wrongPassword: '备份密码不对',
     insideData: '不能放在数据目录里：数据出了事，备份会一起没',
-    insideApp: '不能放在 Nengyong Bot 的安装目录里：卸载时那里的文件会被一起删掉',
+    insideApp: `不能放在 ${APP_NAME} 的安装目录里：卸载时那里的文件会被一起删掉`,
     insideBackups: '不能放到现在的备份文件夹里面',
     folderExists: (target: string) => `已有同名的文件夹：${target}`,
     moveFailed: (reason: string) => `没能搬过去，备份还在原来的地方：${reason}`,
     busy: '正在备份或恢复，等它做完再试',
     noDataKey: '这台电脑上没有备份密码：先在「添加云端备份」里重新连上这个位置',
     otherKey: '这里已经有用另一个备份密码加密的备份。换一个文件夹，或者先从它恢复',
+    previousFolder: (folder: string) =>
+      `发现旧版备份。请把目录改为「${folder}」再连接，提示输入密码时用原来的备份密码。想分开备份，可以另填一个目录。`,
+    cannotCheckPrevious: (folder: string, reason: string) =>
+      `无法检查旧版备份目录「${folder}」。${reason}。请确认读取权限，或另填一个目录再连接。`,
+    missingKey: '这里已有备份，但缺少 key.json。请先从原来的电脑或云端历史版本找回这个文件。',
     noKeychain: '这台电脑的系统钥匙串用不了，存不了云端的密码',
     unknownTarget: '没有这个备份位置',
     noSecret: '把密码或 Secret 填上',
@@ -44,7 +51,7 @@ export const backup = {
     noNewFolder: (names: string[]) =>
       names.length === 0
         ? '这一层建不了新文件夹，要放进一个已有的文件夹里'
-        : `这一层建不了新文件夹，要放进已有的文件夹里，写成「文件夹名/NengyongBot」。这里有：${names.join('、')}`,
+        : `这一层建不了新文件夹，要放进已有的文件夹里，写成「文件夹名/${APP_SLUG}」。这里有：${names.join('、')}`,
     notWebdav: '这个地址不是 WebDAV：填 NAS 设置里 WebDAV 那一项显示的地址和端口，不是打开网页管理界面的那个',
     full: '空间不够了',
     tooMany: '请求太频繁，被暂时拦下了，过一会儿会再试',

@@ -68,7 +68,9 @@ export function demoContext(entries: Entry[]): ContextView {
       from: entries[0]?.seq ?? 0,
       to: entries.at(-1)?.seq ?? 0,
       messages: entries.flatMap((entry): ContextMessage[] =>
-        'text' in entry ? [{ role: entry.kind === 'bot' ? 'assistant' : 'user', text: entry.text }] : [],
+        'text' in entry && entry.kind !== 'unsent'
+          ? [{ role: entry.kind === 'bot' ? 'assistant' : 'user', text: entry.text }]
+          : [],
       ),
       counts: {
         user: kinds('user'),

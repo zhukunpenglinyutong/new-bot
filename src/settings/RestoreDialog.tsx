@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { type BackupSnapshotView, type BackupView, LOCAL_BACKUP } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage, type Loaded, settle } from '../ipcErrorMessage'
 import { dateTimeLabel, timeLabel } from '../timeLabel'
@@ -15,7 +15,7 @@ import { DialogPages } from './DialogPages'
 
 interface Props {
   backup: BackupView
-  bridge: Pick<NengyongBotBridge, 'backupSnapshots' | 'restoreBackup'>
+  bridge: Pick<AppBridge, 'backupSnapshots' | 'restoreBackup'>
   onClose: () => void
 }
 

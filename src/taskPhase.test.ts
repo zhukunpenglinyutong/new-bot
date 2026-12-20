@@ -84,6 +84,6 @@ it('names the coding agent and its model as who works on a task, or the app and 
     name: 'Claude Code',
     model: 'claude-fable-5-2',
   })
-  expect(runnerOf(task(), 'deepseek-v4-pro')).toEqual({ name: 'Nengyong Bot', model: 'deepseek-v4-pro' })
-  expect(runnerOf(task({ model: 'kimi-k2' }), 'deepseek-v4-pro')).toEqual({ name: 'Nengyong Bot', model: 'kimi-k2' })
+  expect(runnerOf(task(), 'deepseek-v4-pro')).toEqual({ name: 'New Bot', model: 'deepseek-v4-pro' })
+  expect(runnerOf(task({ model: 'kimi-k2' }), 'deepseek-v4-pro')).toEqual({ name: 'New Bot', model: 'kimi-k2' })
 })

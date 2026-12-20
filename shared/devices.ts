@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { NengyongBotBridge } from './bridge'
+import type { AppBridge } from './bridge'
 
 /** 设备: a phone, tablet or other computer the user let in over the local network to use this computer's bots. */
 export const DeviceKind = z.enum(['phone', 'tablet', 'computer'])
@@ -43,6 +43,7 @@ export const DEVICE_METHODS = [
   'deleteMiniApp',
   'miniAppHtml',
   'history',
+  'taskConclusion',
   'deleteMessages',
   'previews',
   'panel',
@@ -58,7 +59,7 @@ export const DEVICE_METHODS = [
   'getSidebar',
   'getLimits',
   'getOkrMode',
-] as const satisfies readonly (keyof NengyongBotBridge)[]
+] as const satisfies readonly (keyof AppBridge)[]
 
 /** The HTTP API a paired browser uses in place of preload's IPC; every path but these few needs the device's cookie. */
 export const REMOTE_API = {

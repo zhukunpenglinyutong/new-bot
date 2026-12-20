@@ -1,6 +1,6 @@
 import { Suspense, use, useState } from 'react'
 import type { Bot } from '../../shared/bot'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import type { Price, UsageView } from '../../shared/usage'
 import { type Loaded, settle } from '../ipcErrorMessage'
 import { Segmented } from '../ui/Segmented'
@@ -16,7 +16,7 @@ import { type Dimension, type MeasuredView, modelColors, namesOf, type Range, to
 import { strings } from '../../shared/strings'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'usage' | 'setModelPrice'>
+  bridge: Pick<AppBridge, 'usage' | 'setModelPrice'>
   bots: Bot[]
 }
 

@@ -1,5 +1,7 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const app = {
-  loadFailed: (reason: string) => `Nengyong Bot 读取数据失败：${reason}`,
+  loadFailed: (reason: string) => `${APP_NAME} 读取数据失败：${reason}`,
   failure: (what: string, reason: string) => `${what}：${reason}`,
   editMiniApp: (name: string) => `把「${name}」改一下：`,
   time: {

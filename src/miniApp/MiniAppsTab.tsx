@@ -1,5 +1,5 @@
 import type { TaskView } from '../../shared/bridge'
-import { isBeingChanged, latestVersion, type MiniApp } from '../../shared/miniApp'
+import { isBeingChanged, latestVersion, type MiniApp, miniAppUpdatedAt } from '../../shared/miniApp'
 import { dateLabel } from '../timeLabel'
 import { PanelAddRow } from '../bot/PanelCard'
 import { useNavigation } from '../NavigationContext'
@@ -21,7 +21,6 @@ interface Props {
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
 }
 
-/** The panel's 小程序 tab: the bot's mini apps as cards showing what each looks like now, its version and how it is doing. */
 export function MiniAppsTab({ miniApps, runs, tasks, thumbUrl, onFill }: Props) {
   const words = strings().miniApp.tab
   const { openMiniApp } = useNavigation()
@@ -58,9 +57,7 @@ export function MiniAppsTab({ miniApps, runs, tasks, thumbUrl, onFill }: Props) 
                     data-status={isEditing ? 'editing' : status?.kind}
                     className="truncate text-xs text-muted data-[status=editing]:text-accent data-[status=update]:text-accent"
                   >
-                    {isEditing
-                      ? words.changing
-                      : (status?.text ?? words.updated(dateLabel(Math.max(app.dataAt ?? 0, latest.at))))}
+                    {isEditing ? words.changing : (status?.text ?? words.updated(dateLabel(miniAppUpdatedAt(app))))}
                   </small>
                 </button>
               </li>

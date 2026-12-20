@@ -68,14 +68,14 @@ afterEach(() => fake.server.close())
 const connection = (folder: string) => ({ kind: 'webdav', url: address, username: 'me@example.com', folder }) as const
 
 it('makes the folders it needs, one level at a time', async () => {
-  await createWebdavStore(connection('Nengyong Bot/备份'), 'app-password').check()
+  await createWebdavStore(connection('New Bot/备份'), 'app-password').check()
   expect([...fake.folders]).toEqual(
-    expect.arrayContaining(['/dav/Nengyong Bot/', '/dav/Nengyong Bot/备份/', '/dav/Nengyong Bot/备份/blobs/']),
+    expect.arrayContaining(['/dav/New Bot/', '/dav/New Bot/备份/', '/dav/New Bot/备份/blobs/']),
   )
 })
 
 it('writes, lists, reads and removes files in the folder', async () => {
-  const store = createWebdavStore(connection('NengyongBot'), 'app-password')
+  const store = createWebdavStore(connection('new-bot'), 'app-password')
   await store.check()
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dav-')), 'blob')
   fs.writeFileSync(file, 'sealed content')
@@ -98,14 +98,11 @@ it('says a wrong password plainly', async () => {
 it('names the folders to pick from when the top takes no new folder', async () => {
   fake.folders.add('/dav/home/')
   fake.lockedFolders.add('/dav/')
-  await expect(createWebdavStore(connection('NengyongBot'), 'app-password').check()).rejects.toThrow('这里有：home')
+  await expect(createWebdavStore(connection('new-bot'), 'app-password').check()).rejects.toThrow('这里有：home')
 })
 
 it('says it cannot find an address with no folder there, a typo in it say', async () => {
-  const store = createWebdavStore(
-    { ...connection('NengyongBot'), url: address.replace('/dav/', '/dva/') },
-    'app-password',
-  )
+  const store = createWebdavStore({ ...connection('new-bot'), url: address.replace('/dav/', '/dva/') }, 'app-password')
   await expect(store.check()).rejects.toThrow('找不到这个地址')
 })
 
@@ -114,10 +111,7 @@ it('refuses an address that is not WebDAV, like the web page of a NAS', async ()
   await new Promise<void>((resolve) => page.listen(0, '127.0.0.1', resolve))
   const bound = page.address()
   if (!bound || typeof bound === 'string') throw new Error('the page server is not listening on a port')
-  const store = createWebdavStore(
-    { ...connection('NengyongBot'), url: `http://127.0.0.1:${bound.port}/` },
-    'app-password',
-  )
+  const store = createWebdavStore({ ...connection('new-bot'), url: `http://127.0.0.1:${bound.port}/` }, 'app-password')
   await expect(store.check()).rejects.toThrow('不是 WebDAV')
   page.close()
 })

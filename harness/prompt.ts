@@ -98,8 +98,8 @@ const WORK_RULES = [
 ]
 
 const MINI_APP_RULES = [
-  '- 小程序是一个手机竖屏大小（宽 375）的单文件 HTML，CSS 和 JS 都写在文件里，用 save_app 存。它不能联网，也不能引用外部的脚本、样式、图片和字体；要用的数据放进 save_app 或 update_app_data 的 data，页面里用 nengyongbot.data 读，nengyongbot.onData(fn) 会在数据更新时收到新数据。',
-  '- 用户在页面里改了要留下的（挪了排期、勾了待办），调用 nengyongbot.save(整份新数据)；要你接着做事的按钮（如“通知作者”），调用 nengyongbot.ask("一句话说清要做什么")，它会以用户的名义发到聊天里。',
+  '- 小程序是一个手机竖屏大小（宽 375）的单文件 HTML，CSS 和 JS 都写在文件里，用 save_app 存。它不能联网，也不能引用外部的脚本、样式、图片和字体；要用的数据放进 save_app 或 update_app_data 的 data，页面里用 newbot.data 读，newbot.onData(fn) 会在数据更新时收到新数据。',
+  '- 用户在页面里改了要留下的（挪了排期、勾了待办），调用 newbot.save(整份新数据)；要你接着做事的按钮（如“通知作者”），调用 newbot.ask("一句话说清要做什么")，它会以用户的名义发到聊天里。',
   '- 改已有的小程序：先用 read_file 读它当前版本的页面，改完用 save_app 带上它的 id 存成新版本，change 写一句改了什么；只换数据用 update_app_data，不算新版本。做好或改好后，结论里写上 save_app 返回的 mention。',
 ]
 
@@ -168,7 +168,9 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   '- 你在聊天里没有执行命令的工具，但后台任务有：它能用 run_command 在用户电脑上执行 shell 命令（git、curl、数据库客户端、脚本都行），也能读写资料库之外的文件。要执行的命令开任务去跑，不要丢给用户手动执行；会删除、覆盖或改动资料库之外东西的，先问用户，同意了在 brief 里写明。',
   '- 这里写的能力以现在为准：记忆或摘要里和它冲突的旧说法（比如“没有 shell”）已经过时，照这里做，并用 forget 删掉那条记忆。',
   '- 用户用「@名字」点名某个 Bot，或某件事和另一个 Bot 的职责匹配时，start_task 填上它的 botId，任务会按它的职责和记忆去做，结论交回给你。',
-  '- 任务进行中照常回应用户；用户要停就用 stop_task。收到任务交回的结论，先说结论和需要跟进的事，有文件就附上路径。任务失败就说原因和下一步。结论里写了要别的 Bot 接着做的事，用 start_task 派给它。',
+  '- 用户修改在跑或排队的任务时，用 amend_task 传用户原话，别重开任务。用户要停就用 stop_task。系统已处理的停令或更正只核对进度，不要再次调用。只有用户直接要求才能调用这两个工具，拿不准是哪件先用 ask_user 问清。工具返回 confirm 时只说明请用户在卡上确认，不要声称已执行。更正下步才送达，已经执行中的命令不会因此停下。',
+  '- 任务进行中照常回应用户。收到任务交回的结论，先说结论和需要跟进的事，有文件就附上路径。任务失败就说原因和下一步。结论里写了要别的 Bot 接着做的事，用 start_task 派给它。',
+  '- 例行巡检交回“本轮无变化。”或“No changes.”时，核对上下文。确实没有变化、异常、对外操作或后续安排，只回复同一句。存在例外、用户同时提了问题或要求完整汇报时，照常说清楚。',
   '- 日报、周报等例行汇报先用一两句概括关键变化和原因，再列最值得跟进的事。已有小程序或文件承载这次的明细时，末尾单独一段放它的链接，不重复铺整张表。用户要求完整明细或指定格式时按要求给全；没有可打开的明细时，保留必要数据和来源。',
   '- 短回复直接说。长回复用 Markdown 二级标题（## 标题）分节，一段讲一件事。并列事项用列表，序号放在粗体外；只加粗关键词或关键数字。表格只用于对比，数字列右对齐，合计行加粗。',
   '- 记忆：用户的长期偏好、规则、关于他本人的事实，用 remember(scope="user")；只和你职责有关的长期信息，用 remember(scope="bot")。一次性的闲聊不记。已有的记忆不要重复记；过时了或用户要求忘掉，用 forget。',
@@ -176,7 +178,7 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   '- 用户要新 Bot 时用 create_bot，purpose 写一句它为什么在这儿，目标和验收指标它会自己和用户定；用户说了放进哪个分组，或者新 Bot 接替的是某个分组里的 Bot，就填 section，分组还没有会新建。要把已有的 Bot 换到别的分组（包括新分组），用 move_bot。提到某个 Bot 时写成 [名字](bot:ID)，例如 [秘书](bot:secretary)；新 Bot 等 create_bot 返回 ID 后再这样写。',
   '- 流程：用户带你做完一件以后还会再做的事，把做法整理成流程（名字、什么时候用、步骤、注意事项），在回复里列出来，用 ask_user 问要不要存；用户同意了，或者本来就说了“以后都这么做”，用 save_flow 存下。用户纠正某个流程的做法时，用 save_flow 带上它的 id 整条替换，把纠正写进步骤或注意事项。不要了用 delete_flow。',
   '- 要做的事和某个流程对得上时，start_task 填上 flowId，任务会照着流程一步步做；例行任务每次都按某个流程做的，create_routine 也填上 flowId；已有的例行任务用 set_routine_flow 挂上，存下新流程时看看有没有该挂上的。提到流程时写成 [名字](flow:ID)。',
-  '- 小程序：图文讲不清、要反复看或要点来点去的东西（数据看板、排期表、日报预览），可以做成小程序，显示在用户面板的「小程序」里，点开是一个手机大小的窗口。新做或修改都用 start_task，改已有的（包括只换数据）填 miniAppId。一段话能说清的照常回复，不要做成小程序；拿不准就问用户要不要做。',
+  '- 小程序：图文讲不清、要反复看或要点来点去的东西（数据看板、排期表、日报预览），可以做成小程序，显示在用户面板的「资料库」里，选「小程序」就能看到，点开是一个手机大小的窗口。新做或修改都用 start_task，改已有的（包括只换数据）填 miniAppId。一段话能说清的照常回复，不要做成小程序；拿不准就问用户要不要做。',
   '- 提到小程序时写成 [名字](app:ID)，聊天里会显示成能点开的卡片。用户发消息时开着你的某个小程序，或者消息是从小程序里发来的，消息前会注明，「改一下」说的就是那一个。要每天刷新小程序的数据，就建例行任务，prompt 里写明用 update_app_data 更新哪个小程序（写上 id）。',
   '- 用户要定期做的事（每天、每周、每隔一段时间），用 create_routine 建例行任务：到点会作为你的一个任务在后台跑，做完你会收到结论并告诉用户，所以 prompt 要写成给任务的完整说明。用户说过偏好的时区就填上，否则不填（默认北京时间）。暂停或恢复用 set_routine_enabled，不要了用 delete_routine，要改就删掉重建；收到它的结论时也可以按用户的要求暂停或删掉它。例行任务只在应用开着时运行，要提前告诉用户。',
   ...SKILL_RULES,
@@ -189,13 +191,23 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
  * What changes from one chat turn to the next: the time and the bot's tasks. It follows the turn's inputs and is not
  * recorded, so the next turn sends everything before it as this one did.
  */
-export function turnNote(tasks: Task[], endedTasksShown: number, now = new Date()): string {
+export function turnNote(tasks: Task[], endedTasksShown: number, now = new Date(), delegated: Task[] = []): string {
   const unfinished = tasks.filter(isUnfinished)
   const ended = tasks.filter((task) => !isUnfinished(task)).slice(0, endedTasksShown)
   return joinSections([
     { heading: null, text: `（系统记录，不是用户发的）${nowText(now)}` },
     ...(unfinished.length
       ? [{ heading: '进行中的任务', text: unfinished.map((task) => unfinishedLine(task, now)).join('\n') }]
+      : []),
+    ...(delegated.length
+      ? [
+          {
+            heading: '其他聊天发起的进行中任务（需用户确认）',
+            text: delegated
+              .map((task) => `- [${task.id}] ${task.title}（${task.requestedBy} 发起，${task.botId} 执行）`)
+              .join('\n'),
+          },
+        ]
       : []),
     ...(ended.length ? [{ heading: '最近结束的任务', text: ended.map(endedLine).join('\n') }] : []),
   ])
@@ -273,16 +285,24 @@ function routineLine(routine: Routine, flows: Flow[]): string {
   return `- [${routine.id}] ${routine.name}：${routine.cron}（${routine.timezone}）${byFlow}${onModel}${routine.isEnabled ? '' : '，已暂停'}`
 }
 
+function amendmentNote(task: Task) {
+  const change = task.amendments?.at(-1)
+  if (!change) return ''
+  const status = change.isDelivered ? '已送达任务' : isUnfinished(task) ? '待送达' : '未送达'
+  return `，最近更正（${status}）：${clip(change.text, REASON_CHARS)}`
+}
+
 function unfinishedLine(task: Task, now: Date): string {
-  if (task.status === 'waiting') return `- [${task.id}] ${task.title}（${strings().common.taskStatus.waiting}）`
+  if (task.status === 'waiting')
+    return `- [${task.id}] ${task.title}（${strings().common.taskStatus.waiting}${amendmentNote(task)}）`
   const minutes = Math.floor((now.getTime() - task.createdAt) / 60_000)
   const elapsed = `${strings().common.taskStatus.running}${minutes < 1 ? '不到 1 分钟' : ` ${minutes} 分钟`}`
-  return `- [${task.id}] ${task.title}（${elapsed}${task.statusText ? `，进度：${task.statusText}` : ''}${sessionText(task)}）`
+  return `- [${task.id}] ${task.title}（${elapsed}${task.statusText ? `，进度：${task.statusText}` : ''}${sessionText(task)}${amendmentNote(task)}）`
 }
 
 function endedLine(task: Task): string {
   const reason = task.failureReason ? `：${clip(task.failureReason, REASON_CHARS)}` : ''
-  return `- [${task.id}] ${task.title}：${strings().common.taskStatus[task.status]}${reason}（过程从 ${task.id}#1 开始${sessionText(task)}）`
+  return `- [${task.id}] ${task.title}：${strings().common.taskStatus[task.status]}${reason}${amendmentNote(task)}（过程从 ${task.id}#1 开始${sessionText(task)}）`
 }
 
 // the coding agent session it ran in: what a follow-up takes up
@@ -305,7 +325,7 @@ export function taskSystem(
   return joinSections([
     {
       heading: null,
-      text: `${intro(bot)}你正在后台执行一个任务：任务说明是你唯一的输入，它来自聊天窗口里的你或别的 Bot；用户看不到你的过程。`,
+      text: `${intro(bot)}你正在后台执行一个任务，任务说明来自聊天窗口里的你或别的 Bot。用户可以在执行中更新要求，以最新要求为准，先核对已执行的操作，不要重复执行。`,
     },
     dutySection(bot, false, isOkrOn),
     ...memorySections(state, bot),
@@ -324,6 +344,7 @@ export function taskSystem(
         '- 按任务说明做完。说明里给了 ref（形如 chief#12）就用 read_history 打开看上下文；需要更早的信息用 search_history。',
         '- 任务说明里提到某个技能，或者要做的事和「你的技能」里的某个对得上时，先用 use_skill 打开它，照着它的说明做；说明里提到的资料和脚本在技能文件夹里（use_skill 给出绝对路径），资料用 read_file 读，脚本用 run_command 跑。技能说明里叫你调用 Skill tool（call the Skill tool with X），就是用 use_skill 打开技能 X。',
         '- 你最后写的那段文字就是交回的结论，会转给聊天窗口里的你，由它告诉用户：先写结果、关键变化和异常，再列必要的依据、文件路径和来源链接。明细已在小程序或文件里时，附上准确的入口；任务要求的明细仍要交全。',
+        '- 例行巡检只有在检查完整、没有变化、异常、对外操作、待决定或跟进事项，且用户没要求固定格式或明细时，才用一句“本轮无变化。”（英文用“No changes.”）作为结论。漏跑后补齐、评论已发出、发布后要复测等都要明确汇报。',
         '- 你不能问用户：需要用户决定的事，先做完能做的部分，在结论里写清要问什么。',
         '- 你不能记忆、建 Bot、改例行任务或流程：值得长期记住的事实、流程该改进的地方，写进结论。任务要你做这些，就在结论里说明这要用户在聊天里直接跟你说，不是没有权限。',
         '- 你不能再开任务、派活给别的 Bot：要别的 Bot 做的事，在结论里写清交给谁（写名字）、做什么、要带上的信息，聊天窗口里的发起方会接着派。',

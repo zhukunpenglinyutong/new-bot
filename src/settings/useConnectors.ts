@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { CliToolView, CodingAgentView, McpConfigView, NengyongBotBridge } from '../../shared/bridge'
+import type { CliToolView, CodingAgentView, McpConfigView, AppBridge } from '../../shared/bridge'
 import type { ConnectorKind } from '../../shared/connectors'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { useReadOnMount } from '../ui/useReadOnMount'
 
 type Bridge = Pick<
-  NengyongBotBridge,
+  AppBridge,
   | 'getCodingAgents'
   | 'setCodingAgentAdded'
   | 'getCliTools'

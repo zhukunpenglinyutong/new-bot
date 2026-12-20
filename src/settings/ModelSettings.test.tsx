@@ -76,9 +76,7 @@ it('opens the menu at once, while an account that does not answer is still loadi
 
 it('says why an account could not list its models instead of an empty menu', async () => {
   const { bridge, user } = renderPage()
-  bridge.listModels.mockRejectedValue(
-    new Error("Error invoking remote method 'nengyongbot:listModels': Error: API Key 无效"),
-  )
+  bridge.listModels.mockRejectedValue(new Error("Error invoking remote method 'app:listModels': Error: API Key 无效"))
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
   expect(await screen.findByRole('menuitem', { name: '读不到模型：API Key 无效' })).toHaveAttribute(
     'aria-disabled',
@@ -144,9 +142,7 @@ it('asks for a model to be picked when the account connected for chat names none
 
 it('keeps the dialog open with the reason when the key does not connect', async () => {
   const { bridge, user } = renderPage()
-  bridge.saveAccount.mockRejectedValue(
-    new Error("Error invoking remote method 'nengyongbot:saveAccount': Error: API Key 无效"),
-  )
+  bridge.saveAccount.mockRejectedValue(new Error("Error invoking remote method 'app:saveAccount': Error: API Key 无效"))
   await user.click(screen.getByRole('button', { name: '添加账号' }))
   await user.click(await screen.findByRole('button', { name: /^OpenAI/ }))
   await user.type(screen.getByLabelText('API Key'), 'sk-wrong{enter}')
@@ -168,7 +164,7 @@ it('says what stops working before an account in use is disconnected', async () 
 it('says why an account could not be disconnected', async () => {
   const { bridge, user } = renderPage()
   bridge.removeAccount.mockRejectedValue(
-    new Error("Error invoking remote method 'nengyongbot:removeAccount': Error: 钥匙串拒绝了删除"),
+    new Error("Error invoking remote method 'app:removeAccount': Error: 钥匙串拒绝了删除"),
   )
   await user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))
   const dialog = await screen.findByRole('dialog', { name: 'DeepSeek' })

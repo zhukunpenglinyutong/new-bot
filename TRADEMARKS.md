@@ -2,7 +2,7 @@
 
 代码以 [MIT 许可证](LICENSE)开源，但下面这些不在 MIT 授权范围内，归作者所有，保留全部权利：
 
-- 「Nengyong Bot」这个名字
-- 应用图标：`build/` 里的应用图标与托盘图标、`src/settings/appIcon.webp`
+- 「New Bot」和「Nengyong Bot」这两个名字
+- 应用图标：`build/` 里的应用图标与托盘图标、`src/appIcon.webp`
 
-发布改过的版本，请换成你自己的名字和图标，也不要让人以为它是官方版本。说明出处时可以提名字，比如「基于 Nengyong Bot 修改」。
+发布改过的版本，请换成你自己的名字和图标，也不要让人以为它是官方版本。说明出处时可以提名字，比如「基于 New Bot 修改」。

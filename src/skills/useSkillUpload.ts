@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import type { SkillOffer, SkillUploadKind } from '../../shared/skill'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 
-type SkillUploads = Pick<NengyongBotBridge, 'uploadSkill' | 'answerSkillUpload'>
+type SkillUploads = Pick<AppBridge, 'uploadSkill' | 'answerSkillUpload'>
 
 export interface SkillUpload {
   offer: SkillOffer | null

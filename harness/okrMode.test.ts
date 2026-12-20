@@ -14,7 +14,7 @@ let emit: (event: HarnessEvent) => void
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'okr-mode-'))
-  store = createStore(path.join(home, 'data', 'nengyongbot.db'))
+  store = createStore(path.join(home, 'data', 'app.db'))
   store.syncRoster([
     { id: 'chief', name: 'CEO' },
     { id: 'writer', name: '公众号运营' },

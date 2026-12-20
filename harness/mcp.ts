@@ -4,6 +4,7 @@ import { createMCPClient, MCPClientError, UnauthorizedError } from '@ai-sdk/mcp'
 import { StdioMCPTransport } from '@ai-sdk/mcp/mcp-stdio'
 import type { ToolSet } from 'ai'
 import { z } from 'zod'
+import { APP_SLUG } from '../shared/appIdentity'
 import { MAIN_BOT_ID } from '../shared/bot'
 import type { McpServerStatus } from '../shared/bridge'
 import type { Limits } from '../shared/limits'
@@ -36,7 +37,7 @@ const Server = z.union([StdioServer, RemoteServer], {
 type Server = z.infer<typeof Server>
 // Claude Desktop's format, so a config from another app can be pasted as is
 const McpConfig = z.object({ mcpServers: z.record(z.string().min(1), Server) })
-const RawConfig = z.object({ mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())) })
+const RawConfig = z.looseObject({ mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())) })
 
 /** One server of the config: as the user wrote it, and as it connects. */
 interface Configured {
@@ -202,6 +203,36 @@ function writeConfig(file: string, configured: Record<string, Configured>) {
   fs.chmodSync(file, OWNER_ONLY)
 }
 
+/** Update local launch paths in a staged copy only. Never search and replace inside secrets or shell commands. */
+export function relocateMcpConfig(staging: string, from: string, to: string) {
+  const file = path.join(staging, FILE_NAME)
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return
+  const text = fs.readFileSync(file, 'utf8')
+  let json: unknown
+  try {
+    json = parseJson(text)
+  } catch {
+    return // readConfig will report the original error without changing the file
+  }
+  const parsed = RawConfig.safeParse(json)
+  if (!parsed.success) return
+  let changed = false
+  function relocate(value: unknown) {
+    if (typeof value !== 'string' || !path.isAbsolute(value)) return value
+    const relative = path.relative(from, value)
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return value
+    changed = true
+    return path.join(to, relative)
+  }
+  for (const server of Object.values(parsed.data.mcpServers)) {
+    if (typeof server.command !== 'string') continue
+    server.command = relocate(server.command)
+    if ('cwd' in server) server.cwd = relocate(server.cwd)
+    if (Array.isArray(server.args)) server.args = server.args.map(relocate)
+  }
+  if (changed) fs.writeFileSync(file, JSON.stringify(parsed.data, null, 2) + '\n')
+}
+
 function parseConfig(text: string): Record<string, Configured> {
   const json = parseJson(text)
   const parsed = McpConfig.safeParse(json)
@@ -242,7 +273,7 @@ async function connect(name: string, server: Server, { home, timeoutMs, auth }: 
         : remoteTransport(server, auth)
     const client = await createMCPClient({
       transport,
-      clientName: 'nengyongbot',
+      clientName: APP_SLUG,
       initializationOptions: { timeout: timeoutMs },
     })
     const tools = await client.tools().catch(async (error: unknown) => {

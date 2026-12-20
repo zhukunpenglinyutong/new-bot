@@ -13,7 +13,7 @@ import { dutyOf } from '../shared/duty'
 
 let file: string
 beforeEach(() => {
-  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'store-')), 'data', 'nengyongbot.db')
+  file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'store-')), 'data', 'app.db')
 })
 
 /** Writes straight into the database, the way a hand edit or an older build would. */
@@ -34,6 +34,34 @@ it('keeps entries in order across a reopen and continues their numbering', () =>
   expect(texts(reopened.history('chief'))).toEqual(['a', 'b'])
 })
 
+it('rolls back a whole turn if removing the queued input fails', () => {
+  const store = createStore(file)
+  const input = { kind: 'user' as const, text: '改用乙方案' }
+  const result = { kind: 'task-result' as const, taskId: 't1', title: '周报', status: 'done' as const, text: '完成' }
+  store.queue('chief', 'r1', input)
+  store.saveTask(task({ id: 't1', status: 'done' }), result)
+  raw("create trigger fail_queue before delete on queued begin select raise(abort, 'disk full'); end")
+  expect(() => store.appendTurn('chief', 'r1', [input, result])).toThrow('disk full')
+  expect(store.history('chief')).toEqual([])
+  expect(store.queuedBatches()).toEqual([{ botId: 'chief', runId: 'r1', inputs: [input] }])
+  expect(store.pendingResults()).toEqual([result])
+})
+
+it('records the delivered amendment and its task entry together', () => {
+  const store = createStore(file)
+  const amendments = [{ text: '只检查', isDelivered: false }]
+  store.saveTask(task({ id: 't1', status: 'running', amendments }))
+  raw("create trigger fail_delivery before insert on tasks begin select raise(abort, 'disk full'); end")
+  expect(() => store.deliverAmendment('t1', 0)).toThrow('disk full')
+  expect(store.range('t1', 1)).toEqual([])
+  expect(store.task('t1')?.amendments).toEqual(amendments)
+  raw('drop trigger fail_delivery')
+  store.deliverAmendment('t1', 0)
+  store.deliverAmendment('t1', 0)
+  expect(texts(store.range('t1', 1))).toEqual(['只检查'])
+  expect(store.task('t1')?.amendments?.[0].isDelivered).toBe(true)
+})
+
 it('leaves the tool audit trail out of the history', () => {
   const store = createStore(file)
   store.append('chief', { kind: 'user', text: 'a' })
@@ -41,6 +69,39 @@ it('leaves the tool audit trail out of the history', () => {
   store.append('chief', { kind: 'bot', text: 'b' })
   store.append('chief', { kind: 'user', text: 'c' })
   expect(texts(store.history('chief'))).toEqual(['a', 'b', 'c'])
+})
+
+it('restores only the fields needed by a delegated or local task card after reopening', () => {
+  const store = createStore(file)
+  const tool = { kind: 'tool', name: 'start_task' } as const
+  const input = { title: '日报', brief: '不在卡片里传递的委托' }
+  const first = store.append('chief', { ...tool, input, output: { taskId: 't1', status: 'running' } })
+  const second = store.append('chief', { ...tool, input: { ...input, botId: 'secretary' }, output: { taskId: 't2' } })
+  store.append('chief', { ...tool, input, output: { error: '没有这个 Bot' } })
+  store.close()
+  const reopened = createStore(file)
+  expect(reopened.history('chief')).toEqual([
+    { ...first, input: { title: '日报' }, output: { taskId: 't1' } },
+    { ...second, input: { title: '日报', botId: 'secretary' }, output: { taskId: 't2' } },
+  ])
+  expect(reopened.range('chief', 1, 1)).toEqual([first])
+  reopened.close()
+})
+
+it('only includes explicit stop and amendment confirmations in the chat, without extra tool data', () => {
+  const store = createStore(file)
+  const stop = { confirm: true, taskId: 't2', botId: 'secretary', title: '查日程' }
+  const amend = { ...stop, text: '改查后天', revision: 1 }
+  const request = { kind: 'tool', input: { secret: '隐藏' } } as const
+  const first = store.append('chief', { ...request, name: 'stop_task', output: { ...stop, extra: 1 } })
+  const second = store.append('chief', { ...request, name: 'amend_task', output: { ...amend, extra: 2 } })
+  store.append('chief', { ...request, name: 'stop_task', output: { ...stop, confirm: false } })
+  store.append('chief', { ...request, name: 'amend_task', output: { ...amend, revision: undefined } })
+  store.append('chief', { ...request, name: 'remember', output: amend })
+  expect(store.history('chief')).toEqual([
+    { ...first, input: undefined, output: stop },
+    { ...second, input: undefined, output: amend },
+  ])
 })
 
 it('keeps save_flow records in the history, since the level counts the flows saved', () => {
@@ -199,10 +260,10 @@ it('backs up into a database that opens with the same data', () => {
   expect(texts(createStore(copy).history('chief'))).toEqual(['a'])
 })
 
-it('refuses a file that is not a Nengyong Bot database', () => {
+it('refuses a file that is not a New Bot database', () => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, 'hello')
-  expect(() => checkDatabase(file)).toThrow('不是 Nengyong Bot 的数据')
+  expect(() => checkDatabase(file)).toThrow('不是 New Bot 的数据')
 })
 
 it('refuses a database written by a newer version', () => {
@@ -419,7 +480,28 @@ it('indexes existing decisions and skill uses on upgrade while skipping unreadab
   store.close()
 })
 
-it('counts a question until the user replies to it or writes without replying to something else, or ignores it', () => {
+it('keeps questions closed by a plain reply before upgrading without closing new ones', () => {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const db = new DatabaseSync(file)
+  db.exec(`create table entries (bot_id text not null, seq integer not null, data text not null, primary key (bot_id, seq)) strict;
+    create table kv (key text primary key, value text not null) strict;
+    pragma user_version = 1;`)
+  const insert = db.prepare("insert into entries values ('chief', ?, ?)")
+  insert.run(1, JSON.stringify({ ...askUser, seq: 1, at: 10 }))
+  insert.run(2, JSON.stringify({ kind: 'user', seq: 2, at: 20, text: '明天再补' }))
+  insert.run(3, JSON.stringify({ ...askUser, seq: 3, at: 30 }))
+  db.close()
+  const store = createStore(file)
+  store.append('chief', { kind: 'user', text: '明天几点开会？' })
+  expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([3])
+  expect(pendingDecisions(store.history('chief'), Date.now())).toEqual(store.decisions('chief'))
+  store.close()
+  const reopened = createStore(file)
+  expect(reopened.decisions('chief').map(({ seq }) => seq)).toEqual([3])
+  reopened.close()
+})
+
+it('counts each question until the user replies to it or ignores it', () => {
   const store = createStore(file)
   store.append('chief', askUser)
   store.append('chief', askUser)
@@ -428,8 +510,8 @@ it('counts a question until the user replies to it or writes without replying to
   store.append('chief', { kind: 'user', text: '补', quote: { seq: 2, text: '补吗？' } })
   store.append('chief', { kind: 'ask-ignored', ask: 3 })
   expect(store.decisions('chief').map((decision) => decision.seq)).toEqual([1])
-  store.append('chief', { kind: 'user', text: '都不用了' })
-  expect(store.decisionCount('chief')).toBe(0)
+  store.append('chief', { kind: 'user', text: '明天几点开会？' })
+  expect(store.decisionCount('chief')).toBe(1)
 })
 
 it('takes an ignore back: the ask waits again and the record is gone from every read', () => {
@@ -504,6 +586,7 @@ it('deletes a bot with its chat, task, usage and place in the recycle bin', () =
   store.addBot(lead, '管开源治理')
   store.saveSidebar(SidebarState.parse({ bots: [MAIN_BOT], dismissed: [{ bot: lead, at: 1 }] }))
   store.append('lead', { kind: 'user', text: 'a' })
+  store.queue('lead', 'r1', { kind: 'user', text: 'b' })
   store.saveTask(task({ id: 't1', botId: 'lead', requestedBy: 'lead' }))
   store.append('t1', { kind: 'from-bot', from: 'lead', text: '查版本' })
   store.addUsage({
@@ -520,6 +603,7 @@ it('deletes a bot with its chat, task, usage and place in the recycle bin', () =
   expect(store.get().bots.lead).toBeUndefined()
   expect(store.get().roster).not.toContain('lead')
   expect(store.get().pending).toEqual([])
+  expect(store.queuedBatches()).toEqual([])
   expect([store.history('lead'), store.range('t1', 1), store.tasksOf('lead', 10)]).toEqual([[], [], []])
   expect(store.usageRuns(0)).toEqual([])
   expect(store.sidebar()?.dismissed).toEqual([])

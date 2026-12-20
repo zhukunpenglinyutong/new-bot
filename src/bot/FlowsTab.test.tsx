@@ -102,7 +102,7 @@ it('says on the island when the bot learns a flow, and opens it from there', asy
 })
 
 it('points from the opened island to the flows the bot knows, outside debug mode', async () => {
-  localStorage.setItem('nengyongbot:preferences', JSON.stringify({ isDebug: false }))
+  localStorage.setItem('app:preferences', JSON.stringify({ isDebug: false }))
   const { user } = await openReleaseBot()
   await user.click(await screen.findByRole('button', { name: /^发版助理$/ }))
   await user.click(screen.getByRole('button', { name: /会 2 个流程/ }))

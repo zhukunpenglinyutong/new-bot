@@ -5,6 +5,11 @@ import { plainText } from '../../shared/plainText'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
 import { useNavigation } from '../NavigationContext'
+import { type Loaded, settle } from '../ipcErrorMessage'
+import { isUnfinished } from '../../shared/bridge'
+import { AmendTaskButton } from '../task/AmendTaskButton'
+import { timeLabel } from '../timeLabel'
+import { amendmentStatus } from '../taskPhase'
 import { TaskRow } from '../task/TaskRow'
 import { useTasks } from '../TasksContext'
 import { ENTER } from '../ui/motion'
@@ -17,6 +22,7 @@ import { MessageActions } from './MessageActions'
 import { SelectableRow } from './SelectableRow'
 import { SentImages } from './SentImages'
 import { type StreamedReplies, useStreamedReply } from './streamedReplies'
+import { UnchangedReports } from './UnchangedReports'
 import { AskLine } from './AskLine'
 import type { Selection, SelectionEvent } from './selection'
 import { strings } from '../../shared/strings'
@@ -61,7 +67,26 @@ export function MessageList({ messages, ...rest }: Props) {
 
 type ItemProps = Omit<Props, 'messages'> & { message: Message; previous?: Message; animateIn: boolean }
 
-function MessageItem({
+function MessageItem(props: ItemProps) {
+  const { message, focus, selection, onRead } = props
+  if (message.kind !== 'unchanged') return <SingleMessage {...props} message={message} />
+  const hasFocus = focus && message.items.some((item) => item.kind === 'bot' && item.seq === focus.seq)
+  return (
+    <UnchangedReports
+      key={message.taskId}
+      group={message}
+      focusNonce={hasFocus ? focus.nonce : undefined}
+      isSelecting={selection !== null}
+      onRead={onRead}
+    >
+      {message.items.map((item, index) => (
+        <MessageItem {...props} key={index} message={item} previous={message.items[index - 1]} animateIn={false} />
+      ))}
+    </UnchangedReports>
+  )
+}
+
+function SingleMessage({
   message,
   previous,
   botId,
@@ -75,7 +100,7 @@ function MessageItem({
   onDelete,
   onOpenAsk,
   animateIn,
-}: ItemProps) {
+}: ItemProps & { message: Exclude<Message, { kind: 'unchanged' }> }) {
   const { bots, miniApps } = useMentions()
   const enter = animateIn ? ENTER : { initial: false as const }
   const row = (seq: number | undefined) => ({
@@ -103,7 +128,7 @@ function MessageItem({
     case 'task-result':
       return (
         <motion.div {...enter} className="mt-4 max-w-[560px] text-sm text-soft first:mt-0">
-          <TaskResult message={message} />
+          <TaskResult key={message.taskId} botId={botId} message={message} />
         </motion.div>
       )
     case 'from-bot':
@@ -199,11 +224,16 @@ function MessageItem({
         </SelectableRow>
       )
     case 'task':
-      return <StartedTask message={message} enter={enter} />
+      return <StartedTask key={message.taskId} message={message} enter={enter} />
     case 'ask':
       return (
         <motion.div {...enter} className="my-1 max-w-[min(600px,80%)] self-start">
-          <AskLine ask={message.ask} outcome={message.outcome} onOpen={() => onOpenAsk(message.seq)} />
+          <AskLine
+            ask={message.ask}
+            outcome={message.outcome}
+            onOpen={() => onOpenAsk(message.seq)}
+            onReply={selection ? undefined : (text) => onQuote(message.seq, text)}
+          />
         </motion.div>
       )
     default:
@@ -211,16 +241,28 @@ function MessageItem({
   }
 }
 
-function TaskResult({ message }: { message: Extract<Message, { kind: 'task-result' }> }) {
+function TaskResult({ botId, message }: { botId: string; message: Extract<Message, { kind: 'task-result' }> }) {
+  const { taskConclusion, reviewRoutineReports } = useTasks()
+  const words = strings().chat.messages
   const [isOpen, setIsOpen] = useState(false)
+  const [full, setFull] = useState<Loaded<string> | 'loading'>()
+  const [review, setReview] = useState<Loaded<void> | 'loading'>()
+  async function read() {
+    if (message.resultSeq === undefined) return
+    setFull('loading')
+    setFull(await settle(taskConclusion(botId, message.resultSeq)))
+  }
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere">
-        {message.model ? (
+        {message.model || message.result ? (
           <button
             type="button"
             aria-expanded={isOpen}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => {
+              if (!isOpen && !full) void read()
+              setIsOpen(!isOpen)
+            }}
             className="group -mx-1 inline-flex max-w-full items-center gap-1 rounded-sm px-1 text-left"
           >
             {message.text}
@@ -233,14 +275,51 @@ function TaskResult({ message }: { message: Extract<Message, { kind: 'task-resul
         )}
         <time className="text-xs whitespace-nowrap text-muted tabular-nums">{message.time}</time>
       </div>
-      {isOpen && message.model && (
-        <div className="mt-1 text-xs wrap-anywhere">{strings().chat.messages.taskModel(message.model)}</div>
+      {isOpen && message.result && (
+        <div className="mt-2 max-h-80 overflow-y-auto rounded-lg bg-surface px-3 py-2 text-ink shadow-ring">
+          {full === 'loading' ? (
+            <div role="status" className="text-xs text-muted">
+              {words.readingConclusion}
+            </div>
+          ) : (
+            <>
+              {full?.kind === 'failed' && (
+                <div role="alert" className="mb-2 text-xs text-soft">
+                  {full.message}
+                  <button type="button" onClick={read} className="ml-1 rounded-sm px-1 text-ink underline">
+                    {words.retryConclusion}
+                  </button>
+                </div>
+              )}
+              <Markdown text={full?.kind === 'loaded' ? full.value : message.result} />
+            </>
+          )}
+        </div>
       )}
+      {isOpen && message.report?.kind === 'kept' && <p className="mt-2 text-xs">{words.reviewKept}</p>}
+      {isOpen && message.report?.kind === 'unchanged' && <p className="mt-2 text-xs">{words.unchangedDetail}</p>}
+      {isOpen && message.reviewSeqs && reviewRoutineReports && (
+        <div className="mt-2 text-xs">
+          <button
+            type="button"
+            disabled={review === 'loading'}
+            className="-mx-1 rounded-sm px-1 py-0.5 text-accent"
+            onClick={async () => {
+              if (!message.reviewSeqs) return
+              setReview('loading')
+              setReview(await settle(reviewRoutineReports(botId, message.reviewSeqs)))
+            }}
+          >
+            {review === 'loading' ? words.reviewing : words.reviewReports(message.reviewSeqs.length)}
+          </button>
+          {review !== 'loading' && review?.kind === 'failed' && <p role="alert">{review.message}</p>}
+        </div>
+      )}
+      {isOpen && message.model && <div className="mt-1 text-xs wrap-anywhere">{words.taskModel(message.model)}</div>}
     </>
   )
 }
 
-/** A task this chat started: its card, live while it runs and opening its live view; its note once it is not known. */
 function StartedTask({
   message,
   enter,
@@ -248,18 +327,93 @@ function StartedTask({
   message: Extract<Message, { kind: 'task' }>
   enter: typeof ENTER | { initial: false }
 }) {
-  const task = useTasks()
-    .tasksOf(message.botId)
-    .find((candidate) => candidate.id === message.taskId)
-  if (!task)
+  const { taskOf, stop } = useTasks()
+  const [isConfirming, setIsConfirming] = useState(false)
+  const task = taskOf(message.botId, message.taskId)
+  const change = message.confirmation
+  const sent = change?.kind === 'amend' ? task?.amendments?.[change.revision] : undefined
+  const words = strings().task.amendments
+  const { openTask } = useNavigation()
+  const { bots } = useMentions()
+  const name = (botId: string) => bots.find((bot) => bot.id === botId)?.name ?? botId
+  if (!bots.some((bot) => bot.id === message.botId))
     return (
-      <motion.div {...enter} className="my-4 max-w-[min(600px,62%)] self-center text-xs text-muted">
+      <motion.div {...enter} className="my-4 self-center text-xs text-muted">
         {message.text}
       </motion.div>
     )
+  if (!task)
+    return (
+      <motion.div {...enter} className="my-2 max-w-[min(420px,80%)] self-start">
+        <button
+          type="button"
+          aria-label={strings().task.open(message.title)}
+          onClick={() => openTask({ botId: message.botId, taskId: message.taskId })}
+          className="inline-flex max-w-full items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm text-soft shadow-ring"
+        >
+          <span className="truncate">{message.text}</span>
+          <Icon name="chevron" size={13} />
+        </button>
+      </motion.div>
+    )
+  const canStop = isUnfinished(task)
+  const confirmStop = canStop && (change ? change.kind === 'stop' : isConfirming)
   return (
     <motion.div {...enter} className="my-2 w-[min(420px,80%)] self-start rounded-xl bg-surface p-1.5 shadow-ring">
-      <TaskRow botId={message.botId} task={task} />
+      {(change || confirmStop) && (
+        <p className="px-2.5 pt-1 text-xs text-muted wrap-anywhere">
+          {words.parties(name(task.requestedBy ?? message.botId), name(message.botId), timeLabel(task.createdAt))}
+        </p>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center">
+        <TaskRow botId={message.botId} task={task} />
+        {canStop && !change && (
+          <button
+            type="button"
+            aria-expanded={isConfirming}
+            aria-label={isConfirming ? undefined : strings().task.stop(task.title)}
+            onClick={() => setIsConfirming(!isConfirming)}
+            className="h-8 shrink-0 rounded-md px-2.5 text-sm text-danger aria-expanded:text-soft"
+          >
+            {isConfirming ? strings().task.footer.cancel : strings().task.footer.stop}
+          </button>
+        )}
+      </div>
+      {confirmStop && (
+        <div className="flex items-center justify-between gap-2 border-t border-line px-2.5 pt-2 pb-1">
+          <span className="text-sm text-muted">{words.stopHint}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setIsConfirming(false)
+              stop(message.botId, task.id)
+            }}
+            className="h-8 shrink-0 rounded-md bg-danger px-3.5 text-sm text-white"
+          >
+            {words.stop}
+          </button>
+        </div>
+      )}
+      {change?.kind === 'amend' && sent && (
+        <p role="status" className="px-2.5 pb-1 text-xs text-muted">
+          {sent.text === change.text ? amendmentStatus(task, sent.isDelivered) : words.replaced}
+        </p>
+      )}
+      {isUnfinished(task) && change?.kind === 'amend' && (task.amendments?.length ?? 0) === change.revision && (
+        <div className="space-y-2 border-t border-line px-2.5 pt-2 pb-1">
+          <p className="max-h-36 overflow-y-auto text-md whitespace-pre-wrap wrap-anywhere">{change.text}</p>
+          <p className="text-xs text-muted">{words.hint}</p>
+          <div className="flex items-center justify-end gap-2">
+            <AmendTaskButton
+              botId={message.botId}
+              taskId={task.id}
+              text={change.text}
+              revision={change.revision}
+              label={words.confirm}
+            />
+          </div>
+        </div>
+      )}
     </motion.div>
   )
 }

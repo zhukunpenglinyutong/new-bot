@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { secretary } from '../../shared/bot'
-import type { CliToolView, CodingAgentView, McpServerView, NengyongBotBridge } from '../../shared/bridge'
+import type { CliToolView, CodingAgentView, McpServerView, AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 
 const LOGIN_MS = 1500
@@ -12,7 +12,7 @@ const SOME_TOOLS = ['search', 'read', 'write']
 const Config = z.object({ mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())) })
 
 type ConnectorMethods = Pick<
-  NengyongBotBridge,
+  AppBridge,
   | 'getCodingAgents'
   | 'setCodingAgentAdded'
   | 'getCliTools'

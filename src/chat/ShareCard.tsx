@@ -1,4 +1,5 @@
 import { Fragment, type Ref } from 'react'
+import { APP_NAME } from '../../shared/appIdentity'
 import { type Bot, MAIN_BOT } from '../../shared/bot'
 import { locale } from '../../shared/language'
 import { TIMEZONE } from '../../shared/timezone'
@@ -83,7 +84,7 @@ export function ShareCard({ bot, messages, look, bubbleColor, ref }: Props) {
           <span className="grid size-[22px] place-items-center rounded-md group-data-[look=dark]/card:bg-ink">
             <BotAvatar bot={MAIN_BOT} size={18} animated={false} />
           </span>
-          Nengyong Bot
+          {APP_NAME}
         </span>
         <span>{strings().chat.share.madeOn(today)}</span>
       </div>

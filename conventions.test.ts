@@ -259,3 +259,30 @@ function chineseOutsideComments(source: string): number[] {
   code(0)
   return offsets
 }
+
+// AGENTS.md「启动」: old names are durable contracts, or text about the upgrade itself.
+it('keeps the former name at the boundaries that still read it', () => {
+  const compatibility = new Set([
+    'electron/backupCodec.ts',
+    'electron/dataDir.ts',
+    'electron/homeLock.ts',
+    'electron/lanServer.ts',
+    'electron/prepareHome.ts',
+    'electron/previousInstallation.ts',
+    'electron/startup.ts',
+    'shared/appIdentity.ts',
+    'shared/backup.ts',
+    'shared/miniAppPage.ts',
+    'shared/strings/en/main.ts',
+    'shared/strings/zh/main.ts',
+    'shared/strings/en/releases.ts',
+    'shared/strings/zh/releases.ts',
+    'src/settings/WhatsNewLink.tsx',
+    'src/ui/persistentStorage.ts',
+  ])
+  const violations = Object.keys(ALLOWED_IMPORTS)
+    .flatMap(sourceFiles)
+    .filter((file) => !/\.test\.tsx?$/.test(file) && !compatibility.has(file.split(path.sep).join('/')))
+    .filter((file) => /nengyong/i.test(file) || /nengyong/i.test(fs.readFileSync(file, 'utf8')))
+  expect(violations, 'Use APP_NAME for the product and name internal types after their purpose.').toEqual([])
+})

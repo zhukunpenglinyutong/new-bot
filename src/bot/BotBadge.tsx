@@ -1,6 +1,7 @@
 import { motion, useAnimate, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { APP_NAME } from '../../shared/appIdentity'
 import { type Bot, botCreatedAt, type Shape, workNumberOf } from '../../shared/bot'
 import type { Entry, PanelData } from '../../shared/bridge'
 import type { OutfitId } from '../../shared/outfit'
@@ -240,7 +241,7 @@ function Band({ shape, level }: { shape: Shape; level: number }) {
       <ShapePattern shape={shape} className="opacity-15" />
       <Slot />
       <span className="absolute inset-x-3.5 top-[26px] flex justify-between text-xs font-semibold tracking-[0.14em] opacity-85">
-        <span>NENGYONG BOT</span>
+        <span>{APP_NAME.toUpperCase()}</span>
         <span>{strings().bot.badge.staffId}</span>
       </span>
     </div>

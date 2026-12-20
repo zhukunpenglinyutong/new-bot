@@ -1,15 +1,16 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { safeStorage } from 'electron'
 import { z } from 'zod'
 import { BackupConnection, BackupProviderId, LOCAL_BACKUP } from '../shared/backup'
 import { newId } from '../shared/newId'
 import { strings } from '../shared/strings'
 import { KeyFile } from './backupCodec'
 import { dayOf } from './backupSnapshot'
+import { credentialFile } from './credentialFile'
+import { isInside } from './dataDir'
 
 const SETTINGS_FILE = 'backup.json'
-const SECRETS_FILE = 'backup.bin'
 const RETRY_AFTER_MS = 60 * 60_000
 const NOTICE_AFTER_MS = 3 * 86_400_000
 
@@ -34,6 +35,7 @@ const Settings = z.object({
   localDir: z.string().nullable(), // null: `backups` in the home
   targets: z.array(Target),
   keyFile: KeyFile.nullable(), // the data key under the backup password, as every cloud place keeps it too
+  previousKeySalts: z.array(z.string()).optional(), // password changes made here that offline targets may have missed
   statuses: z.record(z.string(), Status), // by LOCAL_BACKUP or target id
 })
 export type BackupSettings = z.infer<typeof Settings>
@@ -41,6 +43,7 @@ export type BackupSettings = z.infer<typeof Settings>
 /** What backup.bin keeps, sealed with the system keychain: the data key and each cloud place's password or secret key. */
 const Secrets = z.object({ dataKey: z.string().nullable(), passwords: z.record(z.string(), z.string()) })
 export type BackupSecrets = z.infer<typeof Secrets>
+export const backupCredentials = credentialFile('backup.bin', Secrets, () => strings().backup.errors.noKeychain)
 
 const NEVER: Status = { lastAt: null, failure: null, noticedAt: null }
 const EMPTY_SECRETS: BackupSecrets = { dataKey: null, passwords: {} }
@@ -67,23 +70,38 @@ export function readBackupSettings(home: string): BackupSettings {
 }
 
 export function writeBackupSettings(home: string, settings: BackupSettings) {
-  fs.writeFileSync(path.join(home, SETTINGS_FILE), JSON.stringify(settings, null, 2))
-}
-
-export function readBackupSecrets(home: string): BackupSecrets {
-  const file = path.join(home, SECRETS_FILE)
-  if (!fs.existsSync(file) || !safeStorage.isEncryptionAvailable()) return EMPTY_SECRETS
+  const file = path.join(home, SETTINGS_FILE)
+  const staging = file + '.writing-' + randomUUID()
   try {
-    return Secrets.parse(JSON.parse(safeStorage.decryptString(fs.readFileSync(file))))
-  } catch {
-    // sealed by another keychain: every cloud place asks for its password again, the backups themselves are untouched
-    return EMPTY_SECRETS
+    fs.writeFileSync(staging, JSON.stringify(settings, null, 2), { flag: 'wx', mode: 0o600, flush: true })
+    fs.renameSync(staging, file)
+  } catch (error) {
+    fs.rmSync(staging, { force: true })
+    throw error
   }
 }
 
-export function writeBackupSecrets(home: string, secrets: BackupSecrets) {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error(strings().backup.errors.noKeychain)
-  fs.writeFileSync(path.join(home, SECRETS_FILE), safeStorage.encryptString(JSON.stringify(secrets)), { mode: 0o600 })
+export function relocateBackupSettings(home: string, from: string, to: string) {
+  const file = path.join(home, SETTINGS_FILE)
+  const failure = new Error(strings().main.migration.backupSettings(SETTINGS_FILE))
+  try {
+    const entry = fs.lstatSync(file, { throwIfNoEntry: false })
+    if (!entry) return
+    if (!entry.isFile()) throw failure
+    const settings = Settings.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
+    const { localDir } = settings
+    if (localDir === null) return
+    if (!path.isAbsolute(localDir)) throw failure
+    if (!isInside(localDir, from)) return
+    writeBackupSettings(home, { ...settings, localDir: path.join(to, path.relative(from, localDir)) })
+  } catch {
+    throw failure
+  }
+}
+
+export function openBackupSecrets(home: string) {
+  const store = backupCredentials.open(home)
+  return { ...store, value: store.value ?? EMPTY_SECRETS }
 }
 
 /** The places due a backup at `now`: not paused, none yet today, and not tried in the last RETRY_AFTER_MS. */

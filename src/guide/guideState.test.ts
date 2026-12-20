@@ -12,6 +12,13 @@ describe('Guide', () => {
     expect(guide.startedAt).toBeGreaterThan(0)
   })
 
+  it('keeps visits to the remaining tabs when upgrading from the separate mini apps tab', () => {
+    expect(Guide.parse({ ...fresh, seenTabs: ['feed', 'miniApps', 'abilities'] }).seenTabs).toEqual([
+      'feed',
+      'abilities',
+    ])
+  })
+
   it('keeps what was done when another field is stale', () => {
     expect(Guide.parse({ startedAt: STARTED, done: ['hello'], seenTabs: 'feed', isGraduated: false })).toEqual({
       ...fresh,
@@ -28,9 +35,8 @@ describe('withDone', () => {
 })
 
 describe('withSeenTab', () => {
-  it('finishes the panel task once all four tabs were seen', () => {
-    const three = ['feed', 'abilities', 'miniApps'] as const
-    const guide = three.reduce(withSeenTab, fresh)
+  it('finishes the panel task once all three tabs were seen', () => {
+    const guide = withSeenTab(withSeenTab(fresh, 'feed'), 'abilities')
     expect(guide.done).toEqual([])
     expect(withSeenTab(guide, 'library').done).toEqual(['panel'])
   })

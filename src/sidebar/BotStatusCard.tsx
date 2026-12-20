@@ -123,7 +123,7 @@ export function BotStatusCard({ bot, thread, status, anchor }: Props) {
 }
 
 function stateLabelOf(status: BotStatus, dotKind: DotKind | null): string {
-  if (status.kind === 'asleep') return DOT_LABELS.asleep
+  if (status.kind === 'asleep') return strings().sidebar.status.asleep
   return dotKind ? DOT_LABELS[dotKind] : strings().sidebar.status.idle
 }
 

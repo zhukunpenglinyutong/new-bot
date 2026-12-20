@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { BackupPassword, type BackupTargetInput } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { PrimaryButton } from '../ui/Button'
@@ -10,7 +10,7 @@ import { FormField } from './FormField'
 interface Props {
   input: BackupTargetInput // the place it is for, already connected once
   isNew: boolean // true: there is no backup password yet, so this sets one
-  bridge: Pick<NengyongBotBridge, 'saveBackupTarget'>
+  bridge: Pick<AppBridge, 'saveBackupTarget'>
   onBack: () => void
   onDone: () => void
   onClose: () => void

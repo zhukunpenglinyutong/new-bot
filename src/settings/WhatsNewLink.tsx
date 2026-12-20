@@ -1,6 +1,6 @@
 import { strings } from '../../shared/strings'
 
-const RELEASES_URL = 'https://github.com/zhukunpenglinyutong/nengyong-bot/releases'
+const RELEASES_URL = 'https://github.com/zhukunpenglinyutong/new-bot/releases'
 
 /** Opens a version's page on GitHub Releases in the browser. */
 export function WhatsNewLink({ version }: { version: string }) {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { APP_SLUG } from './appIdentity'
 
 /** How many days of backups each place keeps: one backup a day, the newest of the day. */
 export const BACKUP_KEEP_DAYS = 7
@@ -26,13 +27,13 @@ type BackupProvider =
   | { kind: 'object-storage'; regions: readonly string[]; host: (region: string) => string }
 
 export const BACKUP_PROVIDERS: Record<BackupProviderId, BackupProvider> = {
-  jianguoyun: { kind: 'webdav', url: 'https://dav.jianguoyun.com/dav/', folder: 'NengyongBot' },
-  synology: { kind: 'webdav', url: '', folder: 'NengyongBot' },
-  qnap: { kind: 'webdav', url: '', folder: 'NengyongBot' },
-  ugreen: { kind: 'webdav', url: '', folder: 'home/NengyongBot' }, // its WebDAV top takes no new folder; home is the personal folder
-  zspace: { kind: 'webdav', url: '', folder: 'NengyongBot' },
-  fnos: { kind: 'webdav', url: '', folder: 'NengyongBot' },
-  webdav: { kind: 'webdav', url: '', folder: 'NengyongBot' },
+  jianguoyun: { kind: 'webdav', url: 'https://dav.jianguoyun.com/dav/', folder: APP_SLUG },
+  synology: { kind: 'webdav', url: '', folder: APP_SLUG },
+  qnap: { kind: 'webdav', url: '', folder: APP_SLUG },
+  ugreen: { kind: 'webdav', url: '', folder: `home/${APP_SLUG}` }, // its WebDAV top takes no new folder; home is the personal folder
+  zspace: { kind: 'webdav', url: '', folder: APP_SLUG },
+  fnos: { kind: 'webdav', url: '', folder: APP_SLUG },
+  webdav: { kind: 'webdav', url: '', folder: APP_SLUG },
   aliyun: {
     kind: 'object-storage',
     regions: [
@@ -58,6 +59,15 @@ export const BACKUP_PROVIDERS: Record<BackupProviderId, BackupProvider> = {
     regions: ['cn-beijing', 'cn-shanghai', 'cn-guangzhou'],
     host: (region) => `tos-s3-${region}.volces.com`,
   },
+}
+
+/** Only the suggested folder has a previous default to look for. Custom locations are never redirected. */
+export function previousBackupFolder(provider: BackupProviderId, folder: string): string | null {
+  const known = BACKUP_PROVIDERS[provider]
+  const current = known.kind === 'webdav' ? known.folder : APP_SLUG
+  if (folder.split('/').filter(Boolean).join('/') !== current) return null
+  if (known.kind === 'object-storage') return 'nengyongbot'
+  return provider === 'ugreen' ? 'home/NengyongBot' : 'NengyongBot'
 }
 
 const Folder = z

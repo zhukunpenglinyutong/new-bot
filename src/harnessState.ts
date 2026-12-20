@@ -1,6 +1,8 @@
-import type { Activity, Entry, HarnessEvent, PanelData, Preview, TasksAndRoutines } from '../shared/bridge'
+import type { Activity, Entry, HarnessEvent, PanelData, Preview, TasksAndRoutines, TaskView } from '../shared/bridge'
 import type { ContextView, Trace } from '../shared/debug'
 import { dutyOf } from '../shared/duty'
+import { MAIN_BOT_ID } from '../shared/bot'
+import { checkDutyVersion } from '../shared/decisions'
 import type { TaskProcess } from '../shared/taskProcess'
 
 const MAX_TASK_TRACES = 5 // the chat's own run is always kept
@@ -13,6 +15,8 @@ export interface Thread {
   deletionCount?: number
   isStreaming: boolean // a reply is being streamed right now; its text is in StreamedReplies, so a token renders only its bubble
   queued: string[] // sent while a turn runs; the next turn reads them
+  dutyRequest?: 'pending' | { error: string }
+  taskNotice?: string
   answering: number[] // quoted seqs sent from this device but not yet recorded in the chat
   error?: string
   progress?: Progress // set while a turn is running
@@ -24,6 +28,7 @@ export interface Thread {
   traces: Trace[] // its last chat turn and its latest tasks, newest first, for debug mode
   miniAppData: Record<string, MiniAppData> // by mini app id: the latest data a task put in, for its open window
   processes: Record<string, TaskProcess> // by task id: what its tasks did step by step, once read or reported
+  pastTasks: Record<string, TaskView>
 }
 
 /** New data a task put in a mini app, stamped with when: a window posts each one to its page once. */
@@ -65,8 +70,10 @@ export type ThreadEvent =
   | { kind: 'loaded'; botId: string; entries: Entry[]; panel: PanelData }
   | { kind: 'previews'; previews: Record<string, Preview> }
   | { kind: 'tasks-and-routines'; byBot: Record<string, TasksAndRoutines> }
+  | { kind: 'past-task'; botId: string; task: TaskView }
   | { kind: 'decision-counts'; counts: Record<string, number> }
-  | { kind: 'sent'; botId: string; quoteSeq: number | null }
+  | { kind: 'sent'; botId: string; quoteSeq: number | null; isDutyRequest?: boolean }
+  | { kind: 'duty-request-finished'; botId: string }
   | { kind: 'send-failed'; botId: string; quoteSeq: number | null; message: string }
 
 export const EMPTY_THREAD: Thread = {
@@ -88,6 +95,7 @@ export const EMPTY_THREAD: Thread = {
   traces: [],
   miniAppData: {},
   processes: {},
+  pastTasks: {},
 }
 
 export function harnessState(state: Threads, event: ThreadEvent): Threads {
@@ -95,8 +103,8 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
     case 'entry': {
       const thread = threadOf(state, event.botId)
       const last = thread.entries.at(-1)
-      const entries =
-        !last || last.seq < event.entry.seq ? thread.entries.concat(event.entry) : merge(thread.entries, [event.entry])
+      const entry = checkDutyVersion(event.entry, (id) => state[id]?.panel.duty.version)
+      const entries = !last || last.seq < entry.seq ? thread.entries.concat(entry) : merge(thread.entries, [entry])
       const lastAt = event.entry.at
       if (event.entry.kind === 'user' && event.entry.quote) {
         const { seq } = event.entry.quote
@@ -113,7 +121,7 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
     case 'streaming':
       return patch(state, event.botId, { isStreaming: event.text !== '' })
     case 'queued':
-      return patch(state, event.botId, { queued: event.texts })
+      return patch(state, event.botId, { queued: event.texts, taskNotice: event.taskNotice })
     case 'busy': {
       if (!event.busy) return patch(state, event.botId, { progress: undefined })
       return patch(state, event.botId, {
@@ -127,10 +135,15 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
     }
     case 'error':
       return patch(state, event.botId, { error: event.message, ...(event.code === 'no-key' && { answering: [] }) })
+    case 'duty-request-finished': {
+      const { error } = threadOf(state, event.botId)
+      return patch(state, event.botId, { dutyRequest: error ? { error } : undefined })
+    }
     case 'sent': {
-      const { answering } = threadOf(state, event.botId)
+      const { answering, dutyRequest } = threadOf(state, event.botId)
       return patch(state, event.botId, {
         error: undefined,
+        dutyRequest: event.isDutyRequest || dutyRequest === 'pending' ? 'pending' : undefined,
         answering: event.quoteSeq === null ? answering : [...answering, event.quoteSeq],
       })
     }
@@ -139,6 +152,15 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
         error: event.message,
         answering: threadOf(state, event.botId).answering.filter((seq) => seq !== event.quoteSeq),
       })
+    case 'routine-reviews': {
+      const reviews = new Map(event.reviews.map((review) => [review.replySeq, review]))
+      const entries = threadOf(state, event.botId).entries.map((entry): Entry => {
+        const review = reviews.get(entry.seq)
+        if (!review || entry.kind !== 'bot' || entry.routineReport?.taskId !== review.taskId) return entry
+        return { ...entry, routineReport: { ...entry.routineReport, kind: review.isUnchanged ? 'unchanged' : 'kept' } }
+      })
+      return patch(state, event.botId, { entries })
+    }
     case 'deleted': {
       const deleted = new Set(event.seqs)
       const thread = threadOf(state, event.botId)
@@ -161,7 +183,9 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       // events may have arrived while the history was loading: keep both
       const { entries, panel } = threadOf(state, event.botId)
       return patch(state, event.botId, {
-        entries: merge(event.entries, entries),
+        entries: merge(event.entries, entries).map((entry) =>
+          checkDutyVersion(entry, (id) => state[id]?.panel.duty.version),
+        ),
         panel: underEvents(panel, event.panel),
       })
     }
@@ -169,8 +193,19 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, routines: event.routines } })
     case 'flows':
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, flows: event.flows } })
-    case 'duty':
-      return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, duty: event.duty } })
+    case 'duty': {
+      const { botId, duty } = event
+      const { panel } = threadOf(state, botId)
+      const updated = patch(state, botId, { panel: { ...panel, duty } })
+      if (duty.version === panel.duty.version) return updated
+      const versionOf = (id: string) => updated[id]?.panel.duty.version
+      return [...new Set([botId, MAIN_BOT_ID])].reduce((next, chat) => {
+        const entries = next[chat]?.entries
+        return entries?.length
+          ? patch(next, chat, { entries: entries.map((entry) => checkDutyVersion(entry, versionOf)) })
+          : next
+      }, updated)
+    }
     case 'skills':
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, skills: event.skills } })
     case 'mini-apps':
@@ -184,6 +219,10 @@ export function harnessState(state: Threads, event: ThreadEvent): Threads {
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, library: event.library } })
     case 'tasks':
       return patch(state, event.botId, { panel: { ...threadOf(state, event.botId).panel, tasks: event.tasks } })
+    case 'past-task': {
+      const { pastTasks } = threadOf(state, event.botId)
+      return patch(state, event.botId, { pastTasks: { ...pastTasks, [event.task.id]: event.task } })
+    }
     case 'task-process': {
       const { processes } = threadOf(state, event.botId)
       return patch(state, event.botId, { processes: { ...processes, [event.process.taskId]: event.process } })

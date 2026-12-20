@@ -48,7 +48,12 @@ export interface ContextView {
   model: string
   windowTokens: number // the model's context window, from LiteLLM's catalog; a guess for a model it does not list
   sections: PromptSection[]
-  transcript: { from: number; to: number; messages: ContextMessage[]; counts: Record<Entry['kind'], number> }
+  transcript: {
+    from: number
+    to: number
+    messages: ContextMessage[]
+    counts: Record<Exclude<Entry['kind'], 'unsent'>, number>
+  }
   tools: { definitions: ToolDefinition[]; chars: number }
   keepRecent: number // entries the summary leaves out when it folds
   compactAbove: number // it folds once more entries than this wait

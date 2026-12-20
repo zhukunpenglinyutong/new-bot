@@ -101,9 +101,9 @@ it('keeps exactly the unanswered cards for every combination of replies and igno
   }
 })
 
-it('waits on a question until the user writes after it without replying to something else', () => {
+it('keeps all unanswered questions when the user moves on to a different topic', () => {
   expect(seqs([user(1), question(2)])).toEqual([2])
-  expect(seqs([question(1), user(2)])).toEqual([])
+  expect(seqs([question(1), question(2), user(3)])).toEqual([1, 2])
 })
 
 it('settles only the question a reply quotes, leaving the others waiting', () => {
@@ -119,9 +119,9 @@ it('lists the asks oldest first whatever order the entries come in', () => {
   expect(seqs([question(5), dutyCard(2, 'd1'), installCard(3, 'k1')])).toEqual([2, 3, 5])
 })
 
-it('keeps the question after the last plain message even in a very long conversation', () => {
+it('keeps unanswered questions even in a very long conversation', () => {
   const messages = Array.from({ length: 150_000 }, (_, index) => user(index + 2))
-  expect(seqs([question(1), ...messages, question(150_002)])).toEqual([150_002])
+  expect(seqs([question(1), ...messages, question(150_002)])).toEqual([1, 150_002])
 })
 
 it('ignores tool records that are not asks, and asks whose output does not parse', () => {

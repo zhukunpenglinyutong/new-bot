@@ -1,8 +1,9 @@
+import { APP_NAME } from '../../appIdentity'
 import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
 export const app: Strings['app'] = {
-  loadFailed: (reason) => `Nengyong Bot could not read its data: ${reason}`,
+  loadFailed: (reason) => `${APP_NAME} could not read its data: ${reason}`,
   failure: (what, reason) => `${what}: ${reason}`,
   editMiniApp: (name) => `Change “${name}”: `,
   time: {

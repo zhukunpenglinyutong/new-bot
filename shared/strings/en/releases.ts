@@ -2,6 +2,19 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.0': {
+      title: 'New Bot’s first stable release',
+      others: [
+        'Nengyong Bot is now New Bot. When you upgrade, the app copies data from the old default folder to the new one, verifies the copy and keeps the original. If both folders contain data, you choose which one to open',
+        'You can upgrade directly from the beta and restore older backups. After upgrading, you’ll only get updates for stable releases',
+        'Send “Stop” or “Do not write files” on its own in the chat that started a task. When it’s clear which task you mean, the bot prioritizes the request. Changing or stopping a task from another chat requires your confirmation',
+        'Stop a running or queued task from its card in chat. Click a completed or failed task to read the full result, even offline',
+        'Pending questions stay open when you change the subject. Use the reply arrow to write your own answer, or type an option. If it matches just one question, your reply automatically quotes it',
+        'Messages still queued when you quit return to their chats marked as unsent, with attachments and quotes intact. You decide whether to resend them',
+        'Click a PDF in the desktop library to preview it',
+        'Press and drag a section heading to reorder the sidebar. The search box no longer has an Asleep filter. Hover over a bot to see how long it’s been asleep',
+      ],
+    },
     '1.0.0-beta.8': {
       title: 'Chat search and clearer reports',
       others: [
@@ -89,6 +102,26 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    taskAmendment: {
+      title: 'Update a task while it runs',
+      text: 'Open a task on your computer and choose “Update” to add instructions like “Just list the risks and leave the code alone for now.” The bot reads them at the next step. Commands already running will continue.',
+      alt: 'The review of PR #491 in chat, with new instructions in the task panel to list risks and leave the code alone for now',
+    },
+    unchangedReports: {
+      title: 'One line for unchanged reports',
+      text: 'When a routine finds no changes on two or more consecutive runs, those reports share one line in chat. New developments still get their own message. Click the line to read each report. The group also opens when you jump to a search result or select messages. For some older reports, open the task result on your computer to ask the main model whether to fold them. This uses tokens.',
+      alt: 'Four GitHub checks from 9 to 10:30 show no changes on one line. The new issue found at 11 appears separately below',
+    },
+    dutyDraft: {
+      title: 'Draft a duty from past work',
+      text: 'In Core, open Duty and choose “Plan its duty”. The bot draws on past chats and work to suggest what it should handle and what to leave to you. The duty takes effect when you choose “Agree”. Your chat draft stays intact.',
+      alt: 'GitHub daily proposes summarizing repository activity and sorting new issues, leaving replies to you',
+    },
+    miniAppLibrary: {
+      title: 'Find mini apps alongside files',
+      text: 'Open the Library in the panel and choose “All” to see files and mini apps together, most recently updated first. Choose “Mini apps” to see just the apps with previews and version numbers.',
+      alt: 'A daily ops report in chat alongside previews and version numbers for Revenue and Daily ops report in the library',
+    },
     chatSearch: {
       title: 'Find a message and jump back to it',
       text: 'Press ⌘F or Ctrl+F to search bot names, your messages and bot replies from the sidebar. ⌥F and Alt+F work too. Chat results are grouped by bot. Open a match to jump to the original message with your search terms highlighted. Once you open a result, the search appears under Recent. You can revisit the last eight searches, remove one or clear them all.',

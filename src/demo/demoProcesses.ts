@@ -1,3 +1,4 @@
+import { APP_SLUG } from '../../shared/appIdentity'
 import { strings } from '../../shared/strings'
 import type { TaskAgent, TaskProcess } from '../../shared/taskProcess'
 
@@ -10,7 +11,7 @@ const AGENT: TaskAgent = {
   name: 'Claude Code',
   model: 'claude-opus-5-5',
   sessionId: '3f9c1e2a-7b4d-4e8a-9c61-0d2b5e8f4a17',
-  dir: 'repos/nengyong-bot',
+  dir: `repos/${APP_SLUG}`,
 }
 
 const testedAt = startedAt - 25 * 60 * SECOND_MS

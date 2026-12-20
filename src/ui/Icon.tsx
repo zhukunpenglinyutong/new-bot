@@ -98,6 +98,7 @@ const PATHS = {
       <circle cx="18" cy="6.5" r="2.2" />
     </>
   ),
+  layers: <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />,
   copy: (
     <>
       <rect x="8.5" y="8.5" width="11" height="11" rx="2" />

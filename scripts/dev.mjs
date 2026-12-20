@@ -15,7 +15,7 @@ const url = server.resolvedUrls?.local[0]
 if (!url) throw new Error('Vite dev server did not report a local URL')
 
 function launch() {
-  const env = { ...process.env, VITE_DEV_SERVER_URL: url, NENGYONGBOT_DEV_RESTART_CODE: String(RESTART_CODE) }
+  const env = { ...process.env, VITE_DEV_SERVER_URL: url, NEW_BOT_DEV_RESTART_CODE: String(RESTART_CODE) }
   const child = spawn(electron, ['.'], { stdio: 'inherit', env })
   child.on('exit', async (code) => {
     if (code === RESTART_CODE) return launch()

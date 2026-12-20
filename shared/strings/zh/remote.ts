@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const remote = {
   unreachable: '连不上电脑',
   bannerHint: '电脑可能睡着了、关了局域网访问，或者你不在同一个 Wi-Fi。连上后会自己刷新。',
@@ -9,7 +11,7 @@ export const remote = {
     lost: '和电脑断开了',
     lostHint: '确认手机和电脑在同一个 Wi-Fi 下，再试一次',
     connecting: '正在连接电脑…',
-    title: '连接到电脑上的 Nengyong Bot',
+    title: `连接到电脑上的 ${APP_NAME}`,
     enterCode: '在电脑弹出的确认框里输入这组配对码',
     code: (code: string) => `配对码 ${code}`,
     waiting: '等待电脑允许…',

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
 import { libraryFile, libraryItems, libraryVersions, readLibraryFile, saveLibraryFile } from './library'
@@ -13,7 +14,7 @@ let store: Store
 let workspace: Workspace
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'library-'))
-  store = createStore(path.join(dir, 'nengyongbot.db'))
+  store = createStore(path.join(dir, 'app.db'))
   workspace = createWorkspace(path.join(dir, 'library'))
   // every record a millisecond apart: the library orders the records of a bot's transcripts by when they were made
   let clock = Date.now()
@@ -65,6 +66,18 @@ it('opens a file in the library that no bot wrote with write_file, by its relati
   workspace.write('copied/shot.png', 'x')
   expect(libraryFile(workspace, 'copied/shot.png').kind).toBe('media')
   expect(libraryFile(workspace, path.join(workspace.root, 'copied/shot.png')).kind).toBe('media')
+})
+
+it('opens the file URL in an old reply from the migrated library after the old home is retired', () => {
+  const home = path.join(dir, 'old')
+  const previous = path.join(home, 'data', 'library')
+  fs.writeFileSync(home, 'retired')
+  const migrated = createWorkspace(workspace.root, previous)
+  const relative = path.join('notes', '周报 1.md')
+  migrated.write(relative, '迁移后的周报')
+  const link = pathToFileURL(path.join(previous, relative))
+  const file = readLibraryFile(migrated, decodeURIComponent(link.pathname))
+  expect(file).toMatchObject({ path: relative, text: '迁移后的周报' })
 })
 
 it('refuses to open a file outside the library or one that is not there', () => {
@@ -119,6 +132,11 @@ function save(file: string, content: string, modifiedAt: number | null) {
   )
   return { result, events }
 }
+
+it('keeps a PDF out of the text editor even when all its bytes are ASCII', () => {
+  workspace.write('proposal.PDF', '%PDF-1.4\n%%EOF')
+  expect(readLibraryFile(workspace, 'proposal.PDF').text).toBeNull()
+})
 
 it('reads a text file with its modified time, and no text from a binary one', () => {
   workspace.write('notes/a.md', '# 标题')

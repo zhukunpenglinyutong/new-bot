@@ -1,8 +1,5 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { safeStorage } from 'electron'
 import { z } from 'zod'
 import { listModels } from '../harness/modelList'
 import type { ModelObject } from '../harness/runModel'
@@ -19,8 +16,8 @@ import {
 } from '../shared/modelServices'
 import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
+import { credentialFile } from './credentialFile'
 
-const FILE_NAME = 'model.bin'
 const CUSTOM_PREFIX = 'custom-'
 
 const Account = z.object({
@@ -47,6 +44,7 @@ const LegacyConfig = z.object({
 })
 
 const EMPTY: Saved = { accounts: [], chat: null, searchAccountId: null }
+export const modelCredentials = credentialFile('model.bin', z.union([Saved, LegacyConfig.transform(fromLegacy)]))
 
 /**
  * The accounts saved under `dir`, encrypted with the system keychain, which of their models is the main one, and which
@@ -54,19 +52,15 @@ const EMPTY: Saved = { accounts: [], chat: null, searchAccountId: null }
  * Keys never leave the main process: the renderer gets views with the last four characters.
  */
 export function createModelServices(dir: string) {
-  const file = path.join(dir, FILE_NAME)
-  let { saved, isUnreadable } = read(file)
+  const credentials = modelCredentials.open(dir)
+  let saved = credentials.value ?? fromEnv()
   let model = modelOf(saved.accounts, saved.chat)
   const modelsByAccount = new Map<string, string[]>()
 
   const accountOf = (id: string | null) => saved.accounts.find((account) => account.id === id)
 
   function write(next: Saved): ModelServicesView {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error(strings().main.accounts.noKeychain)
-    // keep the unreadable file (e.g. sealed by another keychain) instead of writing over every account in it
-    if (isUnreadable) fs.renameSync(file, `${file}.unreadable-${Date.now()}`)
-    isUnreadable = false
-    fs.writeFileSync(file, safeStorage.encryptString(JSON.stringify(next)), { mode: 0o600 })
+    credentials.write(next)
     saved = next
     model = modelOf(next.accounts, next.chat)
     return viewOf(next)
@@ -92,10 +86,12 @@ export function createModelServices(dir: string) {
       return listed
     },
     async saveAccount(input: unknown, use: unknown) {
+      credentials.ensureWritable()
       const forUse = parse(AccountUse.nullable(), use)
       const { account, models } = await connect(saved, parse(AccountInput, input))
+      const view = write(withAccount(saved, account, models, forUse))
       modelsByAccount.set(account.id, models)
-      return write(withAccount(saved, account, models, forUse))
+      return view
     },
     removeAccount(accountId: unknown) {
       const id = parse(AccountId, accountId)
@@ -212,19 +208,6 @@ function fromLegacy({ apiKey, baseURL, model }: z.output<typeof LegacyConfig>): 
 }
 
 // What the app saved wins, so fixing a bad key in the UI works; DEEPSEEK_API_KEY is only a fallback for dev.
-function read(file: string): { saved: Saved; isUnreadable: boolean } {
-  if (fs.existsSync(file)) {
-    try {
-      const json: unknown = JSON.parse(safeStorage.decryptString(fs.readFileSync(file)))
-      return { saved: z.union([Saved, LegacyConfig.transform(fromLegacy)]).parse(json), isUnreadable: false }
-    } catch (error) {
-      console.error('saved model services could not be read; set aside on the next save:', error)
-      return { saved: fromEnv(), isUnreadable: true }
-    }
-  }
-  return { saved: fromEnv(), isUnreadable: false }
-}
-
 function fromEnv(): Saved {
   const envKey = process.env.DEEPSEEK_API_KEY
   if (!envKey) return EMPTY

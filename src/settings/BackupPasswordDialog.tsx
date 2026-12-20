@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { BackupPassword } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { PrimaryButton } from '../ui/Button'
@@ -9,7 +9,7 @@ import { IconButton } from '../ui/IconButton'
 import { FormField } from './FormField'
 
 interface Props {
-  bridge: Pick<NengyongBotBridge, 'changeBackupPassword'>
+  bridge: Pick<AppBridge, 'changeBackupPassword'>
   onDone: () => void
   onClose: () => void
 }

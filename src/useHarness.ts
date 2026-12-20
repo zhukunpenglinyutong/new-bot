@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { Bot, SectionByName } from '../shared/bot'
 import type { Trace } from '../shared/debug'
-import type { Entry, HarnessEvent, NengyongBotBridge, TaskView } from '../shared/bridge'
+import { type Entry, type HarnessEvent, type AppBridge, type TaskView, isUnfinished } from '../shared/bridge'
+import { isDutyRequest } from '../shared/duty'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
@@ -30,7 +31,7 @@ interface Options {
 }
 
 /** The bots behind the bridge, on the computer and on a device: per-bot threads kept up to date by its events, and saving the sidebar. */
-export function useHarness(bridge: NengyongBotBridge, options: Options) {
+export function useHarness(bridge: AppBridge, options: Options) {
   const [threads, dispatch] = useReducer(harnessState, {})
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const [isOkrOn, setIsOkrOn] = useState(false)
@@ -110,6 +111,7 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
       case 'mini-app-data':
       case 'library':
       case 'task-process':
+      case 'routine-reviews':
       case 'decisions':
       case 'unignored':
       case 'models':
@@ -186,7 +188,11 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
     for (const taskId of new Set(taskIds)) {
       processReads.current.add(taskId)
       bridge.taskProcess(botId, taskId).then(
-        (process) => process && dispatch({ kind: 'task-process', botId, process }),
+        (view) => {
+          if (!view) return
+          if (view.process) dispatch({ kind: 'task-process', botId, process: view.process })
+          if (!isUnfinished(view.task)) dispatch({ kind: 'past-task', botId, task: view.task })
+        },
         (error) =>
           dispatch({ kind: 'error', botId, message: failureOf(strings().app.failures.readTaskProcess, error) }),
       )
@@ -201,19 +207,23 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
       .filter((id) => !processReads.current.has(id))
 
   const stopTask = (botId: string, taskId: string) => {
-    bridge
-      .stopTask(botId, taskId)
-      .catch((error) => dispatch({ kind: 'error', botId, message: failureOf(strings().app.failures.stopTask, error) }))
+    bridge.stopTask(botId, taskId).catch((error) => reportFailure(strings().app.failures.stopTask, error))
   }
 
   return {
     thread: (botId: string) => threads[botId] ?? EMPTY_THREAD,
     tasks: {
-      tasksOf: (botId) => (threads[botId] ?? EMPTY_THREAD).panel.tasks,
+      taskOf: (botId, taskId) => {
+        const thread = threads[botId] ?? EMPTY_THREAD
+        return thread.panel.tasks.find((task) => task.id === taskId) ?? thread.pastTasks[taskId]
+      },
       processOf: (botId, taskId) => threads[botId]?.processes[taskId],
+      taskConclusion: bridge.taskConclusion,
+      reviewRoutineReports: bridge.reviewRoutineReports,
       mainModel: (threads[options.activeId] ?? EMPTY_THREAD).panel.models.main,
       runningLimit: limits.runningTasks,
       stop: stopTask,
+      amend: bridge.amendTask,
     } satisfies Tasks,
     streamedReplies,
     reportFailure,
@@ -296,18 +306,24 @@ export function useHarness(bridge: NengyongBotBridge, options: Options) {
         dispatch({ kind: 'error', botId, message: refusal })
         return false
       }
-      dispatch({ kind: 'sent', botId, quoteSeq })
+      const isDuty = isDutyRequest(text, files, quoteSeq, miniAppId)
+      dispatch({ kind: 'sent', botId, quoteSeq, isDutyRequest: isDuty })
       const quote = quoteSeq === null ? null : { botId, seq: quoteSeq }
       if (quote) pendingQuotes.current.add(quote)
-      const fail = (error: unknown) =>
+      const finish = () => {
+        if (isDuty) dispatch({ kind: 'duty-request-finished', botId })
+      }
+      const fail = (error: unknown) => {
         dispatch({ kind: 'send-failed', botId, quoteSeq, message: ipcErrorMessage(error) })
+        finish()
+      }
       const ready = (preparing.current.get(botId) ?? Promise.resolve())
         .then(async () => {
           const attachments = await Promise.all(
             files.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })),
           )
           const seq = quote && pendingQuotes.current.has(quote) ? quote.seq : null
-          bridge.send(botId, text, attachments, seq, miniAppId).catch(fail)
+          bridge.send(botId, text, attachments, seq, miniAppId).then(finish, fail)
         })
         .catch(fail)
       preparing.current.set(botId, ready)

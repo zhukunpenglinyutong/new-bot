@@ -6,23 +6,38 @@ import { strings } from '../shared/strings'
 import { textWindow } from './textWindow'
 
 /** The bots' files: tool paths are relative to the local library at `root`, or absolute (`~` is the home directory) and reach anywhere. */
-export function createWorkspace(root: string) {
+export function createWorkspace(root: string, previousLibrary?: string) {
   fs.mkdirSync(root, { recursive: true })
   const realRoot = fs.realpathSync(root)
 
   // For paths the renderer hands in: rejects `..` escapes and symlinks that point outside, by checking the deepest existing ancestor's real path.
   function resolve(rel: string): string {
-    const abs = path.resolve(realRoot, rel)
+    // A Windows file URL's decoded pathname starts with /C:/.
+    const abs = currentPath(process.platform === 'win32' && /^\/[a-z]:\//i.test(rel) ? rel.slice(1) : rel)
     let probe = abs
     // lstat, not exists: a dangling symlink counts as present, so realpath below fails instead of writing through it
-    while (!fs.lstatSync(probe, { throwIfNoEntry: false })) probe = path.dirname(probe)
+    while (!fs.lstatSync(probe, { throwIfNoEntry: false })) {
+      const parent = path.dirname(probe)
+      if (parent === probe) throw new Error(strings().harness.library.outside(rel))
+      probe = parent
+    }
     const real = path.join(fs.realpathSync(probe), path.relative(probe, abs))
     if (real !== realRoot && !real.startsWith(realRoot + path.sep))
       throw new Error(strings().harness.library.outside(rel))
     return real
   }
 
-  const locate = (input: string) => path.resolve(realRoot, input.replace(/^~(?=$|[\\/])/, os.homedir()))
+  function locate(input: string) {
+    return currentPath(input.replace(/^~(?=$|[\\/])/, os.homedir()))
+  }
+
+  function currentPath(input: string) {
+    const file = path.resolve(realRoot, input)
+    if (!previousLibrary || !path.isAbsolute(input)) return file
+    const relative = path.relative(previousLibrary, file)
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return file
+    return path.join(realRoot, relative)
+  }
 
   // bigger files (videos etc.) are refused instead of loaded into memory
   function readText(target: string, fileMegabytes: number): string {

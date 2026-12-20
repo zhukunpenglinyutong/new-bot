@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const MARKER = '__NENGYONGBOT_ENV__'
+const MARKER = '__NEW_BOT_ENV__'
 
 /** A stand-in login shell that runs `script` whatever it is asked to run. */
 function fakeShell(script: string) {

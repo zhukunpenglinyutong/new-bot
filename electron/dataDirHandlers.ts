@@ -1,6 +1,6 @@
 import { type BrowserWindow, dialog, shell } from 'electron'
 import type { Store } from '../harness/store'
-import type { NengyongBotBridge } from '../shared/bridge'
+import type { AppBridge } from '../shared/bridge'
 import { strings } from '../shared/strings'
 import { checkBackup, exportData, importData, moveData, moveTarget } from './dataDir'
 import type { Handler } from './handlers'
@@ -97,5 +97,5 @@ export function createDataDirHandlers({ window, home, dataDir, appDir, store, re
         restart() // the store is closed either way; the next start opens whichever data is in place
       }
     },
-  } satisfies Partial<Record<keyof NengyongBotBridge, Handler>>
+  } satisfies Partial<Record<keyof AppBridge, Handler>>
 }

@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const harness = {
   unknownBot: (id: string) => `未知的 Bot：${id}`,
   noRunningTask: (id: string) => `没有进行中的任务 ${id}`,
@@ -6,8 +8,13 @@ export const harness = {
   botNotDismissed: '先在侧边栏让它离职，才能彻底删除',
   chat: {
     attachment: '（附件）',
+    stopRequested: (title: string) => `已向「${title}」发出停止请求，聊天回复仍在排队。`,
+    updateRecorded: (title: string) => `「${title}」已记录新要求，等待任务读取。聊天回复仍在排队。`,
     traceTitle: '聊天',
     quoteMissing: '要回复的那条消息不在这段聊天里',
+    reviewBusy: '正在判断这几轮汇报，请稍等。',
+    reviewFailed: '模型没有返回完整的判断，汇报仍然展开。可以重试。',
+    reviewUnavailable: '这些汇报已变更或已判断过，请重新打开聊天查看。',
     summaryFailed: '模型没有返回完整的聊天摘要，原记录已保留。请重试，或换个主模型',
     noModel: '未设置',
     outOfSteps: (maxSteps: number) => `这一轮用完了 ${maxSteps} 步还没做完，回复可能没写完。跟它说「继续」就能接着做`,
@@ -37,7 +44,12 @@ export const harness = {
   },
   modelSilent: (seconds: number) => `模型 ${seconds} 秒没有回应，已停下。可以重试，或换个模型`,
   tasks: {
+    revisionChanged: '任务要求已更新，请核对最新要求再发送。',
+    tooManyChanges: '这项任务已收到太多补充要求，请核对进度后再决定是否另开任务。',
+    notDelivered: '任务已结束，新要求未送达。请核对已完成的操作后再继续。',
+    changed: '新要求正在送达，这次工具调用已取消。请先阅读新要求。',
     noConclusion: '任务结束了，但没有写出结论',
+    conclusionMissing: '找不到完整结论，下面是聊天中保存的部分。',
     timedOut: '超时：任务运行太久仍未完成，已中止',
     interrupted: '应用在任务进行中退出了，任务被打断，没有做完',
     outOfSteps: (lastStatus: string | undefined) => `步数用完仍未完成${lastStatus ? `，停在「${lastStatus}」` : ''}`,
@@ -68,8 +80,8 @@ export const harness = {
     notRemote: '只有远程的 MCP 服务要登录',
     loginFailed: (reason: string) => `登录没成功：${reason}`,
     loginLost: '这次登录的信息丢了，再登录一次',
-    loginDone: '登录好了，回到 Nengyong Bot 吧。这个页面可以关掉了。',
-    loginFailedPage: '登录没成功，回到 Nengyong Bot 再试一次。',
+    loginDone: `登录好了，回到 ${APP_NAME} 吧。这个页面可以关掉了。`,
+    loginFailedPage: `登录没成功，回到 ${APP_NAME} 再试一次。`,
     loginRefused: (reason: string) => `对方没让登录${reason ? `：${reason}` : ''}`,
     loginTimedOut: '5 分钟没等到登录完成',
     loginCancelled: '登录取消了',
@@ -80,10 +92,11 @@ export const harness = {
     mainBotDuty:
       '用户的主要 Bot 与总管。接到任务先看是否有合适的专职 Bot，把职责匹配的工作交办给它；没有合适负责人时由我开任务处理。',
     chatOnly: '只能删除聊天里的消息',
-    notDataFile: (name: string) => `不是 Nengyong Bot 的数据文件：${name}`,
-    newerVersion: '数据来自更新版本的 Nengyong Bot，请先升级应用',
+    notDataFile: (name: string) => `不是 ${APP_NAME} 的数据文件：${name}`,
+    newerVersion: `数据来自更新版本的 ${APP_NAME}，请先升级应用`,
   },
   duty: {
+    noProposal: '没能生成职责卡。请再点一次「规划职责」，或告诉它你平时想让它负责哪件事。',
     offerGone: '找不到这张职责卡了',
     answered: '这张职责卡已经答复过了',
     replaced: '这张职责卡已经被新的一张替代了，看最新的那张',

@@ -6,7 +6,6 @@ interface Props {
   className?: string // where it sits
 }
 
-/** A disc in the status colour with a white mark: an arc turning while the bot works, dots while it waits, ! when a task failed, ? while it waits on the user, z while it sleeps. */
 export function StatusDot({ kind, size, className = '' }: Props) {
   return (
     <span
@@ -14,7 +13,7 @@ export function StatusDot({ kind, size, className = '' }: Props) {
       aria-label={DOT_LABELS[kind]}
       data-kind={kind}
       style={{ width: size, height: size }}
-      className={`grid shrink-0 place-items-center rounded-full text-white data-[kind=busy]:bg-working data-[kind=deciding]:bg-accent data-[kind=failed]:bg-danger data-[kind=waiting]:bg-muted data-[kind=asleep]:bg-muted ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full text-white data-[kind=busy]:bg-working data-[kind=deciding]:bg-accent data-[kind=failed]:bg-danger data-[kind=waiting]:bg-muted ${className}`}
     >
       <Mark kind={kind} />
     </span>
@@ -63,18 +62,6 @@ function Mark({ kind }: { kind: DotKind }) {
             strokeLinecap="round"
           />
           <circle cx="8" cy="11.7" r="1.05" fill="currentColor" />
-        </svg>
-      )
-    case 'asleep':
-      return (
-        <svg viewBox="0 0 16 16" className="size-full" fill="none" aria-hidden="true">
-          <path
-            d="M5.6 5.6h4.8l-4.8 4.8h4.8"
-            stroke="currentColor"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
         </svg>
       )
     default:

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 import { saveLanguage, savedLanguage } from './language'
 
-const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nengyongbot-language-'))
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'new-bot-language-'))
 
 it("uses the system's language until one is chosen", () => {
   expect(savedLanguage(tempDir(), 'en-US')).toBe('en')

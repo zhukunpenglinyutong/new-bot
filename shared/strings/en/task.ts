@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appIdentity'
 import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
@@ -18,10 +19,11 @@ const VERBS: Record<string, string> = {
 }
 
 export const task: Strings['task'] = {
-  self: 'Nengyong Bot',
+  self: APP_NAME,
   back: 'Activity',
   others: 'Tasks this bot is running',
   open: (title) => `Open task ${title}`,
+  stop: (title) => `Stop task ${title}`,
   phase: {
     waiting: 'Queued',
     running: 'Running',
@@ -110,12 +112,33 @@ export const task: Strings['task'] = {
     ended: 'ended',
     goOn: (at, title) => `Went on at ${at}: ${title}`,
   },
+  amendments: {
+    edit: 'Update',
+    review: 'Reviewed',
+    replaceDraft: 'Use in chat',
+    recover: (title, id, text) =>
+      `Read the original brief for “${title}” at ${id}#1 and check what was already done before continuing with these undelivered instructions.\n${text}`,
+    replaced: 'Instructions changed. This request has expired.',
+    ended: 'The task has ended. You can review these instructions in chat before sending.',
+    label: 'New instructions',
+    placeholder: 'What should the task do next?',
+    hint: 'The task gets this on its next step. Commands already running will continue.',
+    send: 'Send update',
+    parties: (from, to, at) => `Requested by ${from} · Assigned to ${to} · ${at}`,
+    confirm: 'Confirm update',
+    stop: 'Confirm stop',
+    stopHint: 'Files already written will be kept.',
+    pending: 'Waiting for delivery',
+    delivered: 'Delivered to task',
+    missed: 'Not delivered',
+    desktop: 'Confirm this update on the computer.',
+  },
   footer: {
-    deadline: (at) => `Stops by ${at} at the latest`,
+    deadline: (at) => `Stops by ${at}`,
     stop: 'Stop',
     confirm: (name) => `Stop ${name}? The files it wrote are kept.`,
     cancel: 'Cancel',
-    waiting: 'Queued, not started yet',
+    waiting: 'Queued',
     stopping: 'Stopping…',
     session: (id) => `Session ${id}`,
     delivered: 'The conclusion is in the chat',

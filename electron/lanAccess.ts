@@ -2,7 +2,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import type { Store } from '../harness/store'
 import type { Workspace } from '../harness/workspace'
-import type { HarnessEvent, NengyongBotBridge } from '../shared/bridge'
+import type { HarnessEvent, AppBridge } from '../shared/bridge'
 import { DEVICE_METHODS, type DevicesView, PairingCode } from '../shared/devices'
 import { BYTES_PER_MB, type Limits } from '../shared/limits'
 import { appFiles } from './appFiles'
@@ -92,6 +92,6 @@ export function createLanAccess({ home, handlers, store, workspace, limits, emit
       },
       answerPairing: (requestId, code) =>
         pairing.answer(z.string().parse(requestId), PairingCode.nullable().parse(code)),
-    } satisfies Partial<Record<keyof NengyongBotBridge, Handler>>,
+    } satisfies Partial<Record<keyof AppBridge, Handler>>,
   }
 }

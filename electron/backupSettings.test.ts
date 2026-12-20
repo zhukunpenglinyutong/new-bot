@@ -1,8 +1,25 @@
 // @vitest-environment node
-import { expect, it, vi } from 'vitest'
-import { afterRun, type BackupSettings, dueIds, toNotice } from './backupSettings'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { safeStorage } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterRun,
+  type BackupSettings,
+  dueIds,
+  openBackupSecrets,
+  relocateBackupSettings,
+  toNotice,
+} from './backupSettings'
 
-vi.mock('electron', () => ({ safeStorage: { isEncryptionAvailable: () => false } }))
+vi.mock('electron', () => ({
+  safeStorage: {
+    isEncryptionAvailable: vi.fn(() => true),
+    encryptString: (value: string) => Buffer.from('sealed:' + value),
+    decryptString: (data: Buffer) => data.toString().slice('sealed:'.length),
+  },
+}))
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -21,6 +38,56 @@ const settings = (statuses: BackupSettings['statuses'], targets = [NAS]): Backup
   statuses,
 })
 const done = (at: number) => ({ lastAt: at, failure: null, noticedAt: null })
+
+describe('migrating backup settings', () => {
+  let staging: string
+  let file: string
+  let from: string
+  let to: string
+  beforeEach(() => {
+    staging = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-settings-'))
+    file = path.join(staging, 'backup.json')
+    from = path.join(staging, 'old')
+    to = path.join(staging, 'new')
+  })
+  afterEach(() => fs.rmSync(staging, { recursive: true, force: true }))
+
+  it('blocks edits when the keychain was unavailable at startup and recovers on restart', () => {
+    const original = { dataKey: 'saved', passwords: { first: 'one', second: 'two' } }
+    openBackupSecrets(staging).write(original)
+    vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false)
+    const locked = openBackupSecrets(staging)
+    expect(() => locked.write({ dataKey: null, passwords: {} })).toThrow('backup.bin')
+    expect(openBackupSecrets(staging).value).toEqual(original)
+  })
+
+  it('moves only the local backup path inside the old home while keeping the backup history and targets', () => {
+    const saved = { ...settings({ local: done(NOW) }), localDir: path.join(from, 'my', 'copies') }
+    fs.writeFileSync(file, JSON.stringify(saved))
+    relocateBackupSettings(staging, from, to)
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ ...saved, localDir: path.join(to, 'my', 'copies') })
+  })
+
+  it('leaves a sibling backup path starting with the same characters untouched', () => {
+    const saved = JSON.stringify({ ...settings({}), localDir: `${from}-external` })
+    fs.writeFileSync(file, saved)
+    relocateBackupSettings(staging, from, to)
+    expect(fs.readFileSync(file, 'utf8')).toBe(saved)
+  })
+
+  it('continues to use the default backup location when none was selected', () => {
+    const saved = JSON.stringify(settings({}))
+    fs.writeFileSync(file, saved)
+    relocateBackupSettings(staging, from, to)
+    expect(fs.readFileSync(file, 'utf8')).toBe(saved)
+  })
+
+  it('stops on damaged backup settings without resetting the computer id or moving the file', () => {
+    fs.writeFileSync(file, '{"computerId":"pc-one"}')
+    expect(() => relocateBackupSettings(staging, from, to)).toThrow('backup.json')
+    expect(fs.readFileSync(file, 'utf8')).toBe('{"computerId":"pc-one"}')
+  })
+})
 
 it('is due once a day in every place, paused ones left out', () => {
   expect(dueIds(settings({}), NOW)).toEqual(['local', 'backup-nas'])

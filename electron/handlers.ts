@@ -22,6 +22,7 @@ import { deleteMiniApp, miniAppHtml, restoreMiniApp, saveMiniAppData } from '../
 import { createModelCatalog } from '../harness/modelCatalog'
 import { needsOnboarding, onboard } from '../harness/onboarding'
 import { createPrices } from '../harness/prices'
+import { createReportReviewer } from '../harness/reviewRoutineReports'
 import { patchRoutine, routineViews } from '../harness/routines'
 import type { Store } from '../harness/store'
 import { taskViews } from '../harness/tasks'
@@ -35,12 +36,15 @@ import {
   type McpConfigView,
   OnboardingChoices,
   type PanelData,
-  type NengyongBotBridge,
+  type AppBridge,
+  REPORT_REVIEW_LIMIT,
+  TaskAmendment,
   type TasksAndRoutines,
 } from '../shared/bridge'
 import { dutyOf } from '../shared/duty'
 import { BYTES_PER_MB, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { currentLanguage, setLanguage } from '../shared/language'
+import { APP_NAME } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import type { ModelServicesView } from '../shared/modelServices'
 import { SidebarState, unreadTotal } from '../shared/sidebar'
@@ -60,6 +64,7 @@ export type Handler = (...args: unknown[]) => unknown
 interface Context {
   home: string
   dataDir: string
+  previousLibrary?: string
   store: Store
   emit: (event: HarnessEvent) => void
   window: () => BrowserWindow | null
@@ -80,9 +85,10 @@ const SkillFilePath = z.string().min(1).max(1000)
  * The bridge methods the main process answers, by name: preload calls them over IPC, a paired device over HTTP.
  * Everything that comes in is untrusted input.
  */
-export function createHandlers({ home, dataDir, store, emit, window, onLanguageChange }: Context) {
+export function createHandlers({ home, dataDir, previousLibrary, store, emit, window, onLanguageChange }: Context) {
   const modelServices = createModelServices(home)
   const limits = createLimits(home)
+  const reviewReports = createReportReviewer(store, modelServices.model, () => limits.get().modelSilenceSeconds, emit)
   const okrMode = createOkrMode(home, store, emit)
   const mcpAuth = createMcpAuth({ store: createMcpLoginStore(home), openUrl: (url) => void shell.openExternal(url) })
   const mcp = createMcp(home, limits.get, mcpAuth)
@@ -101,7 +107,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
       })),
     }
   }
-  const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR))
+  const workspace = createWorkspace(path.join(dataDir, LIBRARY_DIR), previousLibrary)
   const catalog = createModelCatalog()
   const prices = createPrices(home)
   const priceOf = (model: string): ModelPrice => {
@@ -110,7 +116,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
   }
   const notify = createNotifier({
     window,
-    botName: (botId) => store.get().bots[botId]?.name ?? 'Nengyong Bot',
+    botName: (botId) => store.get().bots[botId]?.name ?? APP_NAME,
     onOpen: (botId) => emit({ kind: 'open-bot', botId }),
   })
   const skills = createSkills({ dir: path.join(dataDir, SKILLS_DIR), store, emit })
@@ -167,6 +173,9 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     miniAppHtml: (botId, miniAppId, version) =>
       miniAppHtml(store, workspace, BotId.parse(botId), MiniAppId.parse(miniAppId), Version.parse(version)),
     history: (botId) => store.history(BotId.parse(botId)),
+    reviewRoutineReports: (botId, seqs) => reviewReports(BotId.parse(botId), Seqs.max(REPORT_REVIEW_LIMIT).parse(seqs)),
+    taskConclusion: (botId, resultSeq) =>
+      harness.taskConclusion(BotId.parse(botId), z.number().int().positive().parse(resultSeq)),
     searchChats: (request) => searchChatsFor(store.search, ChatSearchRequest.parse(request), store.get().roster),
     deleteMessages: (botId, seqs) => harness.deleteMessages(BotId.parse(botId), Seqs.parse(seqs)),
     previews: () => Object.fromEntries(store.get().roster.map((id) => [id, store.preview(id)])),
@@ -220,6 +229,13 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
       }),
     stopReply: (botId, runId) => harness.stopReply(BotId.parse(botId), RunId.parse(runId)),
     stopTask: (botId, taskId) => harness.stopTask(BotId.parse(botId), TaskId.parse(taskId)),
+    amendTask: (botId, taskId, text, revision) =>
+      harness.amendTask(
+        BotId.parse(botId),
+        TaskId.parse(taskId),
+        TaskAmendment.shape.text.parse(text),
+        z.number().int().nonnegative().parse(revision),
+      ),
     taskProcess: (botId, taskId) => harness.taskProcess(BotId.parse(botId), TaskId.parse(taskId)),
     answerSkillOffer: (botId, offer, names) =>
       harness.answerSkillOffer(BotId.parse(botId), OfferId.parse(offer), SkillName.array().parse(names)),
@@ -297,7 +313,7 @@ export function createHandlers({ home, dataDir, store, emit, window, onLanguageC
     },
     checkForUpdate: updates.checkForUpdate,
     installUpdate: updates.installUpdate,
-  } satisfies Partial<Record<keyof NengyongBotBridge, Handler>>
+  } satisfies Partial<Record<keyof AppBridge, Handler>>
 
   return { handlers, harness, workspace, limits: limits.get }
 }

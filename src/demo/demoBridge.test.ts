@@ -1,8 +1,52 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../../shared/bridge'
+import { pendingDecisions } from '../../shared/decisions'
+import { strings } from '../../shared/strings'
 import { createDemoBridge } from './demoBridge'
 
 afterEach(() => vi.useRealTimers())
+
+it('shows a real duty card instead of a text reply when planning finishes', async () => {
+  vi.useFakeTimers()
+  const bridge = createDemoBridge()
+  const sent = bridge.send('repo', strings().bot.duty.planStarter, [], null, null)
+  expect((await bridge.history('repo')).at(-1)?.kind).toBe('user')
+  await vi.runAllTimersAsync()
+  await sent
+  expect((await bridge.history('repo')).at(-1)).toMatchObject({ kind: 'tool', name: 'propose_duty' })
+})
+
+it('never puts up a card when the user stops planning', async () => {
+  vi.useFakeTimers()
+  const bridge = createDemoBridge()
+  bridge.onEvent((event) => {
+    if (event.kind === 'busy' && event.busy) void bridge.stopReply(event.botId, event.runId)
+  })
+  const sent = bridge.send('repo', strings().bot.duty.planStarter, [], null, null)
+  await vi.runAllTimersAsync()
+  await sent
+  expect((await bridge.history('repo')).at(-1)?.kind).toBe('user')
+})
+
+it('agrees to a first duty without adding a weekly review or promising to track key results', async () => {
+  vi.useFakeTimers()
+  const bridge = createDemoBridge()
+  const before = await bridge.panel('repo')
+  const sent = bridge.send('repo', strings().bot.duty.planStarter, [], null, null)
+  await vi.runAllTimersAsync()
+  await sent
+  const [{ ask }] = pendingDecisions(await bridge.history('repo'), Date.now())
+  if (ask.kind !== 'duty') throw new Error('expected a duty card')
+  await bridge.answerDutyOffer('repo', ask.offer.offer, true, ask.offer.isReviewOn)
+  const after = await bridge.panel('repo')
+  expect(after.duty.version).toBe(1)
+  expect(after.duty.reviewRoutineId).toBeUndefined()
+  expect(after.routines).toEqual(before.routines)
+  expect((await bridge.history('repo')).at(-1)).toMatchObject({
+    kind: 'bot',
+    text: expect.not.stringContaining('指标'),
+  })
+})
 
 it('answers a message with the user entry, busy, a fixed reply and idle, in that order', async () => {
   vi.useFakeTimers()

@@ -1,34 +1,27 @@
 import { motion } from 'motion/react'
 import { z } from 'zod'
-import type { Bot } from '../../shared/bot'
 import type { OutfitId } from '../../shared/outfit'
-import type { Entry, PanelData } from '../../shared/bridge'
 import type { MiniApp } from '../../shared/miniApp'
 import type { Run } from '../miniApp/miniAppRuns'
 import type { TaskRef } from '../NavigationContext'
 import { TaskLive } from '../task/TaskLive'
-import { MiniAppsTab } from '../miniApp/MiniAppsTab'
+import { useTasks } from '../TasksContext'
 import type { IconName } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
 import { BotBadge } from './BotBadge'
 import { type Ability, AbilitiesTab } from './AbilitiesTab'
+import { AbilitiesContext, type AbilitiesContextValue } from './AbilitiesContext'
 import { FeedTab } from './FeedTab'
 import { LibraryTab } from './LibraryTab'
 import type { Look } from './LookPicker'
 import { strings } from '../../shared/strings'
 
-interface Props {
-  bot: Bot
-  bots: Bot[]
-  entries: Entry[] // its chat, for the badge
-  panel: PanelData
+interface Props extends AbilitiesContextValue {
   tab: PanelTab
   task: TaskRef | null // shown live in place of the panel, while it is one of this bot's
   ability: Ability // what the Bot 核心 tab shows
-  isOkrOn: boolean
   onTab: (tab: PanelTab) => void
   onAbility: (ability: Ability) => void
-  onFill: (text: string) => void // puts a message in the box for the user to finish and send
   miniAppRuns: Run[] // of its mini apps that have been opened: how each is doing
   thumbUrl: (app: MiniApp) => string
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
@@ -39,25 +32,28 @@ interface Props {
   onPickOutfit?: (outfit: OutfitId[]) => void
 }
 
-export const PanelTab = z.enum(['feed', 'abilities', 'miniApps', 'library']).catch('feed')
+export const PanelTab = z
+  .enum(['feed', 'abilities', 'library'])
+  .catch(({ input }) => (input === 'miniApps' ? 'library' : 'feed'))
 export type PanelTab = z.infer<typeof PanelTab>
 
 const TABS = [
   { id: 'feed', label: strings().bot.panel.tabs.feed, icon: 'pulse' },
   { id: 'abilities', label: strings().bot.panel.tabs.abilities, icon: 'skill' },
-  { id: 'miniApps', label: strings().bot.panel.tabs.miniApps, icon: 'cube' },
   { id: 'library', label: strings().bot.panel.tabs.library, icon: 'folder' },
 ] as const satisfies readonly { id: PanelTab; label: string; icon: IconName }[]
 
 export function BotPanel({
   bot,
   bots,
-  entries,
-  panel,
+  thread,
   tab,
   task,
   ability,
   isOkrOn,
+  accent,
+  onPlanDuty,
+  onAnswerDuty,
   onTab,
   onAbility,
   onFill,
@@ -70,40 +66,28 @@ export function BotPanel({
   onPickAvatar,
   onPickOutfit,
 }: Props) {
+  const { entries, panel } = thread
   const content = () => {
     switch (tab) {
       case 'feed':
         return <FeedTab botId={bot.id} panel={panel} entries={entries} bots={bots} onToggleRoutine={onToggleRoutine} />
       case 'abilities':
         return (
-          <AbilitiesTab
-            bot={bot}
-            bots={bots}
-            panel={panel}
-            ability={ability}
-            isOkrOn={isOkrOn}
-            onAbility={onAbility}
-            onFill={onFill}
-          />
-        )
-      case 'miniApps':
-        return (
-          <MiniAppsTab
-            miniApps={panel.miniApps}
-            runs={miniAppRuns}
-            tasks={panel.tasks}
-            thumbUrl={thumbUrl}
-            onFill={onFill}
-          />
+          <AbilitiesContext value={{ bot, bots, thread, isOkrOn, accent, onFill, onPlanDuty, onAnswerDuty }}>
+            <AbilitiesTab ability={ability} onAbility={onAbility} />
+          </AbilitiesContext>
         )
       case 'library':
-        return <LibraryTab library={panel.library} onOpen={onOpenLibraryItem} />
+        return (
+          <LibraryTab panel={panel} runs={miniAppRuns} onOpen={onOpenLibraryItem} thumbUrl={thumbUrl} onFill={onFill} />
+        )
       default:
         return tab satisfies never
     }
   }
 
-  const live = task?.botId === bot.id ? panel.tasks.find((candidate) => candidate.id === task.taskId) : undefined
+  const { taskOf } = useTasks()
+  const live = task?.botId === bot.id ? taskOf(bot.id, task.taskId) : undefined
   if (live)
     return (
       <aside aria-label={strings().bot.panel.details} className="h-full bg-canvas">

@@ -1,7 +1,18 @@
-import { type FinishReason, type ModelMessage, stepCountIs, streamText, type TextStreamPart, type ToolSet } from 'ai'
+import {
+  experimental_createSteering,
+  type Experimental_Steering,
+  type FinishReason,
+  type ModelMessage,
+  stepCountIs,
+  type StopCondition,
+  streamText,
+  type TextStreamPart,
+  type ToolSet,
+} from 'ai'
 import { z } from 'zod'
 import type { Activity, Entry } from '../shared/bridge'
 import type { Trace } from '../shared/debug'
+import { askFromTool } from '../shared/decisions'
 import { strings } from '../shared/strings'
 import type { RunModel } from './runModel'
 import type { Store } from './store'
@@ -18,6 +29,8 @@ interface TurnOptions {
   system: string
   messages: ModelMessage[]
   tools: ToolSet
+  steering?: Experimental_Steering
+  requiredAsk?: { reminder: string; missing: string }
   maxSteps: number
   silenceSeconds: number // the model sending nothing for this long ends the run with an error
   abortSignal?: AbortSignal // ends the run at once, tool calls under way included: a task stopped or timed out
@@ -80,23 +93,42 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
   }
   options.stopSignal?.addEventListener('abort', haltIfIdle, { once: true })
   try {
+    const stopWhen: StopCondition<ToolSet>[] = [stepCountIs(options.maxSteps)]
+    let steering = options.steering
+    let hasAsk = false
+    if (options.requiredAsk) {
+      steering = experimental_createSteering()
+      void steering.queue(options.requiredAsk.reminder)
+      stopWhen.push(({ steps }) => {
+        hasAsk = steps[steps.length - 1].toolResults.some(({ toolName, output }) => askFromTool(toolName, output))
+        return hasAsk
+      })
+    }
     const result = streamText({
       model: options.model.model,
       system: options.system,
       messages: options.messages,
       tools: options.tools,
-      stopWhen: stepCountIs(options.maxSteps),
+      experimental_steering: steering,
+      stopWhen,
       abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, halt.signal]) : halt.signal,
       timeout: { firstChunkMs: silenceMs, chunkMs: silenceMs },
       headers: sessionHeaders(transcriptId),
       include: { rawChunks: true },
     })
-    for await (const part of result.fullStream) {
+    for await (const raw of result.fullStream) {
+      const part =
+        raw.type === 'finish' && hasAsk && raw.finishReason === 'tool-calls'
+          ? { ...raw, finishReason: 'stop' as const }
+          : raw
       options.onPart?.(part)
       const next = traceWith(trace, part, Date.now())
       if (next !== trace && part.type !== 'text-delta') options.onTrace(next)
       trace = next
       switch (part.type) {
+        case 'steering-message':
+          closing = undefined
+          break
         case 'start-step':
           requestId = undefined
           break
@@ -104,6 +136,7 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
           requestId ??= ResponseChunk.safeParse(part.rawValue).data?.id
           break
         case 'text-delta':
+          if (options.requiredAsk) break
           if (!streamed) onActivity({ kind: 'typing' })
           streamed += part.text
           onStreaming(streamed)
@@ -154,6 +187,7 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
     flush()
     const broken = finishReason && brokenFinish()[finishReason]
     if (broken) throw new Error(broken)
+    if (options.requiredAsk && !hasAsk && !halt.signal.aborted) throw new Error(options.requiredAsk.missing)
     return { closing, finishReason }
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error)

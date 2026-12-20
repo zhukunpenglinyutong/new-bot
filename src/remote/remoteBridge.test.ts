@@ -44,6 +44,15 @@ it('passes on the reason the computer gives', async () => {
   await expect(bridge.history('nobody')).rejects.toThrow('没有这个 Bot')
 })
 
+it('reads a full conclusion from the requesting chat on the paired computer', async () => {
+  fetchMock.mockResolvedValue(json(200, '完整结论'))
+  const { bridge } = createRemoteBridge()
+  await expect(bridge.taskConclusion('chief', 7)).resolves.toBe('完整结论')
+  const [url, init] = fetchMock.mock.lastCall ?? []
+  expect(url).toBe('/api/call/taskConclusion')
+  expect(init?.body).toBe('["chief",7]')
+})
+
 it('knows it was removed once the computer turns a call away', async () => {
   fetchMock.mockResolvedValue(json(401, { message: '这台设备还没连上电脑' }))
   const { bridge, connection } = createRemoteBridge()

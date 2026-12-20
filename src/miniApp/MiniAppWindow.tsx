@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { type RefObject, useRef, useState } from 'react'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { latestVersion, type MiniApp, MiniAppMessage } from '../../shared/miniApp'
 import { dateLabel } from '../timeLabel'
 import type { MiniAppData } from '../harnessState'
@@ -21,7 +21,7 @@ interface Props {
   app: MiniApp
   phase: Phase // never destroyed: a destroyed run has no window
   botName: string
-  bridge: NengyongBotBridge
+  bridge: AppBridge
   isEditing: boolean // a task of its bot is changing it
   pushed: MiniAppData | undefined // the latest data a task put in
   dragArea: RefObject<HTMLElement | null>

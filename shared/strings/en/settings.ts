@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../appIdentity'
 import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
@@ -83,7 +84,7 @@ export const settings: Strings['settings'] = {
       data: 'Data',
       dismissed: 'Bot recycle bin',
       usage: 'Usage',
-      nengyongKey: 'Nengyong Key',
+      hostedKey: `${APP_NAME} Key`,
       limits: 'Limits',
     },
     debugTag: 'Debug',
@@ -91,7 +92,7 @@ export const settings: Strings['settings'] = {
     hasUpdate: 'Update available',
     close: 'Close',
   },
-  nengyongKey: {
+  hostedKey: {
     intro: 'No sign-up. One key for the major models.',
     comingSoon: 'Coming soon',
     stepsTitle: 'How it will work',

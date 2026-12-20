@@ -1,7 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { BACKUP_KEEP_DAYS, type BackupTargetView, type BackupView, LOCAL_BACKUP } from '../../shared/backup'
-import type { NengyongBotBridge } from '../../shared/bridge'
+import type { AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
 import { timeLabel } from '../timeLabel'
@@ -15,7 +15,7 @@ import { failureLabel, targetLabel } from './backupLabels'
 import { SettingsRow, SettingsSection } from './SettingsSection'
 
 type Bridge = Pick<
-  NengyongBotBridge,
+  AppBridge,
   | 'runBackup'
   | 'openBackupDir'
   | 'moveBackupDir'

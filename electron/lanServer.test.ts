@@ -255,3 +255,9 @@ function freePort() {
     })
   })
 }
+
+it('keeps previously paired browsers connected across the rename', async () => {
+  const token = devices.add({ name: 'iPhone', kind: 'phone' }, Date.now())
+  const session = await request('GET', '/api/session', { headers: { cookie: 'nengyongbot_device=' + token } })
+  expect(JSON.parse(session.body)).toEqual({ kind: 'paired' })
+})

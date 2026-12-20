@@ -103,7 +103,7 @@ afterEach(() => {
 
 function scheduledEveryMinute(start: string) {
   vi.useFakeTimers({ now: at(start) })
-  const store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'routines-')), 'nengyongbot.db'))
+  const store = createStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'routines-')), 'app.db'))
   store.syncRoster([{ id: 'chief', name: 'CEO' }])
   store.update((s) => ({
     ...s,

@@ -1,7 +1,7 @@
 import { AnimatePresence } from 'motion/react'
 import { type KeyboardEvent, type MouseEvent, Suspense, use, useState } from 'react'
 import { mediaType } from '../../shared/attachment'
-import type { LibraryFile, LibraryVersion, NengyongBotBridge } from '../../shared/bridge'
+import type { LibraryFile, LibraryVersion, AppBridge } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage, type Loaded, settle } from '../ipcErrorMessage'
 import { timeLabel } from '../timeLabel'
@@ -11,12 +11,12 @@ import { IconButton } from '../ui/IconButton'
 import { Segmented } from '../ui/Segmented'
 import { useFlash } from '../ui/useFlash'
 import { FilePreview, jsonProblem } from './FilePreview'
-import { fileTypeOf, hasPreview } from './fileType'
+import { type FileType, fileTypeOf, hasTextPreview } from './fileType'
 import { SourceEditor } from './SourceEditor'
 import { VersionHistory } from './VersionHistory'
 
 export type LibraryReader = Pick<
-  NengyongBotBridge,
+  AppBridge,
   'readLibraryFile' | 'saveLibraryFile' | 'libraryVersions' | 'revealLibraryItem' | 'openLibraryItem' | 'attachmentUrl'
 >
 
@@ -61,7 +61,7 @@ function OpenFile({
   const words = strings().library
   const [file, setFile] = useState(initial)
   const type = fileTypeOf(file.path)
-  const [view, setView] = useState<'preview' | 'source'>(hasPreview(type) ? 'preview' : 'source')
+  const [view, setView] = useState<'preview' | 'source'>(hasTextPreview(type) ? 'preview' : 'source')
   const [versions, setVersions] = useState<Promise<Loaded<LibraryVersion[]>> | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isRefused, setIsRefused] = useState(false) // the last save found the file changed on disk
@@ -145,7 +145,7 @@ function OpenFile({
             </button>
           </>
         )}
-        {text !== null && hasPreview(type) && !versions && (
+        {text !== null && hasTextPreview(type) && !versions && (
           <Segmented
             label={words.view}
             options={[
@@ -211,8 +211,8 @@ function OpenFile({
           className="relative flex min-h-0 flex-1 flex-col"
         >
           {text === null ? (
-            <NotText file={file} isImage={type === 'image'} reader={reader} onFailure={fail} />
-          ) : view === 'preview' && hasPreview(type) ? (
+            <NotText file={file} type={type} reader={reader} onFailure={fail} />
+          ) : view === 'preview' && hasTextPreview(type) ? (
             <FilePreview type={type} path={file.path} text={text} />
           ) : (
             <SourceEditor
@@ -275,15 +275,22 @@ const ASK_HALF_PX = 80 // half the ask button's width: it is centred where the m
 
 interface NotTextProps {
   file: LibraryFile
-  isImage: boolean
+  type: FileType
   reader: LibraryReader
   onFailure: (error: unknown) => void
 }
 
-/** A picture as itself; any other file that is not text, as a card to open it elsewhere. */
-function NotText({ file, isImage, reader, onFailure }: NotTextProps) {
+function NotText({ file, type, reader, onFailure }: NotTextProps) {
   const words = strings().library
-  if (isImage)
+  if (type === 'pdf')
+    return (
+      <iframe
+        title={file.path}
+        src={`${reader.attachmentUrl(file.path)}#navpanes=0&view=FitH`}
+        className="min-h-0 flex-1"
+      />
+    )
+  if (type === 'image')
     return (
       <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-6">
         <img

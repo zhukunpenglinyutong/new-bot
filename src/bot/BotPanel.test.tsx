@@ -30,7 +30,7 @@ it('opens the panel, toggles the routine, filters the library, and closes', asyn
 })
 
 const openChiefPanel = async ({ isDebug = true } = {}) => {
-  localStorage.setItem('nengyongbot:preferences', JSON.stringify({ isDebug }))
+  localStorage.setItem('app:preferences', JSON.stringify({ isDebug }))
   const { user, bridge } = renderDemoApp()
   await user.click(screen.getByRole('button', { name: '展开面板' }))
   return { user, bridge, panel: screen.getByRole('complementary', { name: 'Bot 详情' }) }
@@ -52,7 +52,7 @@ it('opens a running task live from the feed, stops it after confirming, and list
   await user.click(within(running).getByRole('button', { name: '查看任务 写同步方案草稿' }))
   const live = within(panel).getByRole('region', { name: '写同步方案草稿' })
   await user.click(within(live).getByRole('button', { name: '停下' }))
-  expect(within(live).getByText('停下 Nengyong Bot？已经写的文件会留着。')).toBeInTheDocument()
+  expect(within(live).getByText('停下 New Bot？已经写的文件会留着。')).toBeInTheDocument()
   await user.click(within(live).getByRole('button', { name: '停下' }))
   expect(await within(live).findAllByText('已停下')).not.toHaveLength(0)
   await user.click(within(live).getByRole('button', { name: '近况' }))
@@ -117,7 +117,7 @@ it('resizes the panel from its left edge, clamps it, and closes below 296', asyn
   expect(handle()).toHaveAttribute('aria-valuenow', '336')
   drag(500, 300) // much wider: clamped
   expect(handle()).toHaveAttribute('aria-valuenow', '376')
-  expect(localStorage.getItem('nengyongbot:panelWidth')).toBe('376')
+  expect(localStorage.getItem('app:panelWidth')).toBe('376')
   drag(500, 590) // 376 - 90 = 286 < 296: closes on release
   await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Bot 详情' })).not.toBeInTheDocument())
   window.innerWidth = innerWidth

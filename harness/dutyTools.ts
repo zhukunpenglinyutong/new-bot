@@ -1,7 +1,8 @@
 import { type ToolSet, tool } from 'ai'
 import { z } from 'zod'
-import type { HarnessEvent } from '../shared/bridge'
+import type { Entry, HarnessEvent } from '../shared/bridge'
 import {
+  isDutyRequest,
   MAX_BOUNDARIES,
   MAX_KEY_RESULTS,
   MAX_OBJECTIVES,
@@ -12,6 +13,7 @@ import {
   Verdict,
 } from '../shared/duty'
 import { type Cycle, cycleDays, daysLeft, MAX_CYCLE_DAYS, MIN_CYCLE_DAYS, quarterOf } from '../shared/okrCycle'
+import { strings } from '../shared/strings'
 import { checkOwner } from './checkOwner'
 import { offerDuty } from './duty'
 import type { Store } from './store'
@@ -22,6 +24,7 @@ interface DutyToolsContext {
   store: Store
   emit: (event: HarnessEvent) => void
   isOkrOn: boolean
+  isPlanningSelf?: boolean
 }
 
 const ResponsibilityInput = z.object({
@@ -73,9 +76,10 @@ const OkrDutyInput = z.object({
 type OkrDutyInput = z.infer<typeof OkrDutyInput>
 
 /** What a bot does about its duty in its chat: propose a new version on a card the user decides on, report progress. */
-export function dutyTools({ botId, store, emit, isOkrOn }: DutyToolsContext): ToolSet {
+export function dutyTools({ botId, store, emit, isOkrOn, isPlanningSelf }: DutyToolsContext): ToolSet {
   const proposeDuty = (input: OkrDutyInput) => {
     const { purpose, responsibilities, outOfScope, okr, changes, review, botId: owner = botId } = input
+    if (isPlanningSelf && owner !== botId) throw new Error('本轮只给你自己起草职责，不填 botId')
     checkOwner(store, botId, owner, '给别的 Bot 定职责')
     for (const boundary of outOfScope) if (boundary.botId) checkBot(store, boundary.botId)
     const current = store.get().bots[owner]?.duty.okr
@@ -86,9 +90,9 @@ export function dutyTools({ botId, store, emit, isOkrOn }: DutyToolsContext): To
     }
   }
   const description = (extra: string) =>
-    `在聊天里给用户出一张职责卡：完整的职责（为什么有你、你负责的事、不归你管的事${extra}）。这一步不会改：用户点了「定下来」才算，你会收到结果。改已有职责时也写完整的一份，没改的照抄。`
+    `用户要规划、起草或调整职责时，调用本工具出一张可确认的职责卡（为什么有你、你负责的事、不归你管的事${extra}）。用已有对话和工作记录起草，不用先问一遍。用户点了「定下来」才生效。改已有职责时也写完整的一份，没改的照抄。`
 
-  if (!isOkrOn)
+  if (!isOkrOn || isPlanningSelf)
     return {
       propose_duty: tool({
         description: description(''),
@@ -137,6 +141,21 @@ export function dutyTools({ botId, store, emit, isOkrOn }: DutyToolsContext): To
         return { updated: `${objective.name} 第 ${keyResult} 条：${text}` }
       },
     }),
+  }
+}
+
+export function dutyRequest(inputs: Entry[]) {
+  const [input] = inputs
+  if (
+    inputs.length !== 1 ||
+    input.kind !== 'user' ||
+    !isDutyRequest(input.text, input.attachments, input.quote?.seq, input.miniApp?.id)
+  )
+    return
+  return {
+    reminder:
+      '（系统记录）本轮尚未生成职责卡，刚才的文字没有发给用户。请根据已有信息直接调用 propose_duty 给自己出卡。确实无法确定任何一项日常职责时，用 ask_user 问一个关键问题。',
+    missing: strings().harness.duty.noProposal,
   }
 }
 

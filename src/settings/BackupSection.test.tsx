@@ -22,7 +22,7 @@ const JIANGUOYUN: BackupTargetView = {
   status: { lastAt: Date.now() - HOUR_MS, failure: null },
 }
 const BACKUP: BackupView = {
-  localDir: '/Users/me/.nengyongbot/backups',
+  localDir: '/Users/me/.new-bot/backups',
   local: { lastAt: Date.now() - HOUR_MS, failure: null },
   targets: [],
   hasPassword: false,
@@ -72,11 +72,17 @@ it('connects Jianguoyun with an app password, then sets the backup password the 
         kind: 'webdav',
         url: 'https://dav.jianguoyun.com/dav/',
         username: 'me@example.com',
-        folder: 'NengyongBot',
+        folder: 'new-bot',
       },
     },
     'correct horse',
   )
+})
+
+it('keeps the existing folder when editing a backup target saved before the rename', async () => {
+  const { user } = renderSection({ ...BACKUP, targets: [JIANGUOYUN] })
+  await user.click(screen.getByRole('button', { name: /坚果云/ }))
+  expect(screen.getByLabelText('存到哪个文件夹')).toHaveValue('NengyongBot')
 })
 
 it('keeps a failed backup visible instead of flashing success when the backup command finishes', async () => {

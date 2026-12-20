@@ -68,7 +68,7 @@ function petalPath(core: number, count: number, dist: number, r: number, tilt: n
   )
 }
 
-// The Nengyong Bot cast: body + round eyes with pupils + cheeks + two legs, no mouth.
+// The bot cast: body + round eyes with pupils + cheeks + two legs, no mouth.
 const ROUND_EYE: Eye = { rx: 7.5, ry: 8.5, pupilR: 3.9, pupilDx: 0, blush: '#fff', blushOpacity: 0.32, blushDy: 12 }
 const LOGO_EYE: Eye = { rx: 11, ry: 11, pupilR: 7, pupilDx: 6.8, blush: '#ff8fa8', blushOpacity: 0.7, blushDy: 16 }
 const pair = (y: number, half = 9): Array<[number, number]> => [
