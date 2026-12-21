@@ -17,6 +17,7 @@ export const island: Strings['island'] = {
     step: (step, maxSteps) => `Step ${step}/${maxSteps}`,
     starting: 'Starting',
     tasksGoing: (count) => `${count} running`,
+    tasksStopping: (count) => `${count} stopping`,
     tasksWaiting: (count) => `${count} queued`,
     tasksStalled: (count) => `${count} silent`,
     taskDone: 'Task done',

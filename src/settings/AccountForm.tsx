@@ -96,7 +96,13 @@ export function AccountForm({
       onSave={() => bridge.saveAccount({ id: account?.id ?? null, service: service.id, name, baseURL, apiKey }, use)}
       onDone={onDone}
       onClose={onClose}
-      connection={account && { name: account.name, usedFor, onDisconnect: () => bridge.removeAccount(account.id) }}
+      connection={
+        account && {
+          name: account.name,
+          warning: words.disconnectWarning(usedFor, services.chat !== null && services.chat.accountId !== account.id),
+          onDisconnect: () => bridge.removeAccount(account.id),
+        }
+      }
     >
       <header className="flex items-center gap-2.5 pt-4 pr-3 pl-5">
         {onBack && <IconButton icon="arrowLeft" label={words.back} onClick={onBack} className="-ml-2.5" />}

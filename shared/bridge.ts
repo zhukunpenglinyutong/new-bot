@@ -254,6 +254,8 @@ export type Entry = z.infer<typeof Entry>
 export const TaskStatus = z.enum(['waiting', 'running', 'done', 'failed', 'stopped', 'interrupted'])
 export type TaskStatus = z.infer<typeof TaskStatus>
 export const isUnfinished = (task: { status: TaskStatus }) => task.status === 'running' || task.status === 'waiting'
+export const canControlTask = (task: Pick<TaskView, 'status' | 'isStopRequested'>) =>
+  isUnfinished(task) && !task.isStopRequested
 
 /** Live activity of a bot: the renderer turns it into a label ("正在安排任务"). */
 export type Activity = { kind: 'thinking' } | { kind: 'typing' } | { kind: 'tool'; tool: string }
@@ -350,6 +352,7 @@ export interface TaskView {
   id: string
   title: string
   status: TaskStatus
+  isStopRequested?: true
   statusText: string
   createdAt: number
   startedAt?: number // when it left the queue and began; absent while it waits, and on tasks from before it was recorded

@@ -1,10 +1,19 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import { strings } from '../shared/strings'
 
 export const IS_WINDOWS = process.platform === 'win32'
 const GRACE_MS = 5000
-const STOP_TIMEOUT_MS = 8000
+export const STOP_TIMEOUT_MS = 8000
+
+export class ProcessStopError extends Error {
+  constructor(
+    readonly exited: Promise<void>,
+    cause?: unknown,
+  ) {
+    super(strings().harness.tasks.stopFailed, { cause })
+  }
+}
 
 /** Own the process tree until the command exits and its output closes, even if the task stops first. */
 export function spawnTaskProcess(
@@ -25,69 +34,86 @@ export function spawnTaskProcess(
     ...launch.options,
   })
   const closed = new Promise<{ code: number | null; killedBy: NodeJS.Signals | null }>((resolve, reject) => {
-    let denied: Error | undefined
     let force: NodeJS.Timeout | undefined
     let deadline: NodeJS.Timeout | undefined
+    let pending: PromiseWithResolvers<void> | undefined
+    let isGroupGone = IS_WINDOWS
+    let denied: unknown
+
     function cleanup() {
       clearTimeout(force)
       clearTimeout(deadline)
       signal.removeEventListener('abort', stop)
     }
-    function fail(error: unknown) {
-      cleanup()
-      child.unref()
+
+    function discardOutput() {
       child.stdin.destroy()
       child.stdout.destroy()
       child.stderr.destroy()
-      reject(error)
     }
-    function killGroup(kind: NodeJS.Signals) {
-      if (child.pid === undefined) return
+
+    function unconfirmed() {
+      if (pending) return
+      cleanup()
+      pending = Promise.withResolvers<void>()
+      child.unref()
+      discardOutput()
+      if (!child.pid) pending.resolve()
+      reject(new ProcessStopError(pending.promise, denied))
+    }
+
+    function signalGroup(kind: NodeJS.Signals | 0) {
+      if (isGroupGone || !child.pid) return false
       try {
         process.kill(-child.pid, kind)
       } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'ESRCH') return
-        if (error instanceof Error && 'code' in error && error.code === 'EPERM') denied = error
-        else fail(error)
+        if (error instanceof Error && 'code' in error && error.code === 'ESRCH') {
+          isGroupGone = true
+          return false
+        }
+        // macOS can report EPERM while the last member of a terminated group is being reaped.
+        denied = error
       }
+      return true
     }
+
     function stop() {
-      deadline = setTimeout(() => fail(new Error('无法确认命令已停止，请检查仍在运行的进程')), STOP_TIMEOUT_MS)
-      child.stdin.destroy()
-      child.stdout.destroy()
-      child.stderr.destroy()
+      deadline ??= setTimeout(unconfirmed, STOP_TIMEOUT_MS)
+      discardOutput()
       if (child.exitCode !== null || child.signalCode !== null) return
       if (IS_WINDOWS) child.kill()
-      else {
-        force = setTimeout(() => killGroup('SIGKILL'), GRACE_MS)
-        killGroup('SIGTERM')
-      }
+      else if (signalGroup('SIGTERM')) force = setTimeout(() => signalGroup('SIGKILL'), GRACE_MS)
     }
+
     signal.addEventListener('abort', stop, { once: true })
-    if (!IS_WINDOWS)
-      child.once('exit', () => {
-        clearTimeout(force)
-        killGroup('SIGKILL')
-      })
-    child.on('error', fail)
-    child.once('close', (code, killedBy) => {
+    child.once('exit', () => {
+      // A shell can exit on SIGTERM while the command it was waiting for is still saving its work.
+      if (!signal.aborted && !pending && signalGroup('SIGKILL')) deadline = setTimeout(unconfirmed, STOP_TIMEOUT_MS)
+    })
+    child.on('error', (error) => {
+      if (child.pid) {
+        denied = error
+        unconfirmed()
+        return
+      }
       cleanup()
-      if (denied && child.pid) resolve(verifyExit(child.pid, denied).then(() => ({ code, killedBy })))
-      else resolve({ code, killedBy })
+      reject(error)
+    })
+    child.once('close', (code, killedBy) => {
+      function verifyExit() {
+        if (signalGroup(0)) {
+          if (pending) setTimeout(verifyExit, 1000).unref()
+          else setTimeout(verifyExit, 50)
+          return
+        }
+        cleanup()
+        pending?.resolve()
+        resolve({ code, killedBy })
+      }
+      verifyExit()
     })
   })
   return { child, closed }
-}
-
-// macOS can report EPERM while the last member of a terminated group is being reaped.
-async function verifyExit(pid: number, denied: Error) {
-  await delay(50)
-  try {
-    process.kill(-pid, 0)
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ESRCH') return
-  }
-  throw denied
 }
 
 function windowsJob(file: string, args: string[]) {

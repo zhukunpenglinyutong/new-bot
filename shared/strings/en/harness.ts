@@ -76,6 +76,8 @@ export const harness: Strings['harness'] = {
     changed: 'This tool call was cancelled. Read the new instructions before continuing.',
     noConclusion: 'The task ended without writing a conclusion',
     conclusionMissing: 'The full result is unavailable. The saved preview is shown below.',
+    quitting: 'The app is quitting and cannot start another task.',
+    stopFailed: 'Could not confirm the command stopped. Check for running processes.',
     timedOut: 'Timed out: the task ran too long without finishing and was stopped',
     interrupted: 'The app quit while the task was running, so it was cut off before finishing',
     outOfSteps: (lastStatus) => `Out of steps before finishing${lastStatus ? `, stopped at “${lastStatus}”` : ''}`,

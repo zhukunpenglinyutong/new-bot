@@ -295,6 +295,7 @@ function amendmentNote(task: Task) {
 }
 
 function unfinishedLine(task: Task, now: Date): string {
+  if (task.isStopRequested) return `- [${task.id}] ${task.title}（正在停下，尚未确认进程退出）`
   if (task.status === 'waiting')
     return `- [${task.id}] ${task.title}（${strings().common.taskStatus.waiting}${amendmentNote(task)}）`
   const minutes = Math.floor((now.getTime() - task.createdAt) / 60_000)

@@ -462,6 +462,29 @@ describe('App on a scripted bridge', () => {
     expect(screen.queryByLabelText('未读')).not.toBeInTheDocument()
   })
 
+  it('keeps an unfinished prompt with its bot across notification clicks until discarded', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const editPrompt = async (name: string) =>
+      user.click(await screen.findByRole('button', { name: `编辑${name}的自定义提示词` }))
+    const field = () => screen.getByRole('textbox', { name: '自定义提示词' })
+    await user.click(screen.getByRole('button', { name: '展开面板' }))
+    await user.click(screen.getByRole('button', { name: '自定义' }))
+    await editPrompt('小满')
+    await user.type(field(), '先列出结论')
+    await emit({ kind: 'open-bot', botId: 'secretary' })
+    await editPrompt('秘书Bot')
+    expect(field()).toHaveValue('')
+    await emit({ kind: 'open-bot', botId: 'chief' })
+    await editPrompt('小满')
+    expect(field()).toHaveValue('先列出结论')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    await user.click(screen.getByRole('button', { name: '放弃修改' }))
+    await editPrompt('小满')
+    expect(field()).toHaveValue('')
+    expect(bridge.setCustomPrompt).not.toHaveBeenCalled()
+  })
+
   it('counts a reply from the open bot as unread while the window is in the background, until it comes back', async () => {
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     renderApp()
@@ -494,6 +517,46 @@ describe('App on a scripted bridge', () => {
     expect(await screen.findByRole('button', { name: /deepseek-flash/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /DeepSeek.*在用：主模型、网络搜索/ })).toBeInTheDocument()
     expect(screen.queryByLabelText('API Key')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a chat authentication error', { kind: 'error', code: 'no-key', botId: 'chief', message: '401' }],
+    ['the app menu', { kind: 'open-settings' }],
+    ['a backup notification', { kind: 'open-settings', page: 'data' }],
+  ] as const)('keeps an MCP draft open when %s requests settings', async (_source, event) => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(await screen.findByRole('button', { name: '连接器' }))
+    await user.click(await screen.findByRole('button', { name: '添加 MCP' }))
+    const label = 'MCP 服务给的 JSON'
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '{"mcpServers":' } })
+    await emit(event)
+    expect(screen.getByLabelText(label)).toHaveValue('{"mcpServers":')
+  })
+
+  it('opens the data page from a backup notification when settings are closed', async () => {
+    renderApp()
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(await screen.findByRole('heading', { name: '数据' })).toBeInTheDocument()
+  })
+
+  it('opens the data page from a backup notification while browsing general settings', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(await screen.findByRole('button', { name: '通用' }))
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(screen.getByRole('heading', { name: '数据' })).toBeInTheDocument()
+  })
+
+  it('keeps a new model key in the form when a backup notification is clicked', async () => {
+    bridge = fakeBridge(false)
+    const user = userEvent.setup()
+    renderApp()
+    await user.type(await screen.findByLabelText('API Key'), 'unfinished')
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(screen.getByLabelText('API Key')).toHaveValue('unfinished')
   })
 
   it('switches the theme from the general page and remembers it', async () => {

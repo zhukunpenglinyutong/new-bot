@@ -371,6 +371,12 @@ it('opens on a new ask of its own chat, and lets one of another chat go unseen',
   await waitFor(() => expect(onDismissNotice).toHaveBeenCalledWith(8))
 })
 
+it('distinguishes a task that is stopping from a queued one', () => {
+  const tasks = [runningTask('t1', '整理竞品'), { ...runningTask('t2', '写周报'), isStopRequested: true as const }]
+  island({ tasks })
+  expect(screen.getByRole('button', { name: '1 个在跑 · 1 个正在停下' })).toBeInTheDocument()
+})
+
 it('counts the tasks it runs, the ones queued and the silent ones, and lists them on the island', async () => {
   const user = userEvent.setup()
   const openTask = vi.fn()

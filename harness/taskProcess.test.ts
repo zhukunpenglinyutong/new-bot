@@ -15,18 +15,31 @@ const fold = (changes: ProcessChange[], process: TaskProcess = emptyProcess('t-1
 
 it('records a tool call when it starts and ends it with its result', () => {
   const process = fold([
-    { kind: 'tool-call', tool: 'read_file', target: 'a.md' },
-    { kind: 'tool-end', tool: 'read_file', error: null },
+    { kind: 'tool-call', toolCallId: 'c', tool: 'read_file', target: 'a.md' },
+    { kind: 'tool-end', toolCallId: 'c', tool: 'read_file', error: null },
   ])
   expect(process.steps).toEqual([
-    { kind: 'tool', at: 1000, tool: 'read_file', target: 'a.md', endedAt: 1001, error: null },
+    { kind: 'tool', toolCallId: 'c', at: 1000, tool: 'read_file', target: 'a.md', endedAt: 1001, error: null },
+  ])
+})
+
+it('keeps a failed stop on the right command when two are running in parallel', () => {
+  const process = fold([
+    { kind: 'tool-call', toolCallId: 'a', tool: 'run_command', target: 'first' },
+    { kind: 'tool-call', toolCallId: 'b', tool: 'run_command', target: 'second' },
+    { kind: 'tool-end', toolCallId: 'a', tool: 'run_command', error: 'still running' },
+    { kind: 'tool-end', toolCallId: 'b', tool: 'run_command', error: null },
+  ])
+  expect(process.steps).toMatchObject([
+    { target: 'first', error: 'still running' },
+    { target: 'second', error: null },
   ])
 })
 
 it('keeps why a tool call failed', () => {
   const process = fold([
-    { kind: 'tool-call', tool: 'fetch_url', target: 'https://a.com' },
-    { kind: 'tool-end', tool: 'fetch_url', error: '网络断了' },
+    { kind: 'tool-call', toolCallId: 'c', tool: 'fetch_url', target: 'https://a.com' },
+    { kind: 'tool-end', toolCallId: 'c', tool: 'fetch_url', error: '网络断了' },
   ])
   expect(process.steps[0]).toMatchObject({ endedAt: 1001, error: '网络断了' })
 })
@@ -72,7 +85,7 @@ it('keeps the latest steps of a long run and counts the ones it left out', () =>
 it('ends what was still under way when the run ends', () => {
   const process = endedProcess(
     fold([
-      { kind: 'tool-call', tool: 'run_command', target: 'npm test' },
+      { kind: 'tool-call', toolCallId: 'c', tool: 'run_command', target: 'npm test' },
       { kind: 'thinking', isAgent: false, tokens: null },
     ]),
     5000,
@@ -82,11 +95,14 @@ it('ends what was still under way when the run ends', () => {
 })
 
 it('leaves a coding agent running until its processes have ended, after the task that was stopped', () => {
-  const stopped = endedProcess(fold([{ kind: 'tool-call', tool: 'run_coding_agent', target: 'claude' }]), 5000)
+  const stopped = endedProcess(
+    fold([{ kind: 'tool-call', toolCallId: 'c', tool: 'run_coding_agent', target: 'claude' }]),
+    5000,
+  )
   expect(isSettled(stopped)).toBe(false)
   const exited = processWith(
     stopped,
-    { kind: 'tool-end', tool: 'run_coding_agent', error: 'Claude Code 被中止。' },
+    { kind: 'tool-end', toolCallId: 'c', tool: 'run_coding_agent', error: 'Claude Code 被中止。' },
     6000,
   )
   expect(isSettled(exited)).toBe(true)
@@ -97,7 +113,7 @@ it('reads the tool calls, the thinking and the results of the model stream', () 
   expect(partChange({ type: 'reasoning-start', id: 'r' })).toEqual({ kind: 'thinking', isAgent: false, tokens: null })
   expect(
     partChange({ type: 'tool-call', toolCallId: 'c', toolName: 'write_file', input: { path: 'a/日报.md' } }),
-  ).toEqual({ kind: 'tool-call', tool: 'write_file', target: '日报.md' })
+  ).toEqual({ kind: 'tool-call', toolCallId: 'c', tool: 'write_file', target: '日报.md' })
   expect(
     partChange({
       type: 'tool-call',
@@ -105,10 +121,10 @@ it('reads the tool calls, the thinking and the results of the model stream', () 
       toolName: 'run_coding_agent',
       input: { agent: 'claude', prompt: '修 bug', dir: '/repo' },
     }),
-  ).toEqual({ kind: 'tool-call', tool: 'run_coding_agent', target: 'claude' })
+  ).toEqual({ kind: 'tool-call', toolCallId: 'c', tool: 'run_coding_agent', target: 'claude' })
   expect(
     partChange({ type: 'tool-error', toolCallId: 'c', toolName: 'fetch_url', input: {}, error: new Error('断了') }),
-  ).toEqual({ kind: 'tool-end', tool: 'fetch_url', error: 'Error: 断了' })
+  ).toEqual({ kind: 'tool-end', toolCallId: 'c', tool: 'fetch_url', error: 'Error: 断了' })
   expect(partChange({ type: 'text-delta', id: 't', text: '好' })).toBeNull()
 })
 

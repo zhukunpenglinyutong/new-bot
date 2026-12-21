@@ -138,10 +138,7 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     limits: limits.get,
     isOkrOn: okrMode.isOn,
   })
-  app.on('will-quit', () => {
-    harness.stopAllTasks()
-    void mcp.close()
-  })
+  app.once('will-quit', () => void mcp.close())
   const updates = createUpdates(emit)
   const miniAppContext = (botId: unknown) => ({ botId: BotId.parse(botId), store, workspace, emit })
   // every bot's panel shows the models it runs on, the main one included

@@ -41,6 +41,7 @@ import {
 import { type BackupStore, createFolderStore } from './backupStore'
 import { checkBackup, importData, isInside } from './dataDir'
 import type { Handler } from './handlers'
+import type { ChangeData } from './shutdown'
 import { createObjectStore } from './objectStore'
 import { createWebdavStore } from './webdavStore'
 
@@ -60,14 +61,14 @@ interface Options {
   store: Store
   emit: (event: HarnessEvent) => void
   window: () => BrowserWindow | null
-  restart: () => void
+  changeData: ChangeData
 }
 
 /**
  * The automatic backups: once a day to this computer and to each cloud place, the last BACKUP_KEEP_DAYS days kept, and
  * restoring one of them. Cloud backups are sealed here with a data key that only the backup password opens.
  */
-export function createBackups({ home, dataDir, appDir, store, emit, window, restart }: Options) {
+export function createBackups({ home, dataDir, appDir, store, emit, window, changeData }: Options) {
   let settings = readBackupSettings(home)
   writeBackupSettings(home, settings) // a first start keeps the id it just gave this computer
   const savedSecrets = openBackupSecrets(home)
@@ -337,18 +338,18 @@ export function createBackups({ home, dataDir, appDir, store, emit, window, rest
       publish()
       throw error
     }
-    try {
-      importData(store, dataDir, staging)
-    } catch (error) {
-      dialog.showErrorBox(strings().backup.dialogs.restoreFailed, messageOf(error))
-    } finally {
-      try {
-        fs.rmSync(staging, { recursive: true, force: true })
-      } catch (error) {
-        cleanupFailed(error)
-      }
-      restart() // the store is closed either way; the next start opens whichever data is in place
-    }
+    const sourceDir = staging
+    await changeData(
+      strings().backup.dialogs.restoreFailed,
+      () => importData(store, dataDir, sourceDir),
+      () => {
+        try {
+          fs.rmSync(sourceDir, { recursive: true, force: true })
+        } catch (error) {
+          cleanupFailed(error)
+        }
+      },
+    )
   }
 
   const handlers = {

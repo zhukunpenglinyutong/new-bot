@@ -38,24 +38,22 @@ it('waits longer before calling it stuck when the user chose to wait', () => {
   expect(taskPhase(task({ heardAt: NOW - STALL_AFTER_MS }), undefined, NOW, 2 * STALL_AFTER_MS)).toBe('running')
 })
 
-it.each(['run_coding_agent', 'run_command'])('shows stopping until %s has exited', (tool) => {
-  const running = processOf({
-    kind: 'tool',
-    at: 0,
-    tool,
-    target: 'claude',
-    endedAt: null,
-    error: null,
-  })
-  expect(taskPhase(task({ status: 'stopped' }), running, NOW)).toBe('stopping')
-  const exited = processOf({ kind: 'tool', at: 0, tool, target: 'claude', endedAt: 5, error: null })
-  expect(taskPhase(task({ status: 'stopped' }), exited, NOW)).toBe('stopped')
+it('shows stopping even before the first process step arrives and until exit is confirmed', () => {
+  const stopping = task({ isStopRequested: true })
+  expect(taskPhase(stopping, undefined, NOW)).toBe('stopping')
+  expect(taskPhase(stopping, undefined, NOW + STALL_AFTER_MS)).toBe('stopping')
 })
 
-it('says a stopped task is stopped once its coding agent had long enough to exit, though no exit was recorded', () => {
-  const running = processOf({ kind: 'tool', at: 0, tool: 'run_coding_agent', target: 'c', endedAt: null, error: null })
-  expect(taskPhase(task({ status: 'stopped', endedAt: NOW - 60_000 }), running, NOW)).toBe('stopped')
-})
+it.each(['run_coding_agent', 'run_command'])(
+  'keeps the recorded outcome when the last %s step is missing on restart',
+  (tool) => {
+    const running = processOf({ kind: 'tool', at: 0, tool, target: 'c', endedAt: null, error: null })
+    const endedAt = NOW - 60_000
+    const stopped = task({ status: 'stopped', endedAt })
+    expect(taskPhase(stopped, running, endedAt)).toBe('stopped')
+    expect(taskPhase(stopped, running, NOW)).toBe('stopped')
+  },
+)
 
 it('tells what a running task does now: thinking and how far, the tool it uses, or what it last said', () => {
   const thinking = processOf({ kind: 'thinking', at: 0, endedAt: null, tokens: 15_148, isAgent: true })

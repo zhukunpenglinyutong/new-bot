@@ -28,7 +28,7 @@ export const models: Strings['models'] = {
     addAccount: 'Add account',
     noModel: "No model chosen yet, so the bots can't reply",
     mainModelHint: 'Every bot uses it by default. To switch models for one bot, open Customize or ask it in chat.',
-    usedFor: (uses) => (uses.length ? `In use: ${uses.join(', ')}` : 'Not in use'),
+    usedFor: (uses) => (uses.length ? `In use: ${uses.join(', ')}` : 'Not used for the main model or web search'),
     connected: 'Connected',
     disconnected: 'Tavily disconnected',
     switchedTo: (model) => `Switched to ${model}`,
@@ -36,6 +36,10 @@ export const models: Strings['models'] = {
   },
   tavily: {
     name: 'Tavily',
+    disconnectWarning: (isActive) =>
+      isActive
+        ? 'Disconnecting will turn off web search.'
+        : 'Disconnecting Tavily will leave your current search settings unchanged.',
     keySaved: (hint) => `Saved ${hint}. Enter a new key to replace it.`,
     addressHint: 'Enter the full HTTPS search URL. HTTP is allowed only for services running on this computer.',
     checkHint: 'The check sends your key to this URL and searches for “Tavily” once. You may be charged.',
@@ -51,10 +55,11 @@ export const models: Strings['models'] = {
     openLocalFirst: (name) => `Open ${name} on this computer first so the bots can reach it.`,
     getKeyAt: (host) => `Get one at ${host} ↗`,
     customAddress: 'Custom API address',
-    disconnectWarning: (uses) =>
-      uses.length
-        ? `Once disconnected, ${uses.join(' and ')} will stop working`
-        : 'It isn’t in use; connect it again whenever you need it',
+    disconnectWarning: (uses, canFallBack) => {
+      const disabled = uses.length ? `Disconnecting will turn off ${uses.join(' and ')}.` : ''
+      if (!canFallBack) return disabled || 'No main model is set. Choose one to chat or run tasks.'
+      return `${disabled ? `${disabled} ` : ''}Chats and tasks set to use this account will switch to the main model.`
+    },
     disconnectTitle: (name) => `Disconnect ${name}?`,
     disconnect: 'Disconnect',
     cancel: 'Cancel',
@@ -83,6 +88,7 @@ export const models: Strings['models'] = {
   },
   menu: {
     noAccounts: 'No accounts yet',
+    accountChanged: 'This account changed. Choose a model again.',
     loading: 'Loading models…',
     loadFailed: (reason) => `Could not load models: ${reason}`,
     noModels: 'This account lists no models',

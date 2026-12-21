@@ -14,6 +14,7 @@ export const island = {
     step: (step: number, maxSteps: number) => `步 ${step}/${maxSteps}`,
     starting: '准备中',
     tasksGoing: (count: number) => `${count} 个在跑`,
+    tasksStopping: (count: number) => `${count} 个正在停下`,
     tasksWaiting: (count: number) => `${count} 个排队`,
     tasksStalled: (count: number) => `${count} 个没动静`,
     taskDone: '任务完成',

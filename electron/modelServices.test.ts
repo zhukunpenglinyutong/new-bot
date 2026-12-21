@@ -6,7 +6,7 @@ import { safeStorage } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { TAVILY_ENDPOINT } from '../shared/modelServices'
 import { setLanguage } from '../shared/language'
-import { createModelServices } from './modelServices'
+import { createModelServices, modelCredentials } from './modelServices'
 
 const listModels = vi.hoisted(() =>
   vi.fn(async (_endpoint: { service: string; apiKey: string; baseURL: string }) => ['deepseek-flash']),
@@ -207,6 +207,23 @@ it('reads the models of a local service afresh each time, as new ones may have b
   await expect(services.listModels('ollama')).resolves.toEqual(['qwen3:8b', 'gemma3:4b'])
 })
 
+it.each([{ baseURL: 'http://localhost:21434/v1' }, { apiKey: 'replacement-key' }])(
+  'rejects an in-flight model list when the account changes to %o',
+  async (change) => {
+    const services = createModelServices(dir)
+    const account = { id: 'ollama', service: 'ollama', name: '', baseURL: 'http://localhost:11434/v1', apiKey: '' }
+    await services.saveAccount(account, null)
+    const previous = Promise.withResolvers<string[]>()
+    listModels.mockReturnValueOnce(previous.promise)
+    const pending = services.listModels(account.id)
+    listModels.mockResolvedValue(['new-model'])
+    await services.saveAccount({ ...account, ...change }, null)
+    previous.resolve(['old-model'])
+    await expect(pending).rejects.toThrow('账号已更改')
+    await expect(services.listModels(account.id)).resolves.toEqual(['new-model'])
+  },
+)
+
 it('lists the models of an account once and then answers from memory', async () => {
   const services = createModelServices(dir)
   await services.saveAccount(DEEPSEEK, null)
@@ -270,12 +287,22 @@ it('keeps the original unreadable file in place if sealing the replacement fails
   expect(fs.readFileSync(file, 'utf8')).toBe('sealed:{not json')
 })
 
-it('does not restore a main model missing from the replacement key after a restart', async () => {
+it.each(['chat', null, 'search'])('clears a main model missing after replacing the account key for %s', async (use) => {
   const services = createModelServices(dir)
   await services.saveAccount(DEEPSEEK, 'chat')
   listModels.mockResolvedValue(['deepseek-pro'])
-  await services.saveAccount({ ...DEEPSEEK, apiKey: 'sk-new' }, 'chat')
+  await services.saveAccount({ ...DEEPSEEK, id: 'deepseek', apiKey: 'sk-new' }, use)
+  expect(services.model()).toBeNull()
   expect(createModelServices(dir).view().chat).toBeNull()
+})
+
+it('keeps the main model when it remains available after editing its account', async () => {
+  const services = createModelServices(dir)
+  const chat = { accountId: 'deepseek', model: 'deepseek-pro' }
+  await services.saveAccount(DEEPSEEK, null)
+  services.setChatModel(chat)
+  await services.saveAccount({ ...DEEPSEEK, id: 'deepseek', apiKey: 'sk-new' }, null)
+  expect(createModelServices(dir).view().chat).toEqual(chat)
 })
 
 it('clears DeepSeek search when its model account moves to a relay', async () => {
@@ -295,6 +322,32 @@ it('preserves the previous search choice across the model.bin upgrade', () => {
     const services = createModelServices(dir)
     expect(services.view().searchProvider).toBe(searchAccountId === 'deepseek' ? 'deepseek' : null)
   }
+})
+
+it.each(['deepseek', 'tavily', null])(
+  'keeps model accounts readable by 1.0.0 after choosing %s for search',
+  async (provider) => {
+    const file = path.join(dir, 'model.bin')
+    const accounts = [{ ...DEEPSEEK, id: 'deepseek' }]
+    const chat = { accountId: 'deepseek', model: 'deepseek-flash' }
+    fs.writeFileSync(file, safeStorage.encryptString(JSON.stringify({ accounts, chat, searchAccountId: 'deepseek' })))
+    const services = createModelServices(dir)
+    await services.saveTavily(TAVILY)
+    services.setSearchProvider(provider)
+    const stored = JSON.parse(safeStorage.decryptString(fs.readFileSync(file)))
+    expect(stored).toMatchObject({ accounts, chat, searchAccountId: provider === 'deepseek' ? 'deepseek' : null })
+    expect(createModelServices(dir).view()).toMatchObject({
+      chat,
+      searchProvider: provider,
+      tavily: { endpoint: TAVILY_ENDPOINT },
+    })
+  },
+)
+
+it('rejects damaged search data even when the file includes the 1.0.0 search choice', () => {
+  const saved = { accounts: [], chat: null, searchAccountId: null, searchProvider: 'tavily', tavily: {} }
+  fs.writeFileSync(path.join(dir, 'model.bin'), safeStorage.encryptString(JSON.stringify(saved)))
+  expect(() => modelCredentials.read(dir)).toThrow('model.bin')
 })
 
 it('connects Tavily independently of the main model and keeps its key out of the renderer', async () => {

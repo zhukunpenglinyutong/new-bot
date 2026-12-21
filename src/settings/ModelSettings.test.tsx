@@ -490,6 +490,39 @@ it('says what stops working before an account in use is disconnected', async () 
   expect(bridge.removeAccount).toHaveBeenCalledWith('deepseek')
 })
 
+it('warns that chats and tasks with their own model will fall back when a secondary account is disconnected', async () => {
+  const { user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
+  await user.click(screen.getByRole('button', { name: /OpenAI.*未用于主模型或网络搜索/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+  expect(within(dialog).getByText('未用于主模型或网络搜索')).toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: '断开' }))
+  const confirm = await screen.findByRole('dialog', { name: '断开 OpenAI？' })
+  expect(confirm).toHaveTextContent(/聊天和任务会改用主模型/)
+})
+
+it('asks for a main model instead of promising a fallback when none is set', async () => {
+  const { user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI], chat: null })
+  await user.click(screen.getByRole('button', { name: /OpenAI/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'OpenAI' })
+  await user.click(within(dialog).getByRole('button', { name: '断开' }))
+  const confirm = await screen.findByRole('dialog', { name: '断开 OpenAI？' })
+  expect(confirm).toHaveTextContent('当前未设置主模型')
+  expect(confirm).not.toHaveTextContent('改用主模型')
+})
+
+it('warns about both web search and model fallback when a secondary account also provides search', async () => {
+  const { user } = renderPage({
+    ...CONNECTED,
+    accounts: [DEEPSEEK, OPENAI],
+    chat: { accountId: 'openai', model: 'gpt-5' },
+  })
+  await user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'DeepSeek' })
+  await user.click(within(dialog).getByRole('button', { name: '断开' }))
+  const confirm = await screen.findByRole('dialog', { name: '断开 DeepSeek？' })
+  expect(confirm).toHaveTextContent(/网络搜索会停用.*聊天和任务会改用主模型/)
+})
+
 it('says why an account could not be disconnected', async () => {
   const { bridge, user } = renderPage()
   bridge.removeAccount.mockRejectedValue(

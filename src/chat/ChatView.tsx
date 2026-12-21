@@ -367,7 +367,7 @@ function Suggestions({ texts, onPick }: { texts: string[]; onPick: (text: string
         <button
           key={text}
           onClick={() => onPick(text)}
-          className="h-[34px] rounded-full bg-surface px-3.5 text-md shadow-card"
+          className="min-h-[34px] rounded-full bg-surface px-3.5 py-1 text-md wrap-anywhere shadow-card"
         >
           {text}
         </button>

@@ -103,7 +103,7 @@ it('reports the agent, its session and model, what it does, and when it and its 
   expect(progress.onAgent).toHaveBeenNthCalledWith(2, { ...agent, model: 'claude-fable-5-2', sessionId: 's-1' })
   expect(progress.onEvent).toHaveBeenCalledWith({ kind: 'action', text: 'Edit a.ts' })
   expect(onStatus).toHaveBeenCalledWith('Claude Code：Edit a.ts')
-  expect(progress.onEnd).toHaveBeenCalledWith(null)
+  expect(progress.onEnd).toHaveBeenCalledWith('t', null)
 })
 
 it('reports why the agent ended when it failed or was stopped', async () => {
@@ -112,7 +112,7 @@ it('reports why the agent ended when it failed or was stopped', async () => {
   })
   const { progress, call } = setup(Date.now() + 10 * MINUTE_MS, run)
   await expect(call({})).rejects.toThrow('被中止')
-  expect(progress.onEnd).toHaveBeenCalledWith('Claude Code 被中止。')
+  expect(progress.onEnd).toHaveBeenCalledWith('t', 'Claude Code 被中止。')
 })
 
 it('runs the model and effort it was asked for, and shows that model from the start', async () => {

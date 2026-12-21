@@ -73,6 +73,7 @@ export const Task = z.object({
   ]),
   title: z.string(),
   status: TaskStatus,
+  isStopRequested: z.literal(true).optional(),
   statusText: orDefault(z.string(), ''),
   createdAt: z.number(),
   startedAt: z.number().optional(), // when it left the queue and began

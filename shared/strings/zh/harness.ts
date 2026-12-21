@@ -68,6 +68,8 @@ export const harness = {
     changed: '新要求正在送达，这次工具调用已取消。请先阅读新要求。',
     noConclusion: '任务结束了，但没有写出结论',
     conclusionMissing: '找不到完整结论，下面是聊天中保存的部分。',
+    quitting: '应用正在退出，无法再启动任务。',
+    stopFailed: '无法确认命令已停止，请检查仍在运行的进程。',
     timedOut: '超时：任务运行太久仍未完成，已中止',
     interrupted: '应用在任务进行中退出了，任务被打断，没有做完',
     outOfSteps: (lastStatus: string | undefined) => `步数用完仍未完成${lastStatus ? `，停在「${lastStatus}」` : ''}`,

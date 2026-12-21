@@ -9,6 +9,7 @@ import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDia
 import type { DutyPage } from './bot/DutyDialog'
 import { BotPanel, type PanelTab } from './bot/BotPanel'
 import { CustomTab } from './bot/CustomTab'
+import { createPromptDrafts } from './bot/promptDrafts'
 import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { GraduatedContext } from './bot/GraduatedContext'
@@ -66,8 +67,7 @@ import { useWindowFocus } from './ui/useWindowFocus'
 import { useHarness } from './useHarness'
 import { strings } from '../shared/strings'
 
-// any well-formed id is accepted: it may be a bot created in the app; the lookup below falls back when it is gone
-const StoredBotId = BotId.catch(MAIN_BOT_ID)
+const StoredBotId = BotId.catch(MAIN_BOT_ID) // Also accepts bots created by the user.
 const Closed = z.boolean().catch(false)
 
 interface Props {
@@ -88,6 +88,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const focusNonce = useRef(0)
   const [focusedMessage, setFocusedMessage] = useState<(MessageFocus & { botId: string }) | null>(null)
   const [drafts] = useState(createDrafts)
+  const [promptDrafts] = useState(createPromptDrafts)
   const [sidebar, setSidebar] = useState(() => {
     const now = Date.now()
     return markUnseenAsSeen(withoutExpired(initialSidebar, now), now)
@@ -332,7 +333,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   <GraduatedContext value={guide.guide.isGraduated}>
                     <BotPanel
                       key={bot.id}
-                      customTab={<CustomTab bot={bot} thread={thread} bridge={bridge} onSuggest={onSuggest} />}
+                      customTab={<CustomTab {...{ bot, thread, bridge, onSuggest, promptDrafts }} />}
                       bot={bot}
                       thread={thread}
                       accent={accent}

@@ -7,6 +7,7 @@ import { APICallError, simulateReadableStream, type ToolSet, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { z } from 'zod'
 import * as command from './command'
+import { ProcessStopError } from './processTree'
 import { createHarness } from './agent'
 import { offerDuty } from './duty'
 import type { CliTools } from './cliTools'
@@ -1959,6 +1960,12 @@ describe('background tasks', () => {
       if (!active) throw new Error('Missing running task')
       harness.stopTask('chief', active.id)
       expect(run.mock.calls[0][4]?.aborted).toBe(true)
+      expect(harness.taskProcess('chief', active.id).task).toMatchObject({
+        status: 'running',
+        isStopRequested: true,
+        endedAt: null,
+      })
+      expect(() => harness.amendTask('chief', active.id, '再试一次', 0)).toThrow('没有进行中的任务')
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(taskCalls(model)).toHaveLength(1)
     } finally {
@@ -1966,6 +1973,205 @@ describe('background tasks', () => {
       run.mockRestore()
     }
     await vi.waitFor(() => expect(taskCalls(model)).toHaveLength(2))
+    expect(store.tasksOf('chief', 2).find((task) => task.title === '甲')?.status).toBe('stopped')
+  })
+
+  it('reports a failed stop and holds the slot until the remaining process exits', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('甲'), startTask('乙')]), now('开了。')],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ok' } }]), now('好了')],
+    })
+    const { store, harness } = setup(model, () => ({ runningTasks: 1 }))
+    const commandExit = Promise.withResolvers<string>()
+    const exited = Promise.withResolvers<void>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(commandExit.promise)
+    try {
+      await harness.send('chief', '做两件事')
+      await vi.waitFor(() => expect(run).toHaveBeenCalledOnce())
+      const [active] = store.tasksOf('chief', 2).filter((task) => task.status === 'running')
+      harness.stopTask('chief', active.id)
+      commandExit.reject(new ProcessStopError(exited.promise))
+      const failureReason = strings().harness.tasks.stopFailed
+      await vi.waitFor(() => expect(store.task(active.id)).toMatchObject({ status: 'failed', failureReason }))
+      expect(store.process(active.id)?.steps).toContainEqual(
+        expect.objectContaining({ tool: 'run_command', error: failureReason }),
+      )
+      expect(events).toContainEqual(
+        expect.objectContaining({ kind: 'error', botId: 'chief', message: expect.stringContaining(failureReason) }),
+      )
+      expect(
+        events
+          .flatMap((event) => (event.kind === 'tasks' ? event.tasks : []))
+          .some((task) => task.id === active.id && task.status === 'stopped'),
+      ).toBe(false)
+      harness.startWaitingTasks()
+      expect(taskCalls(model)).toHaveLength(1)
+      expect(kinds(store)).not.toContain('task-result')
+    } finally {
+      commandExit.resolve('ok')
+      exited.resolve()
+      run.mockRestore()
+    }
+    await vi.waitFor(() => expect(taskCalls(model)).toHaveLength(2))
+  })
+
+  it('blocks another task in the same reply even after the requested stop fails', async () => {
+    const validation = Promise.withResolvers<string[]>()
+    const listModels = vi.fn(() => validation.promise)
+    const model = scriptedModel({
+      chat: [
+        now(undefined, [startTask('原任务')]),
+        now(undefined, [{ name: 'start_task', input: { title: '重复任务', brief: '再做一遍', model: KIMI } }]),
+        now('不再重开。'),
+      ],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ready' } }])],
+    })
+    const { store, harness } = setup(model, () => ({}), NO_MCP, { ...choicesOf(), listModels })
+    const commandExit = Promise.withResolvers<string>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(commandExit.promise)
+    const reply = harness.send('chief', '开始')
+    try {
+      await vi.waitFor(() => {
+        expect(run).toHaveBeenCalledOnce()
+        expect(listModels).toHaveBeenCalledOnce()
+      })
+      const [active] = store.tasksOf('chief', 1)
+      harness.stopTask('chief', active.id)
+      commandExit.reject(new ProcessStopError(Promise.resolve()))
+      await vi.waitFor(() => expect(store.task(active.id)?.status).toBe('failed'))
+    } finally {
+      commandExit.resolve('ok')
+      validation.resolve(['kimi-k2'])
+      run.mockRestore()
+      await reply
+    }
+    expect(store.tasksOf('chief', 2)).toMatchObject([{ status: 'failed' }])
+  })
+
+  it('reports an unconfirmed automatic stop to the chat that requested the task', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('巡检')]), now('开了。')],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ready' } }])],
+    })
+    const { store, harness } = setup(model)
+    const run = vi.spyOn(command, 'runCommand').mockRejectedValueOnce(new ProcessStopError(Promise.resolve()))
+    try {
+      await harness.send('chief', '开始巡检')
+      await reported(store)
+      expect(store.history('chief').at(-2)).toMatchObject({
+        kind: 'task-result',
+        status: 'failed',
+        text: strings().harness.tasks.stopFailed,
+      })
+    } finally {
+      run.mockRestore()
+    }
+  })
+
+  it('waits for command cleanup on quit and does not launch more routines', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('保存')]), now('开了。')],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ready' } }])],
+    })
+    const { store, harness } = setup(model)
+    withRoutine(store, true)
+    const commandExit = Promise.withResolvers<string>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(commandExit.promise)
+    try {
+      await harness.send('chief', '保存')
+      await vi.waitFor(() => expect(run).toHaveBeenCalledOnce())
+      const quit = vi.fn()
+      const pending = Promise.resolve(harness.stopAllTasks()).then(quit)
+      await Promise.resolve()
+      expect(quit).not.toHaveBeenCalled()
+      expect(run.mock.calls[0][4]?.aborted).toBe(true)
+      harness.startRoutine('chief', 'r1')
+      expect(store.tasksOf('chief', 2)).toHaveLength(1)
+      commandExit.resolve('saved')
+      await pending
+      expect(quit).toHaveBeenCalledOnce()
+    } finally {
+      commandExit.resolve('ok')
+      run.mockRestore()
+    }
+  })
+
+  it('saves a confirmed manual stop if the user quits while the command is still closing', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('保存')]), now('开了。')],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ready' } }])],
+    })
+    const { store, harness } = setup(model)
+    const commandExit = Promise.withResolvers<string>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(commandExit.promise)
+    try {
+      await harness.send('chief', '保存')
+      await vi.waitFor(() => expect(run).toHaveBeenCalledOnce())
+      const [task] = store.tasksOf('chief', 1)
+      harness.stopTask('chief', task.id)
+      const pending = harness.stopAllTasks()
+      commandExit.resolve('saved')
+      await pending
+      store.close()
+      const reopened = setup(null).store
+      expect(reopened.task(task.id)?.status).toBe('stopped')
+      expect(kinds(reopened)).not.toContain('task-result')
+      reopened.close()
+    } finally {
+      commandExit.resolve('ok')
+      run.mockRestore()
+    }
+  })
+
+  it('saves each manual stop independently while quitting with another command still pending', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('甲'), startTask('乙')]), now('开了。')],
+      task: ['one', 'two'].map((name) => now(undefined, [{ name: 'run_command', input: { command: name } }])),
+    })
+    const { store, harness } = setup(model, () => ({ runningTasks: 2 }))
+    const first = Promise.withResolvers<string>()
+    const second = Promise.withResolvers<string>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    try {
+      await harness.send('chief', '保存两份')
+      await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2))
+      for (const task of store.tasksOf('chief', 2)) harness.stopTask('chief', task.id)
+      const pending = harness.stopAllTasks()
+      first.resolve('saved')
+      await vi.waitFor(() =>
+        expect(store.tasksOf('chief', 2).filter((task) => task.status === 'stopped')).toHaveLength(1),
+      )
+      second.resolve('saved')
+      await expect(pending).resolves.toBe(true)
+      expect(store.unfinishedTasks()).toEqual([])
+    } finally {
+      first.resolve('ok')
+      second.resolve('ok')
+      run.mockRestore()
+    }
+  })
+
+  it('keeps the failure visible when the app exits during process shutdown', () => {
+    const { store } = setup(null)
+    store.saveTask({
+      id: 'stopping',
+      botId: 'chief',
+      requestedBy: 'chief',
+      source: { kind: 'chat' },
+      title: '保存',
+      status: 'running',
+      isStopRequested: true,
+      statusText: '',
+      createdAt: 1,
+    })
+    store.close()
+    const reopened = setup(null).store
+    expect(reopened.task('stopping')).toMatchObject({
+      status: 'failed',
+      failureReason: strings().harness.tasks.stopFailed,
+    })
+    expect(reopened.unfinishedTasks()).toEqual([])
+    reopened.close()
   })
 
   it('shows a task that already ended as ended when stopped from the panel', async () => {

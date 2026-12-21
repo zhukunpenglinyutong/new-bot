@@ -16,6 +16,7 @@ interface RecorderOptions {
  * panel about once a second. A coding agent may outlive the task it was stopped with: its end is still recorded.
  */
 export function createTaskRecorder({ store, emit, publish }: RecorderOptions) {
+  let isStopped = false
   const processes = new Map<string, TaskProcess>()
   const heard = new Map<string, number>()
   const changed = new Set<string>()
@@ -24,6 +25,7 @@ export function createTaskRecorder({ store, emit, publish }: RecorderOptions) {
 
   /** A change to the task's process, or with none a sign of life only. */
   function record(taskId: string, change: ProcessChange | null) {
+    if (isStopped) return
     heard.set(taskId, Date.now())
     if (!timers.has(taskId))
       timers.set(
@@ -81,6 +83,7 @@ export function createTaskRecorder({ store, emit, publish }: RecorderOptions) {
     process: (taskId: string): TaskProcess | null => processes.get(taskId) ?? store.process(taskId) ?? null,
     /** The app quits: nothing more is written. */
     stop() {
+      isStopped = true
       for (const timer of timers.values()) clearTimeout(timer)
       timers.clear()
     },

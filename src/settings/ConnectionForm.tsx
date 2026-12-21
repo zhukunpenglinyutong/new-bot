@@ -15,7 +15,7 @@ interface Props {
   onSave: () => Promise<ModelServicesView>
   onDone: (services: ModelServicesView) => void
   onClose: () => void
-  connection: { name: string; usedFor: string[]; onDisconnect: () => Promise<ModelServicesView> } | null
+  connection: { name: string; warning: string; onDisconnect: () => Promise<ModelServicesView> } | null
 }
 
 export function ConnectionForm({
@@ -76,7 +76,7 @@ export function ConnectionForm({
         {isConfirmingRemove && connection && (
           <ConfirmDialog
             title={words.disconnectTitle(connection.name)}
-            body={words.disconnectWarning(connection.usedFor)}
+            body={connection.warning}
             confirmLabel={words.disconnect}
             onConfirm={() => void run(connection.onDisconnect)}
             onClose={() => setIsConfirmingRemove(false)}

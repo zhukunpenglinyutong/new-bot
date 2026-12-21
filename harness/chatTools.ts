@@ -1,7 +1,7 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { BOT_NAME_MAX, MAIN_BOT_ID, newBotId, PALETTE, PICKER_SHAPES, type SectionByName } from '../shared/bot'
-import { type HarnessEvent, isUnfinished, TaskAmendment } from '../shared/bridge'
+import { type HarnessEvent, canControlTask, TaskAmendment } from '../shared/bridge'
 import { MAX_ANSWERS } from '../shared/decisions'
 import type { Limits } from '../shared/limits'
 import type { FlowSaved } from '../shared/flow'
@@ -66,7 +66,11 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
   const started: string[] = []
   function activeTask(taskId: string) {
     const task = store.task(taskId)
-    if (!task || !isUnfinished(task) || (task.requestedBy !== botId && !delegated.some((other) => other.id === taskId)))
+    if (
+      !task ||
+      !canControlTask(task) ||
+      (task.requestedBy !== botId && !delegated.some((other) => other.id === taskId))
+    )
       throw new Error(strings().harness.noRunningTask(taskId))
     return task
   }
@@ -290,7 +294,13 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
         if (flowId) checkFlow(store, botId, flowId)
         if (miniAppId) miniAppOf(store, botId, miniAppId)
         if (model) await checkModel(models, model)
-        if (!isCurrent() || started.some((id) => store.task(id)?.status === 'stopped'))
+        if (
+          !isCurrent() ||
+          started.some((id) => {
+            const task = store.task(id)
+            return task?.isStopRequested || task?.status === 'stopped'
+          })
+        )
           throw new Error('用户已叫停或有新消息。未创建任务，请结束这一轮，等读到新要求再决定。')
         if (control) throw new Error('这一轮用户要更正或停下任务，不要另开任务。')
         const source = { kind: 'chat' } as const
@@ -325,7 +335,12 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
         '用户要停下任务时使用。系统已直接处理的停令只返回状态，其他情况请用户在卡片上确认。停下的任务不再交回结论。',
       inputSchema: z.object({ taskId: z.string() }),
       execute: async ({ taskId }) => {
-        if (control?.kind === 'stop' && control.taskId === taskId) return { stopped: taskId }
+        if (control?.kind === 'stop' && control.taskId === taskId) {
+          const task = store.task(taskId)
+          if (task?.status === 'failed') throw new Error(task.failureReason)
+          if (task?.status === 'running') return { taskId, note: '已请求停止，尚未确认进程退出。' }
+          return { stopped: taskId }
+        }
         return confirmation(activeTask(taskId))
       },
     }),

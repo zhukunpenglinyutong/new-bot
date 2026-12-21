@@ -12,8 +12,8 @@ const ERROR_CHARS = 300
 /** Something a running task did, from its model's stream or from the coding agent it handed work to. */
 export type ProcessChange =
   | { kind: 'thinking'; isAgent: boolean; tokens: number | null } // started thinking, or got further
-  | { kind: 'tool-call'; tool: string; target: string | null }
-  | { kind: 'tool-end'; tool: string; error: string | null }
+  | { kind: 'tool-call'; toolCallId: string; tool: string; target: string | null }
+  | { kind: 'tool-end'; toolCallId: string; tool: string; error: string | null }
   | { kind: 'say'; text: string; isAgent: boolean } // a whole paragraph
   | { kind: 'say-piece'; text: string } // a piece of what the coding agent is writing
   | { kind: 'action'; text: string }
@@ -30,7 +30,11 @@ export function processWith(process: TaskProcess, change: ProcessChange, now: nu
       return added(process, { ...change, at: now, endedAt: null }, now)
     case 'tool-call': {
       const target = change.target && clip(change.target, TARGET_CHARS)
-      return added(process, { kind: 'tool', at: now, tool: change.tool, target, endedAt: null, error: null }, now)
+      return added(
+        process,
+        { kind: 'tool', at: now, toolCallId: change.toolCallId, tool: change.tool, target, endedAt: null, error: null },
+        now,
+      )
     }
     case 'tool-end':
       return toolEnded(thoughtOut(process, now), change, now)
@@ -74,11 +78,21 @@ export function partChange(part: TextStreamPart<ToolSet>): ProcessChange | null 
     case 'reasoning-start':
       return { kind: 'thinking', isAgent: false, tokens: null }
     case 'tool-call':
-      return { kind: 'tool-call', tool: part.toolName, target: targetOf(part.toolName, part.input) }
+      return {
+        kind: 'tool-call',
+        toolCallId: part.toolCallId,
+        tool: part.toolName,
+        target: targetOf(part.toolName, part.input),
+      }
     case 'tool-result':
-      return { kind: 'tool-end', tool: part.toolName, error: null }
+      return { kind: 'tool-end', toolCallId: part.toolCallId, tool: part.toolName, error: null }
     case 'tool-error':
-      return { kind: 'tool-end', tool: part.toolName, error: clip(String(part.error), ERROR_CHARS) }
+      return {
+        kind: 'tool-end',
+        toolCallId: part.toolCallId,
+        tool: part.toolName,
+        error: clip(String(part.error), ERROR_CHARS),
+      }
     default: // its paragraphs come recorded, whole; the rest is no step of its own
       return null
   }
@@ -126,10 +140,13 @@ function thoughtOut(process: TaskProcess, now: number): TaskProcess {
   return withLast(process, { ...last, endedAt: now })
 }
 
-// the last of its calls with that name still under way: calls of one step may end in any order
-function toolEnded(process: TaskProcess, { tool, error }: { tool: string; error: string | null }, now: number) {
+function toolEnded(
+  process: TaskProcess,
+  { toolCallId, tool, error }: Extract<ProcessChange, { kind: 'tool-end' }>,
+  now: number,
+) {
   const index = process.steps.findLastIndex(
-    (step) => step.kind === 'tool' && step.tool === tool && step.endedAt === null,
+    (step) => step.kind === 'tool' && step.toolCallId === toolCallId && step.tool === tool && step.endedAt === null,
   )
   const step = process.steps[index]
   if (step?.kind !== 'tool') return process

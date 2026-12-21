@@ -57,6 +57,12 @@ describe('task control', () => {
     },
   )
 
+  it('does not redirect a restriction to a sibling while a task is stopping', () => {
+    const stopping = { ...weekly, isStopRequested: true } as const
+    expect(taskControl('owner', user('不要写文件'), [stopping])).toEqual({ kind: 'confirm' })
+    expect(taskControl('owner', user('不要写文件'), [stopping, daily])).toEqual({ kind: 'confirm' })
+  })
+
   it('requires confirmation when the visible target or the requesting chat is ambiguous', () => {
     const stop = user('停下周报')
     expect(taskControl('owner', stop, [weekly, { ...daily, title: weekly.title }])).toEqual({ kind: 'confirm' })

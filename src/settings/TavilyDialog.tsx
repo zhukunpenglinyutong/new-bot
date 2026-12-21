@@ -34,7 +34,6 @@ export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, o
   }
   const { endpoint, isAddressShown, apiKey } = fields
   const [isPending, setIsPending] = useState(false)
-  const usedFor = isActive ? [useNames.search] : []
   const canonicalEndpoint = TavilyInput.shape.endpoint.safeParse(endpoint).data
   const isOfficial = canonicalEndpoint === TAVILY_ENDPOINT
   const keyPlaceholder = !tavily
@@ -69,7 +68,13 @@ export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, o
           onDone(next)
         }}
         onClose={cancel}
-        connection={tavily && { name: words.name, usedFor, onDisconnect: () => bridge.removeTavily() }}
+        connection={
+          tavily && {
+            name: words.name,
+            warning: words.disconnectWarning(isActive),
+            onDisconnect: () => bridge.removeTavily(),
+          }
+        }
       >
         <header className="flex items-center gap-2.5 pt-4 pr-3 pl-5">
           <Icon name="search" size={24} />
@@ -79,7 +84,9 @@ export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, o
           <IconButton icon="close" label={account.close} onClick={cancel} />
         </header>
         <div className="flex flex-col gap-3.5 px-5 pt-3">
-          {tavily && <p className="text-sm text-muted">{page.usedFor(usedFor)}</p>}
+          {tavily && (
+            <p className="text-sm text-muted">{isActive ? page.usedFor([useNames.search]) : page.connected}</p>
+          )}
           {isAddressShown && (
             <>
               <FormField

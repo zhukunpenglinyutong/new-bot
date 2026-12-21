@@ -30,7 +30,13 @@ export function taskControl(
   )
   const candidates = title ? visible.filter((task) => task.title === title) : visible
   const [task] = candidates
-  if (candidates.length !== 1 || !task || task.requestedBy !== botId || (!title && task.source.kind === 'routine'))
+  if (
+    candidates.length !== 1 ||
+    !task ||
+    task.isStopRequested ||
+    task.requestedBy !== botId ||
+    (!title && task.source.kind === 'routine')
+  )
     return title !== undefined || isRestriction ? { kind: 'confirm' } : undefined
   if (title !== undefined) return { kind: 'stop', taskId: task.id, title: task.title }
   return {

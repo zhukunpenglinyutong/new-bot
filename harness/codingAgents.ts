@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { CodingAgentCli } from './codingAgentCli'
 import { CODING_AGENT_CLIS } from './codingAgentClis'
 import { createLocalPrograms } from './localPrograms'
+import { ProcessStopError } from './processTree'
 import { type CodingAgentOutcome, type CodingAgentRun, runCodingAgent } from './runCodingAgent'
 
 /** A coding agent CLI found on this computer, as prompts name it and run_coding_agent takes it. */
@@ -44,17 +45,24 @@ export function createCodingAgents({ home, isExistingUser }: Options) {
       held.add(id)
       sessionsInUse.add(id)
     }
+    const release = () => {
+      for (const id of held) sessionsInUse.delete(id)
+    }
     if (input.sessionId) hold(input.sessionId)
     try {
-      return await runCodingAgent(match.cli, match.path, {
+      const outcome = await runCodingAgent(match.cli, match.path, {
         ...input,
         onEvent: (event) => {
           if (event.kind === 'session') hold(event.id)
           input.onEvent(event)
         },
       })
-    } finally {
-      for (const id of held) sessionsInUse.delete(id)
+      release()
+      return outcome
+    } catch (error) {
+      if (error instanceof ProcessStopError) void error.exited.then(release)
+      else release()
+      throw error
     }
   }
 

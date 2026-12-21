@@ -8,7 +8,7 @@ vi.mock('./loginShellEnv', () => ({ loginShellEnv: async () => undefined }))
 afterEach(() => vi.unstubAllEnvs())
 
 it('gives the search path as PATH on Windows, where the system names it Path', async () => {
-  vi.stubEnv('PATH', undefined)
+  if (process.platform !== 'win32') vi.stubEnv('PATH', undefined)
   vi.stubEnv('Path', 'C:\\Users\\me\\AppData\\Roaming\\npm')
   const env = await codingAgentEnv()
   expect(env.PATH).toBe('C:\\Users\\me\\AppData\\Roaming\\npm')

@@ -7,6 +7,8 @@ import { useReadOnMount } from '../ui/useReadOnMount'
 import { useSubscription } from '../ui/useSubscription'
 import type { SettingsPage } from './SettingsDialog'
 
+const PAGES_WITH_DRAFTS = new Set<SettingsPage>(['model', 'connectors', 'usage', 'limits'])
+
 /**
  * The settings and what only the computer keeps: the model services, the devices and the device asking to pair.
  * `canAskForKey` is false while the onboarding is due: it connects a model itself. A failed read goes to `onFailure`.
@@ -21,18 +23,24 @@ export function useSettings(
   const [devices, setDevices] = useState<DevicesView | null>(null)
   const [pairing, setPairing] = useState<PairingRequest | null>(null)
   const failedToRead = (error: unknown) => onFailure(strings().app.failures.readModelServices, error)
+  const requestPage = (next: 'model' | 'data') =>
+    setPage((current) => {
+      if (!current) return next
+      if (next === 'data' && !PAGES_WITH_DRAFTS.has(current)) return next
+      return current
+    })
 
   useReadOnMount(
     () => bridge.getModelServices(),
     (services) => {
       setModelServices(services)
-      if (services.chat === null && canAskForKey) setPage('model')
+      if (services.chat === null && canAskForKey) requestPage('model')
     },
     failedToRead,
   )
   useSubscription(bridge.onEvent, (event) => {
-    if (event.kind === 'open-settings') setPage(event.page ?? 'model')
-    if (event.kind === 'error' && event.code === 'no-key') setPage('model')
+    if (event.kind === 'open-settings') requestPage(event.page ?? 'model')
+    if (event.kind === 'error' && event.code === 'no-key') requestPage('model')
     if (event.kind === 'devices') setDevices(event.devices)
     if (event.kind === 'pairing') setPairing(event.request)
   })

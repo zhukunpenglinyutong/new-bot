@@ -126,17 +126,21 @@ function FoldedTasks({ tasks, processOf }: TasksProps) {
 
 function ringOf(phases: TaskPhase[]): TaskPhase {
   if (phases.includes('stalled')) return 'stalled'
-  return phases.includes('running') ? 'running' : 'waiting'
+  if (phases.includes('running')) return 'running'
+  return phases.includes('stopping') ? 'stopping' : 'waiting'
 }
 
 // "2 个在跑 · 1 个排队 · 1 个没动静"
 function countsLabel(phases: TaskPhase[]): string {
   const words = strings().island.notices
   const going = phases.filter(isGoing).length
+  const waiting = phases.filter((phase) => phase === 'waiting').length
+  const stopping = phases.filter((phase) => phase === 'stopping').length
   const stalled = phases.filter((phase) => phase === 'stalled').length
   return [
     going > 0 && words.tasksGoing(going),
-    phases.length > going && words.tasksWaiting(phases.length - going),
+    waiting > 0 && words.tasksWaiting(waiting),
+    stopping > 0 && words.tasksStopping(stopping),
     stalled > 0 && words.tasksStalled(stalled),
   ]
     .filter(Boolean)

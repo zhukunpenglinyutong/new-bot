@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { MAIN_BOT } from '../../shared/bot'
 import { CUSTOM_PROMPT_MAX_CHARS } from '../../shared/limits'
 import { CustomPrompt } from './CustomPrompt'
+import { createPromptDrafts } from './promptDrafts'
 
 afterEach(cleanup)
 
@@ -13,8 +14,9 @@ const field = () => screen.getByRole('textbox', { name: '自定义提示词' })
 
 function mountPrompt(getCustomPrompt = vi.fn(async (_id: string) => '简短回复')) {
   const bridge = { getCustomPrompt, setCustomPrompt: vi.fn(async (_id: string, _text: string) => {}) }
-  const view = render(<CustomPrompt key={bot.id} bot={bot} bridge={bridge} />)
-  return { user: userEvent.setup(), bridge, ...view }
+  const drafts = createPromptDrafts()
+  const view = render(<CustomPrompt key={bot.id} bot={bot} bridge={bridge} drafts={drafts} />)
+  return { user: userEvent.setup(), bridge, drafts, ...view }
 }
 
 it('waits for a successful read before offering to add or edit a prompt', async () => {
@@ -138,10 +140,25 @@ it('keeps the draft available for retry after a failed save', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('已保存')
 })
 
+it('keeps the undo action when a bot is reopened after its draft was cleared', async () => {
+  const { user, bridge, drafts, rerender } = mountPrompt()
+  await user.click(await screen.findByRole('button', { name: '编辑' }))
+  await user.type(field(), '。')
+  await user.click(button('清空'))
+  rerender(<CustomPrompt key={MAIN_BOT.id} bot={MAIN_BOT} bridge={bridge} drafts={drafts} />)
+  rerender(<CustomPrompt key={bot.id} bot={bot} bridge={bridge} drafts={drafts} />)
+  await user.click(await screen.findByRole('button', { name: '编辑' }))
+  expect(field()).toHaveValue('')
+  await user.click(button('撤销清空'))
+  expect(field()).toHaveValue('简短回复。')
+})
+
 it('does not let an earlier bot’s slow read replace the new bot’s prompt', async () => {
   const slow = Promise.withResolvers<string>()
-  const { user, bridge, rerender } = mountPrompt(vi.fn(async () => '另一份提示词').mockReturnValueOnce(slow.promise))
-  rerender(<CustomPrompt key={MAIN_BOT.id} bot={MAIN_BOT} bridge={bridge} />)
+  const { user, bridge, drafts, rerender } = mountPrompt(
+    vi.fn(async () => '另一份提示词').mockReturnValueOnce(slow.promise),
+  )
+  rerender(<CustomPrompt key={MAIN_BOT.id} bot={MAIN_BOT} bridge={bridge} drafts={drafts} />)
   await user.click(await screen.findByRole('button', { name: '编辑' }))
   await act(async () => slow.resolve('旧提示词'))
   expect(field()).toHaveValue('另一份提示词')

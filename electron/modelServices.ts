@@ -42,7 +42,11 @@ const Saved = ModelAccounts.extend({
 })
 type Saved = z.infer<typeof Saved>
 
-const LegacyAccounts = ModelAccounts.extend({ searchAccountId: AccountId.nullable() }).transform(
+const LegacyAccounts = ModelAccounts.extend({
+  searchAccountId: AccountId.nullable(),
+  searchProvider: z.never().optional(),
+  tavily: z.never().optional(),
+}).transform(
   ({ accounts, chat, searchAccountId }): Saved => ({
     accounts,
     chat,
@@ -80,7 +84,11 @@ export function createModelServices(dir: string) {
 
   function write(next: Saved): ModelServicesView {
     const updated = next.searchProvider && !searchConfigOf(next) ? { ...next, searchProvider: null } : next
-    credentials.write(updated)
+    // Version 1.0.0 rejects the entire account file if searchAccountId is missing.
+    const searchAccountId =
+      updated.searchProvider === 'deepseek' ? (updated.accounts.find(canSearch)?.id ?? null) : null
+    const stored = { ...updated, searchAccountId }
+    credentials.write(stored)
     if (updated.accounts !== saved.accounts || updated.chat !== saved.chat)
       model = modelOf(updated.accounts, updated.chat)
     saved = updated
@@ -100,7 +108,8 @@ export function createModelServices(dir: string) {
       const cached = isLocal ? undefined : modelsByAccount.get(account.id)
       if (cached) return cached
       const listed = await listModels(account)
-      if (accountOf(account.id) === account) modelsByAccount.set(account.id, listed)
+      if (accountOf(account.id) !== account) throw new Error(strings().models.menu.accountChanged)
+      modelsByAccount.set(account.id, listed)
       return listed
     },
     async saveAccount(input: unknown, use: unknown) {
@@ -187,7 +196,7 @@ function withAccount(saved: Saved, account: Account, models: string[], use: Acco
   const canStartChat =
     model !== null && models.includes(model) && (use === 'chat' || (use === null && saved.chat === null))
   const previous = saved.chat
-  const hasLostModel = use === 'chat' && previous?.accountId === account.id && !models.includes(previous.model)
+  const hasLostModel = previous?.accountId === account.id && !models.includes(previous.model)
   const chat = canStartChat ? { accountId: account.id, model } : hasLostModel ? null : previous
   const isFirst = saved.accounts.length === 0 && !saved.tavily
   const searchProvider = canSearch(account) && (use === 'search' || isFirst) ? 'deepseek' : saved.searchProvider

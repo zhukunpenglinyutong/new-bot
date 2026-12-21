@@ -13,13 +13,15 @@ import { useFlash } from '../ui/useFlash'
 import { useReadOnMount } from '../ui/useReadOnMount'
 import { BotAvatar } from './BotAvatar'
 import { PanelSectionTitle } from './PanelCard'
+import type { PromptDrafts } from './promptDrafts'
 
 interface Props {
   bot: Bot
   bridge: Pick<AppBridge, 'getCustomPrompt' | 'setCustomPrompt'>
+  drafts: PromptDrafts
 }
 
-export function CustomPrompt({ bot, bridge }: Props) {
+export function CustomPrompt({ bot, bridge, drafts }: Props) {
   const words = strings().bot.customPrompt
   const [prompt, setPrompt] = useState<Loaded<string>>()
   const [isEditing, setIsEditing] = useState(false)
@@ -104,7 +106,14 @@ export function CustomPrompt({ bot, bridge }: Props) {
       </button>
       <AnimatePresence>
         {isEditing && (
-          <PromptDialog bot={bot} bridge={bridge} initial={text} onSaved={saved} onClose={() => setIsEditing(false)} />
+          <PromptDialog
+            bot={bot}
+            bridge={bridge}
+            drafts={drafts}
+            initial={text}
+            onSaved={saved}
+            onClose={() => setIsEditing(false)}
+          />
         )}
       </AnimatePresence>
     </>
@@ -117,29 +126,34 @@ interface DialogProps extends Props {
   onClose: () => void
 }
 
-function PromptDialog({ bot, bridge, initial, onSaved, onClose }: DialogProps) {
+function PromptDialog({ bot, bridge, drafts, initial, onSaved, onClose }: DialogProps) {
   const words = strings().bot.customPrompt
-  const [draft, setDraft] = useState(initial)
-  const [previous, setPrevious] = useState('')
+  const [draft, setDraft] = useState(() => drafts.read(bot.id) ?? { text: initial, previous: '' })
   const [isPreview, setIsPreview] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [failure, setFailure] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
-  const value = draft.trim() ? draft : ''
+  const { text, previous } = draft
+  const value = text.trim() ? text : ''
   const isDirty = value !== initial
-  const isTooLong = draft.length > CUSTOM_PROMPT_MAX_CHARS
+  const isTooLong = text.length > CUSTOM_PROMPT_MAX_CHARS
   const canSave = isDirty && !isTooLong && !isSaving && !isConfirming
 
-  const change = (text: string, undo = '') => {
-    setDraft(text)
-    setPrevious(undo)
+  const change = (text: string, previous = '') => {
+    const next = { text, previous }
+    drafts.change(bot.id, next)
+    setDraft(next)
     setFailure('')
+  }
+  const discard = () => {
+    drafts.clear(bot.id, draft)
+    onClose()
   }
   const requestClose = () => {
     if (isSaving) return
     if (isDirty) setIsConfirming(true)
-    else onClose()
+    else discard()
   }
   const save = async () => {
     if (!canSave) return
@@ -147,6 +161,7 @@ function PromptDialog({ bot, bridge, initial, onSaved, onClose }: DialogProps) {
     setFailure('')
     try {
       await bridge.setCustomPrompt(bot.id, value)
+      drafts.clear(bot.id, draft)
       onSaved(value)
     } catch (error) {
       setFailure(ipcErrorMessage(error))
@@ -208,26 +223,26 @@ function PromptDialog({ bot, bridge, initial, onSaved, onClose }: DialogProps) {
                 aria-invalid={isTooLong}
                 readOnly={isSaving}
                 spellCheck={false}
-                value={draft}
+                value={text}
                 onChange={(event) => change(event.target.value)}
                 placeholder={words.placeholder(bot.name)}
                 className="min-h-0 w-full flex-1 resize-none px-4 pt-3.5 pb-1 text-base leading-[1.78] caret-accent outline-none placeholder:text-muted"
               />
               <div className="flex h-10 items-center pt-1 pr-3.5 pb-2 pl-2">
-                {(draft || previous) && (
+                {(text || previous) && (
                   <button
                     type="button"
                     disabled={isSaving}
                     className="rounded-sm px-2 py-1 text-sm text-soft"
                     onClick={() => {
-                      change(previous, draft)
+                      change(previous, text)
                       field.current?.focus()
                     }}
                   >
                     {previous ? words.undo : words.clear}
                   </button>
                 )}
-                <span className="ml-auto text-xs text-soft tabular-nums">{words.count(draft.length)}</span>
+                <span className="ml-auto text-xs text-soft tabular-nums">{words.count(text.length)}</span>
               </div>
             </div>
           )}
@@ -277,7 +292,7 @@ function PromptDialog({ bot, bridge, initial, onSaved, onClose }: DialogProps) {
             title={words.discardTitle}
             body={words.discardBody}
             confirmLabel={words.discard}
-            onConfirm={onClose}
+            onConfirm={discard}
             onClose={() => setIsConfirming(false)}
           />
         )}
