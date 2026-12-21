@@ -324,7 +324,7 @@ it('replaces the panel flows when the bot saves one, keeping the rest of the pan
 })
 
 it('replaces the models the panel shows when the bot switches its chat model', () => {
-  const models = { main: 'deepseek-flash', chat: { model: 'kimi-k2', isGone: false }, tasks: null }
+  const models = { main: 'deepseek-flash', chat: { accountId: 'kimi', model: 'kimi-k2', isGone: false }, tasks: null }
   const state = run([{ kind: 'models', botId: 'chief', models }])
   expect(state.chief.panel.models).toEqual(models)
 })

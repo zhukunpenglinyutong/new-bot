@@ -27,6 +27,13 @@ describe('coachOf', () => {
     expect(coachOf(view)).toEqual([{ selector: 'button[aria-label="发送"]', tip: '点发送' }])
   })
 
+  it('points to usage in settings when open, or the sidebar shortcut', () => {
+    expect(coachOf({ ...view, task: 'usage' })).toEqual([
+      { selector: 'dialog nav button', text: '用量', tip: '点这里，查看用量' },
+      { selector: 'button[aria-label="用量"]', tip: '点这里，查看用量' },
+    ])
+  })
+
   it('walks the bot menu from its deepest open step back to the right-click', () => {
     expect(tips(coachOf({ ...view, task: 'section' }))).toEqual(['选「新开一个分组」', '选「移至」', '在它上面点右键'])
   })
@@ -42,7 +49,7 @@ describe('coachOf', () => {
       {
         selector: '[role="group"][aria-label="面板内容"] button',
         text: 'Bot 核心',
-        tip: '近况：它在做的事、例行任务和用的模型。接着点「Bot 核心」',
+        tip: '近况：它在做的事和例行任务。接着点「Bot 核心」',
       },
     ])
   })
@@ -52,7 +59,7 @@ describe('coachOf', () => {
   })
 
   it('has nothing to point at once every tab was seen', () => {
-    const seenTabs = ['feed', 'abilities', 'library'] as const
+    const seenTabs = ['feed', 'abilities', 'custom', 'library'] as const
     expect(coachOf({ ...view, task: 'panel', isPanelOpen: true, seenTabs: [...seenTabs] })).toEqual([])
   })
 })

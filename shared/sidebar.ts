@@ -9,6 +9,7 @@ export interface SidebarState {
   placement: Record<string, string> // botId -> section id; absent = 其他
   pinned: string[] // ordered
   hidden: string[]
+  archived: string[]
   unread: Record<string, number> // botId -> replies the user has not seen yet; absent = nothing new
   seenAt: Record<string, number> // botId -> when the user last opened or left its chat; a task that failed before then is not flagged
   ungroupedCollapsed: boolean
@@ -47,6 +48,7 @@ const Stored = z.object({
   placement: z.record(z.string(), z.string().catch('')).catch({}),
   pinned: listOf(z.string()).catch([MAIN_BOT_ID]),
   hidden: listOf(z.string()).catch([]),
+  archived: listOf(z.string()).catch([]),
   unread: z
     .union([
       z.record(z.string(), z.number().int().min(1).catch(1)),
@@ -73,14 +75,16 @@ function withoutDanglingReferences(stored: z.infer<typeof Stored>): SidebarState
   const botIds = new Set(bots.map((bot) => bot.id))
   const sectionIds = new Set(stored.sections.map((section) => section.id))
   const known = (ids: string[]) => [...new Set(ids)].filter((id) => botIds.has(id))
+  const archived = known(stored.archived)
   return {
     ...stored,
     bots,
     placement: Object.fromEntries(
       Object.entries(stored.placement).filter(([botId, sectionId]) => botIds.has(botId) && sectionIds.has(sectionId)),
     ),
-    pinned: known(stored.pinned),
-    hidden: known(stored.hidden),
+    pinned: known(stored.pinned).filter((id) => !archived.includes(id)),
+    hidden: known(stored.hidden).filter((id) => !archived.includes(id)),
+    archived,
     unread: Object.fromEntries(Object.entries(stored.unread).filter(([botId]) => botIds.has(botId))),
     seenAt: Object.fromEntries(Object.entries(stored.seenAt).filter(([botId]) => botIds.has(botId))),
     dismissed: stored.dismissed.filter(({ bot }) => !botIds.has(bot.id)),

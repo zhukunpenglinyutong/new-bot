@@ -1,5 +1,6 @@
 import type { Strings } from '../../strings'
 import { plural } from '../../language'
+import { APP_NAME } from '../../appIdentity'
 
 export const guide: Strings['guide'] = {
   title: 'Getting started',
@@ -18,6 +19,16 @@ export const guide: Strings['guide'] = {
     start: 'Show me',
     about: (seconds) => `About ${seconds} s`,
     done: 'Done',
+  },
+  star: {
+    title: `Give ${APP_NAME} a star`,
+    optional: 'Optional',
+    hint: 'Opening the repo counts. You can skip this and still graduate.',
+    visit: 'Visit GitHub',
+    thanks: `Thanks for visiting ${APP_NAME}!`,
+    opened: 'You opened the GitHub repository.',
+    done: 'Done',
+    blocked: 'Allow pop-ups in your browser and try again.',
   },
   helloAsk: 'What can you do for me?',
   newBotName: 'Life assistant',
@@ -79,25 +90,20 @@ export const guide: Strings['guide'] = {
     },
     panel: {
       title: () => 'Meet the panel',
-      win: () => 'You have seen all three tabs of the panel',
+      win: () => 'You have seen all four tabs of the panel',
       intro: () =>
-        'The panel to the right of the chat has three tabs, Activity, Core and Library. You can find mini apps in Library.',
+        'The panel to the right of the chat has four tabs, Activity, Core, Customize and Library. You can find mini apps in Library.',
       how: [
         'Click the panel button at the top right',
-        'Click the three tabs one by one',
-        'Once you have seen all three, this is done',
+        'Click the four tabs one by one',
+        'Once you have seen all four, this is done',
       ],
     },
-    theme: {
-      title: () => 'Change the theme',
-      win: () => 'The app wears a theme you like',
-      intro: () =>
-        'The gear at the bottom left opens settings: model services, connectors and usage live there. Start by changing the theme.',
-      how: [
-        'Click the gear at the bottom left',
-        'In General, find Theme under Appearance',
-        'Pick one; it changes at once',
-      ],
+    usage: {
+      title: () => 'Check your usage',
+      win: () => 'You know where to check usage',
+      intro: () => 'Check token counts, runs and estimated costs for each bot in Usage.',
+      how: ['Click the Usage icon in the sidebar', 'Review the last 7 days, then close settings'],
     },
   },
   coach: {
@@ -114,12 +120,12 @@ export const guide: Strings['guide'] = {
     firstTab: (label) => `Click ${label}`,
     nextTab: (shown, label) => `${shown}. Now click ${label}`,
     tabs: {
-      feed: 'Activity: what it is doing, its routines and its models',
+      feed: 'Activity: what it is doing and its routines',
       abilities: 'Core: its duty, flows and skills',
+      custom: 'Customize: add a chat prompt and choose models for chats and background tasks',
       library: 'Library: files the bot wrote or edited and mini apps it made',
     },
-    settings: 'Click the gear to open settings',
-    theme: 'Try another theme',
+    usage: 'Click here to check usage',
   },
   cheer: {
     label: 'Getting started',

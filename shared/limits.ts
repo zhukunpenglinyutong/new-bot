@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export const MESSAGE_MAX_CHARS = 20_000 // the text of one message the user sends
+export const CUSTOM_PROMPT_MAX_CHARS = 10_000
 
 const count = (min: number, max: number) => z.number().int().min(min).max(max)
 

@@ -122,7 +122,9 @@ export const main = {
     cannotRead: (file: string) =>
       `无法读取 ${file}。请解锁钥匙串并重启应用。仍无法读取时，请先备份并移走此文件再重启。原文件未被改动。`,
     noKeychain: '系统钥匙串不可用，无法安全保存 Key',
-    searchNeedsDeepSeek: '网络搜索只能用 DeepSeek 官方地址的账号',
+    superseded: '检测期间设置已更改，本次连接未生效。请重新连接。',
+    searchNeedsDeepSeek: 'DeepSeek 搜索需要连接 DeepSeek 官方地址',
+    searchNeedsTavily: '请先连接 Tavily',
     invalidInput: '输入不对',
     serviceMismatch: '账号和服务商对不上',
     needKey: '请填写 API Key',

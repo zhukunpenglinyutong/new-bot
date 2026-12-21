@@ -23,6 +23,7 @@ export const app = {
     typing: '在打字…',
   },
   themes: { light: '浅色', dark: '深色', system: '跟随系统' },
+  fontSizes: { small: '小', default: '默认', large: '大', extraLarge: '特大' },
   accents: { black: '黑色', bot: 'Bot 颜色' },
   failures: {
     saveSidebar: '保存侧边栏失败',

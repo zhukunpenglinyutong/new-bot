@@ -3,6 +3,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { z } from 'zod'
 import { listModels } from '../harness/modelList'
 import type { ModelObject } from '../harness/runModel'
+import { checkTavily, type SearchConfig } from '../harness/webSearch'
 import {
   AccountId,
   AccountInput,
@@ -11,8 +12,10 @@ import {
   DEEPSEEK_MODEL,
   ModelChoice,
   type ModelServicesView,
+  SearchProvider,
   SERVICES,
   ServiceId,
+  TavilyInput,
 } from '../shared/modelServices'
 import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
@@ -29,12 +32,30 @@ const Account = z.object({
 })
 type Account = z.infer<typeof Account>
 
-const Saved = z.object({
+const ModelAccounts = z.object({
   accounts: z.array(Account),
   chat: ModelChoice.nullable(),
-  searchAccountId: AccountId.nullable(),
+})
+const Saved = ModelAccounts.extend({
+  searchProvider: SearchProvider.nullable(),
+  tavily: TavilyInput.nullable(),
 })
 type Saved = z.infer<typeof Saved>
+
+const LegacyAccounts = ModelAccounts.extend({
+  searchAccountId: AccountId.nullable(),
+  searchProvider: z.never().optional(),
+  tavily: z.never().optional(),
+}).transform(
+  ({ accounts, chat, searchAccountId }): Saved => ({
+    accounts,
+    chat,
+    searchProvider: accounts.some((account) => account.id === searchAccountId && canSearch(account))
+      ? 'deepseek'
+      : null,
+    tavily: null,
+  }),
+)
 
 /** The one connection older versions saved, before there were accounts. */
 const LegacyConfig = z.object({
@@ -43,12 +64,14 @@ const LegacyConfig = z.object({
   model: z.string().min(1).default(DEEPSEEK_MODEL),
 })
 
-const EMPTY: Saved = { accounts: [], chat: null, searchAccountId: null }
-export const modelCredentials = credentialFile('model.bin', z.union([Saved, LegacyConfig.transform(fromLegacy)]))
+const EMPTY: Saved = { accounts: [], chat: null, searchProvider: null, tavily: null }
+export const modelCredentials = credentialFile(
+  'model.bin',
+  z.union([Saved, LegacyAccounts, LegacyConfig.transform(fromLegacy)]),
+)
 
 /**
- * The accounts saved under `dir`, encrypted with the system keychain, which of their models is the main one, and which
- * account web search uses.
+ * Model accounts and web search connections are encrypted with the system keychain.
  * Keys never leave the main process: the renderer gets views with the last four characters.
  */
 export function createModelServices(dir: string) {
@@ -57,23 +80,26 @@ export function createModelServices(dir: string) {
   let model = modelOf(saved.accounts, saved.chat)
   const modelsByAccount = new Map<string, string[]>()
 
-  const accountOf = (id: string | null) => saved.accounts.find((account) => account.id === id)
+  const accountOf = (id: string) => saved.accounts.find((account) => account.id === id)
 
   function write(next: Saved): ModelServicesView {
-    credentials.write(next)
-    saved = next
-    model = modelOf(next.accounts, next.chat)
-    return viewOf(next)
+    const updated = next.searchProvider && !searchConfigOf(next) ? { ...next, searchProvider: null } : next
+    // Version 1.0.0 rejects the entire account file if searchAccountId is missing.
+    const searchAccountId =
+      updated.searchProvider === 'deepseek' ? (updated.accounts.find(canSearch)?.id ?? null) : null
+    const stored = { ...updated, searchAccountId }
+    credentials.write(stored)
+    if (updated.accounts !== saved.accounts || updated.chat !== saved.chat)
+      model = modelOf(updated.accounts, updated.chat)
+    saved = updated
+    return viewOf(saved)
   }
 
   return {
     model: () => model, // the main model; null = none chosen yet
     accounts: () => saved.accounts.map((account) => ({ id: account.id, name: nameOf(account) })),
     modelOf: (choice: ModelChoice) => modelOf(saved.accounts, choice), // null: its account was removed
-    searchKey: () => {
-      const account = accountOf(saved.searchAccountId)
-      return account && canSearch(account) ? account.apiKey : null
-    },
+    searchConfig: () => searchConfigOf(saved),
     view: () => viewOf(saved),
     async listModels(accountId: unknown) {
       const account = accountOf(parse(AccountId, accountId))
@@ -82,13 +108,18 @@ export function createModelServices(dir: string) {
       const cached = isLocal ? undefined : modelsByAccount.get(account.id)
       if (cached) return cached
       const listed = await listModels(account)
-      if (accountOf(account.id) === account) modelsByAccount.set(account.id, listed)
+      if (accountOf(account.id) !== account) throw new Error(strings().models.menu.accountChanged)
+      modelsByAccount.set(account.id, listed)
       return listed
     },
     async saveAccount(input: unknown, use: unknown) {
       credentials.ensureWritable()
       const forUse = parse(AccountUse.nullable(), use)
-      const { account, models } = await connect(saved, parse(AccountInput, input))
+      const parsed = parse(AccountInput, input)
+      if (forUse === 'search' && !canSearch(parsed)) throw new Error(strings().main.accounts.searchNeedsDeepSeek)
+      const before = saved
+      const { account, models } = await connect(before, parsed)
+      if (saved !== before) throw new Error(strings().main.accounts.superseded)
       const view = write(withAccount(saved, account, models, forUse))
       modelsByAccount.set(account.id, models)
       return view
@@ -103,11 +134,25 @@ export function createModelServices(dir: string) {
       if (!accountOf(chat.accountId)) throw new Error(disconnected())
       return write({ ...saved, chat })
     },
-    setSearchAccount(accountId: unknown) {
-      const id = parse(AccountId.nullable(), accountId)
-      const account = accountOf(id)
-      if (id !== null && !(account && canSearch(account))) throw new Error(strings().main.accounts.searchNeedsDeepSeek)
-      return write({ ...saved, searchAccountId: id })
+    setSearchProvider(provider: unknown) {
+      const searchProvider = parse(SearchProvider.nullable(), provider)
+      const next = { ...saved, searchProvider }
+      if (searchProvider && !searchConfigOf(next)) {
+        const words = strings().main.accounts
+        throw new Error(searchProvider === 'deepseek' ? words.searchNeedsDeepSeek : words.searchNeedsTavily)
+      }
+      return write(next)
+    },
+    async saveTavily(input: unknown) {
+      credentials.ensureWritable()
+      const tavily = parse(TavilyInput, input)
+      const before = saved
+      await checkTavily(tavily)
+      if (saved !== before) throw new Error(strings().main.accounts.superseded)
+      return write({ ...saved, tavily, searchProvider: saved.tavily ? saved.searchProvider : 'tavily' })
+    },
+    removeTavily() {
+      return write({ ...saved, tavily: null })
     },
   }
 }
@@ -148,19 +193,37 @@ function withAccount(saved: Saved, account: Account, models: string[], use: Acco
     ? saved.accounts.map((known) => (known.id === account.id ? account : known))
     : [...saved.accounts, account]
   const model = SERVICES[account.service].defaultModel
-  const canStartChat = model !== null && models.includes(model) && (use === 'chat' || saved.chat === null)
-  const chat = canStartChat ? { accountId: account.id, model } : saved.chat
-  const isFirst = saved.accounts.length === 0
-  const searchAccountId = canSearch(account) && (use === 'search' || isFirst) ? account.id : saved.searchAccountId
-  return { ...saved, accounts, chat, searchAccountId }
+  const canStartChat =
+    model !== null && models.includes(model) && (use === 'chat' || (use === null && saved.chat === null))
+  const previous = saved.chat
+  const hasLostModel = previous?.accountId === account.id && !models.includes(previous.model)
+  const chat = canStartChat ? { accountId: account.id, model } : hasLostModel ? null : previous
+  const isFirst = saved.accounts.length === 0 && !saved.tavily
+  const searchProvider = canSearch(account) && (use === 'search' || isFirst) ? 'deepseek' : saved.searchProvider
+  return { ...saved, accounts, chat, searchProvider }
 }
 
 /** Saved without the account; whatever used it is turned off. */
 function withoutAccount(saved: Saved, id: string): Saved {
   return {
+    ...saved,
     accounts: saved.accounts.filter((account) => account.id !== id),
     chat: saved.chat?.accountId === id ? null : saved.chat,
-    searchAccountId: saved.searchAccountId === id ? null : saved.searchAccountId,
+  }
+}
+
+function searchConfigOf({ accounts, searchProvider, tavily }: Saved): SearchConfig | null {
+  switch (searchProvider) {
+    case 'deepseek': {
+      const account = accounts.find(canSearch)
+      return account?.apiKey ? { kind: searchProvider, apiKey: account.apiKey } : null
+    }
+    case 'tavily':
+      return tavily && { kind: searchProvider, ...tavily }
+    case null:
+      return null
+    default:
+      return searchProvider satisfies never
   }
 }
 
@@ -170,15 +233,18 @@ const disconnected = () => strings().main.accounts.disconnected
 const nameOf = (account: Pick<Account, 'service' | 'name'>) =>
   SERVICES[account.service].kind === 'custom' ? account.name : SERVICES[account.service].name
 
-function viewOf({ accounts, chat, searchAccountId }: Saved): ModelServicesView {
+const keyHint = (apiKey: string) => (apiKey ? '••••' + (apiKey.length > 4 ? apiKey.slice(-4) : '') : '')
+
+function viewOf({ accounts, chat, searchProvider, tavily }: Saved): ModelServicesView {
   return {
     accounts: accounts.map(({ apiKey, ...account }) => ({
       ...account,
       name: nameOf(account),
-      keyHint: apiKey ? `••••${apiKey.slice(-4)}` : '',
+      keyHint: keyHint(apiKey),
     })),
     chat,
-    searchAccountId,
+    searchProvider,
+    tavily: tavily && { endpoint: tavily.endpoint, keyHint: keyHint(tavily.apiKey) },
   }
 }
 
@@ -196,14 +262,15 @@ function modelOf(accounts: Account[], choice: ModelChoice | null): ModelObject |
 /** The single connection of older versions as accounts: a DeepSeek one when it pointed at DeepSeek, a custom one otherwise. */
 function fromLegacy({ apiKey, baseURL, model }: z.output<typeof LegacyConfig>): Saved {
   const host = new URL(baseURL).hostname
-  const isOfficial = host === 'api.deepseek.com'
+  const isOfficial = canSearch({ service: 'deepseek', baseURL })
   const service = isOfficial || /deepseek/i.test(model) ? 'deepseek' : 'custom'
   const id = service === 'deepseek' ? 'deepseek' : `${CUSTOM_PREFIX}legacy`
   const name = service === 'deepseek' ? SERVICES.deepseek.name : host
   return {
     accounts: [{ id, service, name, baseURL, apiKey }],
     chat: { accountId: id, model },
-    searchAccountId: isOfficial ? id : null,
+    searchProvider: isOfficial ? 'deepseek' : null,
+    tavily: null,
   }
 }
 

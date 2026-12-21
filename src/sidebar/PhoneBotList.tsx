@@ -13,6 +13,8 @@ import { StatusLine } from './StatusLine'
 import { UnreadBadge } from './UnreadBadge'
 import { strings } from '../../shared/strings'
 
+const ARCHIVED_ID = 'archived'
+
 interface Props {
   sidebar: SidebarState // as the computer arranged it: a phone shows it, it does not change it
   thread: (botId: string) => Thread
@@ -22,13 +24,14 @@ interface Props {
 
 /** The sidebar on a phone: every bot in the computer's order, pinned first, a tap opens its chat. */
 export function PhoneBotList({ sidebar, thread, unread, onOpen }: Props) {
-  const [folded, setFolded] = useState<string[]>([]) // sections folded on this phone only
+  const [folded, setFolded] = useState<string[]>([ARCHIVED_ID]) // sections folded on this phone only
   const now = useNow(ELAPSED_REFRESH_MS)
   const view = sidebarView(sidebar)
   const groups = [
     { id: 'pinned', name: null, bots: view.pinned },
     ...view.sections.map((section) => ({ id: section.id, name: section.name, bots: section.bots })),
     { id: 'ungrouped', name: strings().common.ungrouped, bots: view.ungrouped },
+    { id: ARCHIVED_ID, name: strings().sidebar.sections.archived, bots: view.archived },
   ].filter((group) => group.bots.length > 0)
   const row = (bot: Bot) => (
     <BotRow

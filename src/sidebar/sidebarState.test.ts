@@ -17,6 +17,7 @@ import {
   renameBot,
   renameSection,
   restoreBot,
+  setArchived,
   setBotAvatar,
   setBotLook,
   setHidden,
@@ -95,6 +96,42 @@ describe('sidebar updates', () => {
     expect(ids(sidebarView(hidden).hidden)).toEqual(['chief'])
     expect(ids(sidebarView(hidden).pinned)).toEqual(['secretary'])
     expect(ids(sidebarView(setHidden(hidden, 'chief', false)).ungrouped)).toContain('chief')
+  })
+
+  it('archives a pinned bot without dismissing it or clearing its unread replies', () => {
+    const state = setUnread(togglePin(DEMO, 'repo'), 'repo', true)
+    const archived = setArchived(state, 'repo', true)
+    expect(archived.bots).toEqual(state.bots)
+    expect(archived.dismissed).toEqual([])
+    expect(archived.unread).toEqual({ repo: 1 })
+    expect(archived.pinned).not.toContain('repo')
+    expect(ids(sidebarView(archived).archived)).toEqual(['repo'])
+  })
+
+  it('keeps a bot in only one of the hidden and archived sections', () => {
+    const hidden = setHidden(DEMO, 'repo', true)
+    const archived = setArchived(hidden, 'repo', true)
+    expect(archived.hidden).toEqual([])
+    expect(archived.archived).toEqual(['repo'])
+    expect(setHidden(archived, 'repo', true)).toEqual(hidden)
+  })
+
+  it('moves an archived bot straight into a different section', () => {
+    const moved = moveToSection(setArchived(DEMO, 'repo', true), 'repo', 's2')
+    expect(moved.archived).toEqual([])
+    expect(ids(sidebarView(moved).sections[1].bots)).toContain('repo')
+  })
+
+  it('keeps a bot archived when its original section is deleted and unarchives it into 其他', () => {
+    const archived = deleteSection(setArchived(DEMO, 'repo', true), 's1')
+    expect(ids(sidebarView(archived).archived)).toEqual(['repo'])
+    expect(ids(sidebarView(setArchived(archived, 'repo', false)).ungrouped)).toContain('repo')
+  })
+
+  it('removes a dismissed bot from the archive and remembers its original section', () => {
+    const dismissed = dismissBot(setArchived(DEMO, 'repo', true), 'repo', 5)
+    expect(dismissed.archived).toEqual([])
+    expect(dismissed.dismissed[0].sectionId).toBe('s1')
   })
 
   it('marks a bot unread, and leaves the state untouched when nothing changes', () => {

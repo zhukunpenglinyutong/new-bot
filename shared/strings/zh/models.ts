@@ -8,9 +8,10 @@ export const models = {
   page: {
     saved: '已保存',
     addProvider: '添加其他服务商…',
-    connectDeepSeek: '连接 DeepSeek…',
-    searchNeedsOfficial: '只有 DeepSeek 官方地址的账号能搜索',
+    connectSearch: '连接…',
+    searchNeedsOfficial: 'DeepSeek 内置搜索（需官方地址）',
     deepSeekSearch: 'DeepSeek 内置搜索',
+    manageTavily: '管理 Tavily…',
     turnedOn: '已打开',
     turnOffSearch: '关闭网络搜索',
     turnedOff: '已关闭',
@@ -21,15 +22,24 @@ export const models = {
     notSet: '未设置',
     off: '未开启',
     search: '网络搜索',
-    searchHint: 'Bot 上网找资料时用，DeepSeek 按次计费',
+    searchHint: 'Bot 上网找资料时用。搜索服务可能单独计费。',
     accounts: '账号',
     addAccount: '添加账号',
     noModel: '还没选模型，Bot 回不了话',
-    mainModelHint: 'Bot 默认都用它；某个 Bot 要换，直接在聊天里跟它说',
-    usedFor: (uses: string[]) => (uses.length ? `在用：${uses.join('、')}` : '没在用'),
+    mainModelHint: 'Bot 默认都用它。要给某个 Bot 换模型，打开它的「自定义」或在聊天里告诉它。',
+    usedFor: (uses: string[]) => (uses.length ? `在用：${uses.join('、')}` : '未用于主模型或网络搜索'),
     connected: '已连接',
+    disconnected: '已断开 Tavily',
     switchedTo: (model: string) => `已换成 ${model}`,
     pickModel: '已连接，点右边选一个模型',
+  },
+  tavily: {
+    name: 'Tavily',
+    disconnectWarning: (isActive: boolean): string =>
+      isActive ? '断开后，网络搜索会停用' : '网络搜索目前没在用 Tavily，断开后仍会保留当前搜索设置。',
+    keySaved: (hint: string) => `已保存 ${hint}，输入新 Key 可替换`,
+    addressHint: '填写完整的 HTTPS 搜索接口地址。本机地址也可用 HTTP。',
+    checkHint: '会把 Key 发到该地址，搜一次「Tavily」，可能计费。',
   },
   account: {
     hideKey: '隐藏 Key',
@@ -42,8 +52,11 @@ export const models = {
     openLocalFirst: (name: string) => `${name} 要先在这台电脑上打开，Bot 才连得上。`,
     getKeyAt: (host: string) => `在 ${host} 获取 ↗`,
     customAddress: '自定义接口地址',
-    disconnectWarning: (uses: string[]) =>
-      uses.length ? `断开后，${uses.join('、')}会停用` : '它没在用，断开后要用再连上就行',
+    disconnectWarning: (uses: string[], canFallBack: boolean) => {
+      const disabled = uses.length ? `断开后，${uses.join('、')}会停用` : ''
+      if (!canFallBack) return disabled || '当前未设置主模型。要继续聊天或运行任务，请先选择主模型。'
+      return `${disabled ? `${disabled}。` : '断开后，'}单独指定这个账号的聊天和任务会改用主模型。`
+    },
     disconnectTitle: (name: string) => `断开 ${name}？`,
     disconnect: '断开',
     cancel: '取消',
@@ -72,6 +85,7 @@ export const models = {
   },
   menu: {
     noAccounts: '还没有账号',
+    accountChanged: '账号已更改，请重新选择模型',
     loading: '正在读取模型…',
     loadFailed: (reason: string) => `读不到模型：${reason}`,
     noModels: '这个账号没有列出模型',

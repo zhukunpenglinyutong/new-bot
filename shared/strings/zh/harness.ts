@@ -2,6 +2,7 @@ import { APP_NAME } from '../../appIdentity'
 
 export const harness = {
   unknownBot: (id: string) => `未知的 Bot：${id}`,
+  customPromptTooLong: (limit: number) => `自定义提示词最多可写 ${limit} 字`,
   noRunningTask: (id: string) => `没有进行中的任务 ${id}`,
   unknownTask: (id: string) => `没有 id 为 ${id} 的任务`,
   askNotWaiting: '这件事已经不等你决定了',
@@ -27,13 +28,30 @@ export const harness = {
     unknown: '出错了，请重试',
   },
   modelList: {
-    invalidKey: 'API Key 无效',
+    superseded: '你已经选了新的模型设置，这次修改未生效',
+    missingAccount: (id: string, accounts: { id: string; name: string }[]) =>
+      `没有 id 为 ${id} 的账号。已连接的账号：${accounts.map((account) => `${account.name}（${account.id}）`).join('、') || '无'}。请先在设置「模型服务」里添加账号`,
+    missingModel: (id: string, model: string, available: string[]) =>
+      `账号 ${id} 没有模型 ${model}，它列出的有：${available.join('、') || '无'}`,
+    invalidKey: 'API Key 无效，请检查 Key 和接口地址是否匹配',
     noAccess: 'API Key 没有权限',
     noModelsPath: '接口地址不对（找不到 /models）',
     tooManyRequests: '请求太频繁，稍等再试',
     unreachable: '连不上接口地址，请检查网络和地址；本机的服务要先打开',
     httpError: (status: number) => `接口返回错误（HTTP ${status}）`,
     webPage: '接口地址返回的是网页，不是接口。OpenAI 兼容接口的地址一般以 /v1 结尾',
+  },
+  webSearch: {
+    invalidKey: '搜索服务的 API Key 无效，请检查 Key 和接口地址是否匹配',
+    noBalance: '搜索服务账户余额不足，请充值后重试',
+    noAccess: 'API Key 没有搜索权限，请检查账号设置',
+    notFound: '找不到搜索接口，请检查完整的接口地址',
+    tooManyRequests: '搜索太频繁，请稍后再试',
+    quotaExceeded: '搜索额度已用完，请检查账号的用量上限',
+    httpError: (status: number) => `搜索服务返回错误（HTTP ${status}）`,
+    unreachable: '连不上搜索服务，请检查网络和接口地址',
+    timeout: '搜索服务响应超时，请稍后再试',
+    invalidResponse: '搜索服务返回的数据格式异常，请检查接口地址',
   },
   brokenFinish: {
     interrupted:
@@ -50,6 +68,8 @@ export const harness = {
     changed: '新要求正在送达，这次工具调用已取消。请先阅读新要求。',
     noConclusion: '任务结束了，但没有写出结论',
     conclusionMissing: '找不到完整结论，下面是聊天中保存的部分。',
+    quitting: '应用正在退出，无法再启动任务。',
+    stopFailed: '无法确认命令已停止，请检查仍在运行的进程。',
     timedOut: '超时：任务运行太久仍未完成，已中止',
     interrupted: '应用在任务进行中退出了，任务被打断，没有做完',
     outOfSteps: (lastStatus: string | undefined) => `步数用完仍未完成${lastStatus ? `，停在「${lastStatus}」` : ''}`,
@@ -72,6 +92,9 @@ export const harness = {
     topLevel: '最外层',
     invalid: (where: string, reason: string) => `MCP 配置有误（${where}）：${reason}`,
     notJson: (reason: string) => `MCP 配置不是合法的 JSON：${reason}`,
+    workingDirectory: '无法打开 MCP 服务的工作目录，请检查 cwd 和目录权限',
+    multiline: 'Windows 上的 MCP 命令和参数不能换行，请将脚本保存为文件并传入文件路径',
+    disconnected: 'MCP 服务在连接时退出了，请检查启动参数和服务配置',
     commandNotFound: '找不到这个命令：确认已经装好（npx 要先装 Node.js），或者把 command 写成完整路径',
     nameTaken: (name: string) => `已经有叫「${name}」的 MCP 服务了：先在连接器里移除它，或者给新的换个名字`,
     unknownServer: (name: string) => `没有叫「${name}」的 MCP 服务`,

@@ -157,7 +157,9 @@ A badge hangs at the top of each bot's panel: days on the job, number of chats, 
 
 ### Also included
 
-- **Model services**: DeepSeek, OpenAI, Anthropic, Gemini, Qwen, Kimi, Zhipu, Doubao, Grok, MiniMax, SiliconFlow, OpenRouter; Ollama, LM Studio, Bionic and oMLX on your own machine; and any OpenAI-compatible endpoint. To switch models, just tell the bot, for example "use Kimi for background tasks from now on". If the model cannot be reached, that run falls back to the main model.
+- **Customize a bot**. On desktop, right-click a bot in the sidebar and select Customize. You can add instructions for its chats and pick separate models for chat and background tasks. Only you can edit the instructions. They follow the built-in prompt starting with your next chat turn with that bot.
+- **Model services**: DeepSeek, OpenAI, Anthropic, Gemini, Qwen, Kimi, Zhipu, Doubao, Grok, MiniMax, SiliconFlow, OpenRouter; Ollama, LM Studio, Bionic and oMLX on your own machine; and any OpenAI-compatible endpoint. You can also ask a bot to switch models, for example "use Kimi for background tasks from now on". If the model cannot be reached, that run falls back to the main model.
+- In Settings → Model services → **Web search**, choose DeepSeek built-in search or Tavily independently of your main model. To connect Tavily, enter your [Tavily API key](https://app.tavily.com/). For a compatible service, open Custom API address and enter the full search URL. The connection check sends your key to that address and runs one search for “Tavily”, which may incur a charge.
 - **Usage**: every model call records its tokens. The usage page sums the last 30 days by day, bot, source and model, and estimates the cost in CNY or USD.
 - **MCP**: connect local (stdio) and remote (HTTP) MCP servers under Settings · Tools, in the same `mcpServers` format as Claude Desktop. MCP tools are available to background tasks.
 - **Library**: files the bots write and attachments you send live in `library/` in the data directory; the panel's Library tab lists the files each bot wrote.
@@ -170,7 +172,7 @@ A badge hangs at the top of each bot's panel: days on the job, number of chats, 
 
 - The local data directory defaults to `~/.new-bot/data`. It holds the SQLite database `app.db` for chats, bots and flows, plus `library/` for files and `skills/` for installed skills.
 - API keys go only into the system keychain; the interface shows the last 4 characters.
-- The app has no server of its own and collects no usage data. Its only network requests go to the model services you connect, DeepSeek web search, web pages the bots open, MCP servers you connect, and LiteLLM's GitHub repository, once, when the bundled model catalog does not know a model.
+- The app has no server of its own and collects no usage data. Its only network requests go to the model services you connect, your chosen web search provider, web pages the bots open, MCP servers you connect, and LiteLLM's GitHub repository, once, when the bundled model catalog does not know a model.
 
 > [!WARNING]
 > **Background tasks can run commands on your computer.** A task's `run_command` runs shell commands (in the library directory), and the file tools and MCP servers can read and write files outside the library, with the same permissions as you. Connect only model services you trust, and watch what web pages the bots read: a page can hide instructions aimed at the model.

@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest'
+import { AccountInput, TavilyInput, TAVILY_ENDPOINT } from './modelServices'
+
+const account = { id: null, service: 'custom', name: 'Relay', apiKey: 'sk-test' }
+
+it.each([
+  'https://api.example.org/proxy/v1',
+  'http://localhost:11434/v1',
+  'http://127.0.0.1:8000',
+  'http://[::1]:1234/v1',
+])('keeps the host, port and path of %s while trimming whitespace and trailing slashes', (baseURL) => {
+  expect(AccountInput.parse({ ...account, baseURL: `  ${baseURL}/// ` }).baseURL).toBe(baseURL)
+})
+
+it.each([
+  'ftp://example.org',
+  'https:///v1',
+  'http://host:99999',
+  'https://example.org/my api',
+  'https://example.org\\v1',
+  'https://user:password@example.org/v1',
+  'https://example.org/v1?key=secret',
+  'https://example.org/v1#models',
+  'https://example.org/v1?',
+  'https://example.org/v1#',
+])('rejects %s as a base for model requests', (baseURL) => {
+  expect(AccountInput.safeParse({ ...account, baseURL }).success).toBe(false)
+})
+
+it.each(['https://relay.example.net/v2/search/', 'http://127.0.0.1:8077/search', 'http://[::1]:8080/search'])(
+  'keeps the complete Tavily endpoint %s',
+  (endpoint) => {
+    expect(TavilyInput.parse({ endpoint, apiKey: ' test-key ' })).toEqual({ endpoint, apiKey: 'test-key' })
+  },
+)
+
+it('recognizes the official Tavily endpoint with a trailing slash', () => {
+  expect(TavilyInput.parse({ endpoint: TAVILY_ENDPOINT + '/', apiKey: 'test-key' }).endpoint).toBe(TAVILY_ENDPOINT)
+})
+
+it.each([
+  'http://search.example.org/search',
+  'http://localhost.example.org/search',
+  'https://name:password@relay.example.net/search',
+  'https://relay.example.net/search?key=secret',
+  'https://relay.example.net/search#secret',
+  'not an address',
+])('refuses the unsafe Tavily endpoint %s', (endpoint) => {
+  expect(TavilyInput.safeParse({ endpoint, apiKey: 'test-key' }).success).toBe(false)
+})
+
+it('rejects a short key used as a path segment in the Tavily endpoint', () => {
+  const endpoint = 'https://relay.example.net/demo/search'
+  expect(TavilyInput.safeParse({ endpoint, apiKey: 'demo' }).success).toBe(false)
+})

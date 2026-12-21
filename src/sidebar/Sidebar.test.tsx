@@ -218,7 +218,19 @@ describe('bot menu', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((m) => m.textContent),
-    ).toEqual(['改名', '复制 ID', '移至我的 App', '藏起来', '离职…'])
+    ).toEqual(['改名', '复制 ID', '自定义提示词与模型', '移至我的 App', '藏起来', '归档', '离职…'])
+  })
+
+  it('opens Customize for the bot under the pointer, even with the panel closed', async () => {
+    const { user, bridge } = renderDemoApp()
+    await bridge.setCustomPrompt('repo', '只看本周的提交')
+    openMenu(row(/GitHub 数据日报/))
+    await user.click(item('自定义'))
+    const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
+    expect(within(panel).getByRole('button', { name: '自定义' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await within(panel).findByText('只看本周的提交')).toBeInTheDocument()
+    await user.click(row(/小满/))
+    expect(within(panel).queryByText('只看本周的提交')).not.toBeInTheDocument()
   })
 
   it('copies the bot id from 复制 ID and says 已复制 on the tile before the menu closes', async () => {
@@ -295,6 +307,36 @@ describe('bot menu', () => {
     expect(screen.queryByRole('region', { name: '藏起来的 Bot' })).not.toBeInTheDocument()
   })
 
+  it('archives a bot in a collapsed section and unarchives it back into its original section', async () => {
+    const { user } = renderDemoApp()
+    openMenu(row(/健身教练/))
+    await user.click(item('归档'))
+    expect(header('归档')).toHaveAttribute('aria-expanded', 'false')
+    expect(header('归档')).toHaveTextContent('归档 1')
+    expect(screen.queryByRole('button', { name: /健身教练/ })).not.toBeInTheDocument()
+
+    await user.click(header('归档'))
+    openMenu(within(section('归档')).getByRole('button', { name: /健身教练/ }))
+    await user.click(item('取消归档'))
+    expect(within(section('生活')).getByText('健身教练')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '归档' })).not.toBeInTheDocument()
+  })
+
+  it('remembers archived bots across restarts but starts the archive folded even after it was opened', async () => {
+    const { user, bridge, unmount } = renderDemoApp()
+    openMenu(row(/GitHub 数据日报/))
+    await user.click(item('归档'))
+    await user.click(header('归档'))
+    expect(within(section('归档')).getByText('GitHub 数据日报')).toBeInTheDocument()
+    unmount()
+
+    const restarted = renderDemoApp(bridge, (await bridge.getSidebar()) ?? undefined)
+    expect(header('归档')).toHaveAttribute('aria-expanded', 'false')
+    await restarted.user.type(screen.getByRole('searchbox'), 'github')
+    await restarted.user.click(row(/GitHub 数据日报/))
+    expect(screen.getByRole('textbox', { name: '跟 GitHub 数据日报 说点什么' })).toBeInTheDocument()
+  })
+
   it('renames a bot everywhere it is shown', async () => {
     const { user } = renderDemoApp()
     await user.click(row(/健身教练/))
@@ -343,6 +385,8 @@ describe('bot menu', () => {
     await user.keyboard('{ArrowLeft}')
     expect(toggle('置顶')).toHaveFocus()
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+    expect(item('自定义')).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
     expect(item('移至')).toHaveFocus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('menu', { name: '移至' })).toBeInTheDocument()

@@ -4,6 +4,7 @@ import type { AppBridge } from '../shared/bridge'
 import { strings } from '../shared/strings'
 import { checkBackup, exportData, importData, moveData, moveTarget } from './dataDir'
 import type { Handler } from './handlers'
+import type { ChangeData } from './shutdown'
 
 interface Options {
   window: () => BrowserWindow | null
@@ -11,11 +12,11 @@ interface Options {
   dataDir: string
   appDir: string
   store: Store
-  restart: () => void
+  changeData: ChangeData
 }
 
 /** The data dir actions of the settings window. Folders come from native dialogs, never as paths from the renderer. */
-export function createDataDirHandlers({ window, home, dataDir, appDir, store, restart }: Options) {
+export function createDataDirHandlers({ window, home, dataDir, appDir, store, changeData }: Options) {
   const pickFolder = async (title: string, buttonLabel: string) => {
     const options = { title, buttonLabel, properties: ['openDirectory' as const, 'createDirectory' as const] }
     const parent = window()
@@ -36,10 +37,6 @@ export function createDataDirHandlers({ window, home, dataDir, appDir, store, re
     return result.response === 1
   }
 
-  // the restart that has to follow closes the window before a thrown error could reach the settings page
-  const showFailure = (title: string, error: unknown) =>
-    dialog.showErrorBox(title, error instanceof Error ? error.message : String(error))
-
   return {
     getDataDir: () => dataDir,
     openDataDir: async () => {
@@ -57,13 +54,7 @@ export function createDataDirHandlers({ window, home, dataDir, appDir, store, re
         strings().main.dataDialogs.moveButton,
       )
       if (!isConfirmed) return
-      try {
-        moveData(store, home, dataDir, target)
-      } catch (error) {
-        showFailure(strings().main.dataDialogs.moveFailed, error)
-      } finally {
-        restart() // the store is closed either way; the next start opens whichever data dir data-dir.txt names
-      }
+      await changeData(strings().main.dataDialogs.moveFailed, () => moveData(store, home, dataDir, target))
     },
     exportData: async () => {
       const parent = await pickFolder(
@@ -89,13 +80,7 @@ export function createDataDirHandlers({ window, home, dataDir, appDir, store, re
         strings().main.dataDialogs.importButton,
       )
       if (!isConfirmed) return
-      try {
-        importData(store, dataDir, source)
-      } catch (error) {
-        showFailure(strings().main.dataDialogs.importFailed, error)
-      } finally {
-        restart() // the store is closed either way; the next start opens whichever data is in place
-      }
+      await changeData(strings().main.dataDialogs.importFailed, () => importData(store, dataDir, source))
     },
   } satisfies Partial<Record<keyof AppBridge, Handler>>
 }

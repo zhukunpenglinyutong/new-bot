@@ -55,7 +55,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
   const [drafts] = useState(createDrafts)
   const [runs, dispatchRuns] = useReducer(miniAppRuns, EMPTY_RUNS)
   const status = useSyncExternalStore(connection.subscribe, connection.get)
-  useDocumentTheme(PREFERENCES.theme)
+  useDocumentTheme(PREFERENCES)
   const activity = useBotActivities()
   const notices = useIslandNotices()
   const bot = sidebar.bots.find((candidate) => candidate.id === openId)

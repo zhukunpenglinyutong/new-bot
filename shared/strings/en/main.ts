@@ -139,7 +139,9 @@ export const main: Strings['main'] = {
     cannotRead: (file) =>
       `Could not read ${file}. Unlock the keychain and restart the app. If the problem persists, back up the file and move it aside before restarting. The original file is unchanged.`,
     noKeychain: 'The system keychain is unavailable, so the key cannot be saved safely',
-    searchNeedsDeepSeek: "Web search needs an account on DeepSeek's own address",
+    superseded: 'Settings changed during the check. Connect again to apply this change.',
+    searchNeedsDeepSeek: 'DeepSeek search requires an account at the official DeepSeek address',
+    searchNeedsTavily: 'Connect Tavily first',
     invalidInput: 'The input is not valid',
     serviceMismatch: 'The account does not match the provider',
     needKey: 'Enter the API key',

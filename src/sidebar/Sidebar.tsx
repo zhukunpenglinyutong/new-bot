@@ -31,6 +31,7 @@ interface Props {
   thread: (botId: string) => Thread
   onSidebarChange: (update: (state: SidebarState) => SidebarState) => void
   onSelect: (id: string) => void
+  onCustomize: (id: string) => void
   onToggle: () => void
   onLayout: (next: SidebarLayout) => void
   onUsage: () => void
@@ -50,6 +51,7 @@ export function Sidebar({
   thread,
   onSidebarChange,
   onSelect,
+  onCustomize,
   onToggle,
   onLayout,
   onUsage,
@@ -214,6 +216,7 @@ export function Sidebar({
               x={menus.menu.x}
               y={menus.menu.y}
               {...sidebarMenu(sidebar, menus.menu.target, {
+                customize: onCustomize,
                 update: onSidebarChange,
                 setEditing: menus.setEditing,
                 setConfirmation: menus.setConfirmation,

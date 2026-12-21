@@ -79,3 +79,22 @@ it('reports the demo turn to debug mode as it goes, ending once the reply is in'
 
   expect(traces.at(-1)).toMatchObject({ trace: { id: 'ideas', finishReason: 'stop', steps: [{}, {}] } })
 })
+
+it('refreshes the selected bot’s debug context on save, switching models, and clearing before a message is sent', async () => {
+  const bridge = createDemoBridge()
+  const contexts: HarnessEvent[] = []
+  bridge.onEvent((event) => {
+    if (event.kind === 'context') contexts.push(event)
+  })
+  const saved = '用表格比较选项'
+  await bridge.setCustomPrompt('repo', saved)
+  expect(contexts.at(-1)).toMatchObject({
+    botId: 'repo',
+    context: { sections: expect.arrayContaining([{ heading: '自定义提示词', text: saved }]) },
+  })
+  await bridge.setBotModel('repo', 'chat', { accountId: 'deepseek', model: 'deepseek-pro' })
+  expect(contexts.at(-1)).toMatchObject({ botId: 'repo', context: { model: 'deepseek-pro' } })
+  await bridge.setCustomPrompt('repo', '')
+  expect(contexts.at(-1)).toEqual({ kind: 'context', botId: 'repo', context: await bridge.context('repo') })
+  expect(JSON.stringify(contexts.at(-1))).not.toContain(saved)
+})

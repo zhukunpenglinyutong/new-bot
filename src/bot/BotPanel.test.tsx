@@ -36,13 +36,37 @@ const openChiefPanel = async ({ isDebug = true } = {}) => {
   return { user, bridge, panel: screen.getByRole('complementary', { name: 'Bot 详情' }) }
 }
 
-it('shows which models the bot works with, read only, and how to change them', async () => {
-  const { panel } = await openChiefPanel()
+it('keeps Activity about tasks and puts prompt and model controls together before the library', async () => {
+  const { user, panel } = await openChiefPanel()
+  const tabs = within(panel).getByRole('group', { name: '面板内容' })
+  expect(
+    within(tabs)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['近况', 'Bot 核心', '自定义', '资料库'])
+  expect(within(panel).queryByRole('list', { name: '模型' })).not.toBeInTheDocument()
+  await user.click(within(tabs).getByRole('button', { name: '自定义' }))
+  expect(await within(panel).findByText('自定义提示词')).toBeInTheDocument()
   const models = within(panel).getByRole('list', { name: '模型' })
-  expect(within(models).getByText('跟随主模型')).toBeInTheDocument()
+  expect(within(models).getAllByRole('button')).toHaveLength(2)
   expect(within(models).getAllByText('deepseek-flash')).toHaveLength(2)
-  expect(within(models).queryByRole('button')).not.toBeInTheDocument()
-  expect(within(panel).getByText(/想换模型，直接跟它说/)).toBeInTheDocument()
+  await user.click(within(panel).getByRole('button', { name: '在聊天里改' }))
+  expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toHaveTextContent('帮我把聊天模型换成')
+  await user.click(screen.getByRole('button', { name: '后台任务跟随主模型' }))
+  expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toHaveTextContent('后台任务跟随主模型')
+})
+
+it('keeps an unsent draft when offering model examples and never sends it on behalf of the user', async () => {
+  const { user, panel } = await openChiefPanel()
+  const input = () => screen.getByRole('textbox', { name: '跟 小满 说点什么' })
+  await user.type(input(), '写到一半')
+  await user.click(within(panel).getByRole('button', { name: '自定义' }))
+  await user.click(within(panel).getByRole('button', { name: '在聊天里改' }))
+  expect(input()).toHaveTextContent('写到一半')
+  expect(input()).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: '收起示例' }))
+  expect(input()).toHaveTextContent('写到一半')
+  expect(screen.queryByRole('button', { name: '后台任务跟随主模型' })).not.toBeInTheDocument()
 })
 
 it('opens a running task live from the feed, stops it after confirming, and lists it under recent tasks', async () => {

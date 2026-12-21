@@ -48,6 +48,9 @@ jobs:
       - run: npm ci
       - if: runner.os == 'Linux'
         run: npm run check
+      - name: Check Windows shells and CLI process handling
+        if: runner.os == 'Windows'
+        run: npm test -- harness/command.test.ts harness/commandShell.test.ts harness/processTree.test.ts harness/runCodingAgent.test.ts
       # the certificate and Apple ID go only to the macOS job: on Windows electron-builder would also try to sign with CSC_LINK
       - if: runner.os == 'macOS'
         run: npm run dist:mac

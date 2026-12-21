@@ -49,10 +49,10 @@ export function coachOf(view: CoachView): CoachTarget[] {
       return inChat(view, view.taskBot) ?? [send]
     case 'panel':
       return panelSteps(view)
-    case 'theme':
+    case 'usage':
       return [
-        { selector: 'select#theme', tip: words.theme },
-        { selector: `button[aria-label="${strings().sidebar.rail.settings}"]`, tip: words.settings },
+        { selector: 'dialog nav button', text: strings().settings.dialog.pages.usage, tip: words.usage },
+        { selector: `button[aria-label="${strings().sidebar.rail.usage}"]`, tip: words.usage },
       ]
     default:
       return view.task satisfies never

@@ -4,6 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { createCodingAgents } from './codingAgents'
+import { ProcessStopError } from './processTree'
+import * as runner from './runCodingAgent'
 
 vi.mock('./loginShellEnv', () => ({ loginShellEnv: async () => undefined, rereadLoginShellEnv: async () => undefined }))
 
@@ -250,4 +252,19 @@ it('refuses to continue a session another run is still on, and lets it be contin
   controller.abort()
   await expect(first).rejects.toThrow('被中止')
   expect(await run('go on', { sessionId: 's-1' })).toEqual({ text: 'done', sessionId: 's-1' })
+})
+
+it('keeps a session in use until a failed stop is confirmed', async () => {
+  const exited = Promise.withResolvers<void>()
+  const failed = new ProcessStopError(exited.promise)
+  const agent = vi.spyOn(runner, 'runCodingAgent').mockRejectedValueOnce(failed)
+  const sessionId = 's-1'
+  try {
+    await expect(run('stop', { sessionId })).rejects.toBe(failed)
+    await expect(run('go on', { sessionId })).rejects.toThrow('会话 s-1 正在另一个任务里用着')
+  } finally {
+    exited.resolve()
+    agent.mockRestore()
+  }
+  await expect(run('go on', { sessionId })).resolves.toEqual({ text: 'done', sessionId })
 })

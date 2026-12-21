@@ -160,6 +160,19 @@ it('recalls older messages on Up and newer ones on Down without sending them', a
   expect(onSend).not.toHaveBeenCalled()
 })
 
+it('returns from a recalled line on Down even when small text leaves room in the box', async () => {
+  const { user, input } = renderComposer({ history: ['历史消息'] })
+  input.style.lineHeight = '21.6px'
+  input.style.paddingBlock = '6px'
+  input.style.minHeight = '36px'
+  Object.defineProperty(input, 'scrollHeight', { value: 36 })
+  await user.click(input)
+  await user.keyboard('{arrowup}')
+  expect(input).toHaveTextContent('历史消息')
+  await user.keyboard('{arrowdown}')
+  expect(input).toBeEmptyDOMElement()
+})
+
 it('leaves a written draft alone on Up, even with the caret at its beginning', () => {
   const { input, onDraftChange } = renderComposer({ history: ['以前发过的'], initialDraft: '写到一半' })
   document.getSelection()?.collapse(input, 0)

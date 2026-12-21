@@ -7,7 +7,9 @@ import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
 import type { DutyPage } from './bot/DutyDialog'
-import { BotPanel } from './bot/BotPanel'
+import { BotPanel, type PanelTab } from './bot/BotPanel'
+import { CustomTab } from './bot/CustomTab'
+import { createPromptDrafts } from './bot/promptDrafts'
 import { asleepOf } from './asleep'
 import { BotActivityContext, useBotActivities } from './bot/botActivity'
 import { GraduatedContext } from './bot/GraduatedContext'
@@ -15,7 +17,7 @@ import { PanelFrame } from './bot/PanelFrame'
 import { PanelWidth } from './bot/PanelResizer'
 import { usePanelNav } from './bot/usePanelNav'
 import { ChatView } from './chat/ChatView'
-import { createDrafts, fillWith } from './chat/drafts'
+import { createDrafts, fillWith, suggest } from './chat/drafts'
 import { PairingDialog } from './devices/PairingDialog'
 import { coachOf } from './guide/coach'
 import { GuideOverlay } from './guide/GuideOverlay'
@@ -27,7 +29,7 @@ import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
 import { MiniAppHost } from './miniApp/MiniAppHost'
 import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
-import { NavigationContext, type TaskRef } from './NavigationContext'
+import { type MessageFocus, NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Onboarding } from './onboarding/Onboarding'
 import { Preferences } from './preferences'
@@ -65,8 +67,7 @@ import { useWindowFocus } from './ui/useWindowFocus'
 import { useHarness } from './useHarness'
 import { strings } from '../shared/strings'
 
-// any well-formed id is accepted: it may be a bot created in the app; the lookup below falls back when it is gone
-const StoredBotId = BotId.catch(MAIN_BOT_ID)
+const StoredBotId = BotId.catch(MAIN_BOT_ID) // Also accepts bots created by the user.
 const Closed = z.boolean().catch(false)
 
 interface Props {
@@ -85,13 +86,9 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [ability, setAbility] = useState<OpenedAbility | null>(null)
   const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
   const focusNonce = useRef(0)
-  const [focusedMessage, setFocusedMessage] = useState<{
-    botId: string
-    seq: number
-    query?: string
-    nonce: number
-  } | null>(null)
+  const [focusedMessage, setFocusedMessage] = useState<(MessageFocus & { botId: string }) | null>(null)
   const [drafts] = useState(createDrafts)
+  const [promptDrafts] = useState(createPromptDrafts)
   const [sidebar, setSidebar] = useState(() => {
     const now = Date.now()
     return markUnseenAsSeen(withoutExpired(initialSidebar, now), now)
@@ -100,7 +97,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelWidth, setPanelWidth] = usePersistentState('panelWidth', PanelWidth)
   const [preferences, setPreferences] = usePersistentState('preferences', Preferences)
   const [miniAppRunsState, dispatchMiniAppRuns] = useReducer(miniAppRuns, EMPTY_RUNS)
-  const theme = useDocumentTheme(preferences.theme)
+  const theme = useDocumentTheme(preferences)
   const activity = useBotActivities()
   const notices = useIslandNotices()
 
@@ -154,10 +151,18 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     isPaused: onboarding !== null,
     openBot,
     fill,
-    openGeneralSettings: () => settings.open('general'),
-    onAllDone: settings.close,
+    openRepository: bridge.openRepository,
+    isViewingUsage: settings.page === 'usage' && settings.modelServices !== null,
   })
   const isGuidePage = guide.page === 'guide' && bot.id === MAIN_BOT_ID
+  const openChat = (id: string) => {
+    openBot(id)
+    if (id === MAIN_BOT_ID && guide.page === 'guide') guide.changePage('chat')
+  }
+  const changeTab = (tab: PanelTab) => {
+    guide.seeTab(tab)
+    panelNav.changeTab(tab)
+  }
   const mainBot = bots.find((candidate) => candidate.id === MAIN_BOT_ID) ?? bot
   const taskBot = bots.find((candidate) => candidate.id === guide.taskBotId) ?? mainBot
   const coach = guide.active
@@ -189,6 +194,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     .filter(({ id }) => harness.thread(id).progress || harness.thread(id).panel.tasks.some(isUnfinished))
     .map(({ name }) => name)
   const thread = harness.thread(bot.id)
+  const onSuggest = (texts: string[]) => drafts.edit(bot.id, suggest(texts))
   const accent = preferences.accent === 'bot' ? bot.color : undefined
   const answerDuty = (offer: string, isAccepted: boolean, isReviewOn: boolean) =>
     bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
@@ -201,8 +207,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const navigation = {
     openBot,
     openMessage(id: string, seq: number, query?: string) {
-      openBot(id)
-      if (id === MAIN_BOT_ID && guide.page === 'guide') guide.changePage('chat')
+      openChat(id)
       focusNonce.current++
       setFocusedMessage({ botId: id, seq, query, nonce: focusNonce.current })
     },
@@ -235,6 +240,11 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   collapsed={collapsed}
                   width={sidebarWidth}
                   onSelect={openBot}
+                  onCustomize={(id) => {
+                    openChat(id)
+                    setPanelOpen(true)
+                    changeTab('custom')
+                  }}
                   onToggle={() => setCollapsed((isCollapsed) => !isCollapsed)}
                   onUsage={() => settings.open('usage')}
                   onSettings={() => settings.open('model')}
@@ -254,6 +264,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     tabs={guideTabs}
                     onToggle={guide.toggle}
                     onStart={guide.start}
+                    isOpeningRepository={guide.isOpeningRepository}
+                    openRepository={guide.openRepository}
                     onGraduate={guide.graduate}
                   />
                 ) : (
@@ -262,11 +274,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bot={bot}
                     sidebar={sidebar}
                     thread={thread}
-                    focus={
-                      focusedMessage?.botId === bot.id
-                        ? { seq: focusedMessage.seq, query: focusedMessage.query, nonce: focusedMessage.nonce }
-                        : undefined
-                    }
+                    focus={focusedMessage?.botId === bot.id ? focusedMessage : undefined}
                     streamedReplies={harness.streamedReplies}
                     bubbleColor={accent}
                     sendKey={preferences.sendKey}
@@ -325,6 +333,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                   <GraduatedContext value={guide.guide.isGraduated}>
                     <BotPanel
                       key={bot.id}
+                      customTab={<CustomTab {...{ bot, thread, bridge, onSuggest, promptDrafts }} />}
                       bot={bot}
                       thread={thread}
                       accent={accent}
@@ -334,17 +343,12 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                       task={panelNav.task}
                       ability={panelNav.ability}
                       isOkrOn={harness.isOkrOn}
-                      onTab={(tab) => {
-                        guide.seeTab(tab)
-                        panelNav.changeTab(tab)
-                      }}
+                      onTab={changeTab}
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
                       thumbUrl={thumbUrl}
-                      onToggleRoutine={(routineId, isEnabled) =>
-                        harness.setRoutineEnabled(bot.id, routineId, isEnabled)
-                      }
+                      onToggleRoutine={(id, isEnabled) => harness.setRoutineEnabled(bot.id, id, isEnabled)}
                       onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
                       onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
                       onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
@@ -421,7 +425,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               {onboarding && (
                 <Onboarding
                   modelServices={settings.modelServices}
-                  onConnectModel={settings.connectDeepSeek}
+                  bridge={bridge}
+                  onServicesChange={settings.setModelServices}
                   onHire={async (choices) => {
                     setSidebar((state) => renameBot(state, MAIN_BOT_ID, choices.bossName))
                     const hired = await bridge.onboard(choices)
@@ -437,17 +442,18 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <AnimatePresence>
                 {settings.page && settings.modelServices && (
                   <SettingsDialog
-                    initialPage={settings.page}
+                    page={settings.page}
+                    onPage={settings.open}
                     services={settings.modelServices}
                     onServicesChange={settings.setModelServices}
-                    onClose={settings.close}
+                    onClose={() => {
+                      settings.close()
+                      guide.finishUsageVisit()
+                    }}
                     bridge={bridge}
                     bots={bots}
                     preferences={preferences}
-                    onPreferencesChange={(next) => {
-                      if (next.theme !== preferences.theme) guide.complete('theme')
-                      setPreferences(next)
-                    }}
+                    onPreferencesChange={setPreferences}
                     isOkrOn={harness.isOkrOn}
                     onOkrModeChange={harness.saveOkrMode}
                     limits={harness.limits}

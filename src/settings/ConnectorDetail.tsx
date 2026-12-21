@@ -20,6 +20,8 @@ import type { Connectors } from './useConnectors'
 interface Props {
   connectors: Connectors
   connector: Connector
+  token: string
+  onTokenChange: (token: string) => void
   onBack: () => void
   onManage: (key: string) => void
   onDone: (keys: string[]) => void
@@ -29,13 +31,21 @@ interface Props {
 type Busy = { kind: 'working'; text: string } | { kind: 'loggingIn'; text: string }
 
 /** One connector of the directory: what it lets bots do and how it connects, then adding it. */
-export function ConnectorDetail({ connectors, connector, onBack, onManage, onDone, onClose }: Props) {
+export function ConnectorDetail({
+  connectors,
+  connector,
+  token,
+  onTokenChange,
+  onBack,
+  onManage,
+  onDone,
+  onClose,
+}: Props) {
   const words = strings().connectors.detail
   const item = strings().connectors.items[connector.id]
   const program =
     connector.kind === 'mcp' ? undefined : connectors.programs(connector.kind)?.find((one) => one.id === connector.id)
   const how = connector.kind === 'mcp' ? connector.how.kind : program?.kind === 'installed' ? 'installed' : 'missing'
-  const [token, setToken] = useState('')
   const [busy, setBusy] = useState<Busy | null>(null)
   const [error, setError] = useState('')
   const isCancelled = useRef(false)
@@ -153,7 +163,7 @@ export function ConnectorDetail({ connectors, connector, onBack, onManage, onDon
                   type="password"
                   autoComplete="off"
                   value={token}
-                  onChange={(event) => setToken(event.target.value)}
+                  onChange={(event) => onTokenChange(event.target.value)}
                   autoFocus
                 />
                 <Tip>

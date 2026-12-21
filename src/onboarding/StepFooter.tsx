@@ -3,7 +3,7 @@ import { strings } from '../../shared/strings'
 
 interface Props {
   forwardLabel: string
-  onForward: () => void
+  onForward?: () => void
   isForwardDisabled?: boolean
   onBack?: () => void
   tertiaryLabel?: string // a quieter way on, like skipping the step
@@ -21,7 +21,7 @@ export function StepFooter({ forwardLabel, onForward, isForwardDisabled, onBack,
         </button>
       )}
       <button
-        type="button"
+        type={onForward ? 'button' : 'submit'}
         onClick={onForward}
         disabled={isForwardDisabled}
         className="h-10 min-w-[116px] rounded-full bg-ink px-[22px] text-md font-semibold text-canvas disabled:opacity-30"

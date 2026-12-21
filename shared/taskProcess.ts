@@ -9,6 +9,7 @@ export const TaskStep = z.discriminatedUnion('kind', [
     kind: z.literal('tool'),
     at: z.number(),
     tool: z.string(),
+    toolCallId: z.string().optional(),
     target: z.string().nullable(),
     endedAt: z.number().nullable(),
     error: z.string().nullable(),

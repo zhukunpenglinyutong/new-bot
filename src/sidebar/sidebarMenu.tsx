@@ -10,6 +10,7 @@ import {
   dismissBot,
   moveSection,
   moveToSection,
+  setArchived,
   setHidden,
   setUnread,
   togglePin,
@@ -18,6 +19,7 @@ import type { Confirmation, Editing, MenuTarget } from './useSidebarMenus'
 import { strings } from '../../shared/strings'
 
 interface Actions {
+  customize: (id: string) => void
   update: (change: (state: SidebarState) => SidebarState) => void
   setEditing: (editing: Editing) => void
   setConfirmation: (confirmation: Confirmation) => void
@@ -60,18 +62,19 @@ function botMenu(
   sidebar: SidebarState,
   bot: Bot,
   canRename: boolean,
-  { update, setEditing, setConfirmation }: Actions,
+  { update, setEditing, setConfirmation, customize }: Actions,
 ): Omit<Menu, 'label'> {
   const words = strings().sidebar.menu
   const id = bot.id
   const isPinned = sidebar.pinned.includes(id)
   const isHidden = sidebar.hidden.includes(id)
+  const isArchived = sidebar.archived.includes(id)
   const isUnread = id in sidebar.unread
   const current = sidebar.placement[id] ?? null
   const currentName = sidebar.sections.find((section) => section.id === current)?.name ?? strings().common.ungrouped
   const moveTo = (sectionId: string | null, name: string): MenuEntry => ({
     label: name,
-    icon: sectionId === current ? 'check' : 'folder',
+    icon: !isArchived && sectionId === current ? 'check' : 'folder',
     onSelect: () => update((state) => moveToSection(state, id, sectionId)),
   })
   // the main bot cannot leave; since it always exists, the chat always has a bot to show
@@ -105,7 +108,7 @@ function botMenu(
         label: words.pin,
         icon: 'pin',
         checked: isPinned,
-        disabled: isHidden,
+        disabled: isHidden || isArchived,
         onSelect: () => update((state) => togglePin(state, id)),
       },
       {
@@ -124,9 +127,15 @@ function botMenu(
     ],
     items: [
       {
+        label: strings().bot.panel.tabs.custom,
+        icon: 'sliders',
+        detail: words.customizeDetail,
+        onSelect: () => customize(id),
+      },
+      {
         label: words.moveTo,
         icon: 'folder',
-        detail: currentName,
+        detail: isArchived ? strings().sidebar.sections.archived : currentName,
         submenu: [
           ...sidebar.sections.map((section) => moveTo(section.id, section.name)),
           moveTo(null, strings().common.ungrouped),
@@ -153,6 +162,12 @@ function botMenu(
             icon: 'eyeOff',
             onSelect: () => update((state) => setHidden(state, id, true)),
           },
+      {
+        label: isArchived ? words.unarchive : words.archive,
+        icon: isArchived ? 'back' : 'archive',
+        detail: isArchived ? currentName : undefined,
+        onSelect: () => update((state) => setArchived(state, id, !isArchived)),
+      },
       ...leaving,
     ],
   }

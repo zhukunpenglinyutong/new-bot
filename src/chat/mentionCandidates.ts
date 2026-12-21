@@ -1,5 +1,6 @@
 import type { Bot } from '../../shared/bot'
 import type { SidebarState } from '../../shared/sidebar'
+import { strings } from '../../shared/strings'
 import { inSidebarOrder } from '../sidebarView'
 import { isItem, type MenuEntry } from '../ui/ContextMenu'
 import type { IconName } from '../ui/Icon'
@@ -31,7 +32,9 @@ export function mentionCandidates(sidebar: SidebarState, selfId: string, query: 
     .map((bot) => ({
       kind: 'bot',
       bot,
-      group: sidebar.sections.find((section) => section.id === sidebar.placement[bot.id])?.name,
+      group: sidebar.archived.includes(bot.id)
+        ? strings().sidebar.sections.archived
+        : sidebar.sections.find((section) => section.id === sidebar.placement[bot.id])?.name,
     }))
 }
 

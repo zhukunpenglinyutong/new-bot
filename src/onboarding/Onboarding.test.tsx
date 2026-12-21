@@ -3,12 +3,20 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { type Bot, secretary } from '../../shared/bot'
 import type { OnboardingChoices } from '../../shared/bridge'
-import type { ModelServicesView } from '../../shared/modelServices'
+import { DEEPSEEK_MODEL, type ModelServicesView, SERVICES } from '../../shared/modelServices'
 import { Onboarding } from './Onboarding'
 
 afterEach(cleanup)
 
-const noAccounts: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
+const noAccounts: ModelServicesView = { accounts: [], chat: null, searchProvider: null, tavily: null }
+const connected: ModelServicesView = {
+  accounts: [
+    { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: SERVICES.deepseek.baseURL, keyHint: '••••1234' },
+  ],
+  chat: { accountId: 'deepseek', model: DEEPSEEK_MODEL },
+  searchProvider: 'deepseek',
+  tavily: null,
+}
 const hired = (choices: OnboardingChoices): Bot[] => [
   secretary(),
   ...choices.hires.map(({ duty: _duty, ...look }, index) => ({ ...look, id: `hired-${index}` })),
@@ -17,13 +25,21 @@ const hired = (choices: OnboardingChoices): Bot[] => [
 function renderOnboarding(overrides: Partial<Parameters<typeof Onboarding>[0]> = {}) {
   const props = {
     modelServices: noAccounts,
-    onConnectModel: vi.fn(async (_apiKey: string) => {}),
+    bridge: {
+      saveAccount: vi.fn(async () => connected),
+      listModels: vi.fn(async () => [DEEPSEEK_MODEL]),
+      setChatModel: vi.fn(async () => connected),
+    },
+    onServicesChange: vi.fn(),
     onHire: vi.fn(async (choices: OnboardingChoices) => hired(choices)),
     onDone: vi.fn(),
     theme: 'light' as const,
     onThemeChange: vi.fn(),
   }
-  render(<Onboarding {...props} {...overrides} />)
+  const { rerender } = render(<Onboarding {...props} {...overrides} />)
+  props.onServicesChange.mockImplementation((modelServices: ModelServicesView) => {
+    rerender(<Onboarding {...props} {...overrides} modelServices={modelServices} />)
+  })
   return { props, user: userEvent.setup() }
 }
 
@@ -78,10 +94,8 @@ it('lets go of the picked identity when it is clicked again', async () => {
 })
 
 it('stays on the step with the reason when the key does not connect', async () => {
-  const onConnectModel = vi.fn(async () => {
-    throw new Error('Error invoking remote method: Error: Key 不对（401）')
-  })
-  const { user } = renderOnboarding({ onConnectModel })
+  const { props, user } = renderOnboarding()
+  props.bridge.saveAccount.mockRejectedValue(new Error('Error invoking remote method: Error: Key 不对（401）'))
   await user.click(await screen.findByRole('button', { name: '确定' }))
   await user.click(await screen.findByRole('button', { name: '确定' }))
   await next(user)
@@ -98,8 +112,13 @@ it('connects DeepSeek with the key typed and then lets the boss go on', async ()
   await next(user)
   await user.click(await screen.findByRole('button', { name: '跳过介绍' }))
   await user.type(await screen.findByLabelText('API Key'), 'sk-right{enter}')
-  expect(props.onConnectModel).toHaveBeenCalledWith('sk-right')
-  expect(await screen.findByRole('button', { name: '下一步' })).toBeInTheDocument()
+  expect(props.bridge.saveAccount).toHaveBeenCalledWith(
+    { id: null, service: 'deepseek', name: '', baseURL: SERVICES.deepseek.baseURL, apiKey: 'sk-right' },
+    'chat',
+  )
+  expect(props.onServicesChange).toHaveBeenCalledWith(connected)
+  await next(user)
+  expect(await screen.findByRole('heading', { name: '你是做什么的？' })).toBeInTheDocument()
 })
 
 it('goes back to the identities with the reason when hiring fails', async () => {

@@ -12,6 +12,7 @@ export const INITIAL_SIDEBAR: SidebarState = {
   placement: {},
   pinned: [MAIN_BOT_ID],
   hidden: [],
+  archived: [],
   unread: {},
   seenAt: {},
   ungroupedCollapsed: false,
@@ -31,7 +32,11 @@ export const togglePin = (state: SidebarState, id: string): SidebarState => ({
 /** `null` moves the bot back to 其他. */
 export function moveToSection(state: SidebarState, id: string, sectionId: string | null): SidebarState {
   const { [id]: _previous, ...placement } = state.placement
-  return { ...state, placement: sectionId === null ? placement : { ...placement, [id]: sectionId } }
+  return {
+    ...state,
+    archived: state.archived.filter((botId) => botId !== id),
+    placement: sectionId === null ? placement : { ...placement, [id]: sectionId },
+  }
 }
 
 /** New section appended after the others, with the bot moved into it. */
@@ -101,6 +106,14 @@ export const setHidden = (state: SidebarState, id: string, on: boolean): Sidebar
   ...state,
   hidden: toggleIn(state.hidden, id, on),
   pinned: on ? state.pinned.filter((x) => x !== id) : state.pinned,
+  archived: on ? state.archived.filter((x) => x !== id) : state.archived,
+})
+
+export const setArchived = (state: SidebarState, id: string, isArchived: boolean): SidebarState => ({
+  ...state,
+  archived: toggleIn(state.archived, id, isArchived),
+  pinned: isArchived ? state.pinned.filter((x) => x !== id) : state.pinned,
+  hidden: isArchived ? state.hidden.filter((x) => x !== id) : state.hidden,
 })
 
 export function renameBot(state: SidebarState, id: string, name: string): SidebarState {
@@ -163,6 +176,7 @@ export function dismissBot(state: SidebarState, id: string, at: number): Sidebar
     placement,
     pinned: drop(state.pinned),
     hidden: drop(state.hidden),
+    archived: drop(state.archived),
     unread,
     seenAt,
     dismissed: [...state.dismissed, { bot, sectionId, at }],

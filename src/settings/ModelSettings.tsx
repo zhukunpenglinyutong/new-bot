@@ -7,21 +7,32 @@ import {
   canSearch,
   type ModelChoice,
   type ModelServicesView,
+  type SearchProvider,
 } from '../../shared/modelServices'
 import { ipcErrorMessage, settle } from '../ipcErrorMessage'
 import type { MenuEntry } from '../ui/ContextMenu'
 import { Icon } from '../ui/Icon'
 import { useFlash } from '../ui/useFlash'
-import { AccountDialog, type AccountStep } from './AccountDialog'
+import { AccountDialog, type AccountDrafts, type AccountStep } from './AccountDialog'
 import { ServiceLogo } from './ModelLogo'
 import { type ModelList, modelMenu } from './modelMenu'
 import { PickerButton } from './PickerButton'
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsSection'
+import { TavilyDialog, type TavilyDraft } from './TavilyDialog'
 import { usesOf } from './usesOf'
 import { strings } from '../../shared/strings'
 
 interface Props {
-  bridge: Pick<AppBridge, 'listModels' | 'setChatModel' | 'setSearchAccount' | 'saveAccount' | 'removeAccount'>
+  bridge: Pick<
+    AppBridge,
+    | 'listModels'
+    | 'setChatModel'
+    | 'setSearchProvider'
+    | 'saveTavily'
+    | 'removeTavily'
+    | 'saveAccount'
+    | 'removeAccount'
+  >
   services: ModelServicesView
   onServicesChange: (services: ModelServicesView) => void
 }
@@ -33,10 +44,12 @@ const CONNECT_DEEPSEEK: AccountStep = { kind: 'form', service: 'deepseek', accou
 /** The 模型服务 page: the main model and what web search uses, then the accounts they can use. Every change applies at once. */
 export function ModelSettings({ bridge, services, onServicesChange }: Props) {
   const words = strings().models.page
-  // with nothing connected there is nothing to pick from, so it opens on connecting DeepSeek
   const [editing, setEditing] = useState<{ start: AccountStep; use: AccountUse | null } | null>(
-    services.accounts.length === 0 ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
+    services.accounts.length === 0 && !services.tavily ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
   )
+  const [isManagingTavily, setIsManagingTavily] = useState(false)
+  const [accountDrafts, setAccountDrafts] = useState<AccountDrafts>({})
+  const [tavilyDraft, setTavilyDraft] = useState<TavilyDraft>()
   const [said, say] = useFlash<{ use: AccountUse; text: string }>()
   const [failure, setFailure] = useState<{ use: AccountUse; message: string } | null>(null)
   const [lists, setLists] = useState<Record<string, ModelList>>({})
@@ -59,7 +72,7 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
 
   const chatAccount = services.accounts.find((account) => account.id === services.chat?.accountId)
   const deepseek = services.accounts.find((account) => account.service === 'deepseek')
-  const searchAccount = services.accounts.find((account) => account.id === services.searchAccountId)
+  const { searchProvider, tavily } = services
 
   const readLists = () => {
     setLists({})
@@ -76,35 +89,30 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
     'separator',
     { label: words.addProvider, icon: 'plus', onSelect: () => addFor('chat') },
   ]
-  const searchItems = (): MenuEntry[] => {
-    if (!deepseek)
-      return [
-        {
-          label: words.connectDeepSeek,
-          icon: 'plus',
-          onSelect: () => setEditing({ start: CONNECT_DEEPSEEK, use: 'search' }),
-        },
-      ]
-    if (!canSearch(deepseek))
-      return [
-        {
-          label: words.searchNeedsOfficial,
-          disabled: true,
-        },
-      ]
-    return [
-      {
-        label: words.deepSeekSearch,
-        checked: searchAccount !== undefined,
-        onSelect: () => change('search', () => bridge.setSearchAccount(deepseek.id), words.turnedOn),
-      },
-      {
-        label: words.turnOffSearch,
-        checked: searchAccount === undefined,
-        onSelect: () => change('search', () => bridge.setSearchAccount(null), words.turnedOff),
-      },
-    ]
-  }
+  const pickSearch = (provider: SearchProvider | null) =>
+    change('search', () => bridge.setSearchProvider(provider), provider ? words.saved : words.turnedOff)
+  const isDeepSeekUnavailable = deepseek !== undefined && !canSearch(deepseek)
+  const searchItems: MenuEntry[] = [
+    {
+      label: isDeepSeekUnavailable ? words.searchNeedsOfficial : words.deepSeekSearch,
+      checked: searchProvider === 'deepseek',
+      disabled: isDeepSeekUnavailable,
+      detail: deepseek ? undefined : words.connectSearch,
+      onSelect: () => (deepseek ? pickSearch('deepseek') : setEditing({ start: CONNECT_DEEPSEEK, use: 'search' })),
+    },
+    {
+      label: strings().models.tavily.name,
+      checked: searchProvider === 'tavily',
+      detail: tavily ? undefined : words.connectSearch,
+      onSelect: () => (tavily ? pickSearch('tavily') : setIsManagingTavily(true)),
+    },
+    {
+      label: words.turnOffSearch,
+      checked: searchProvider === null,
+      onSelect: () => pickSearch(null),
+    },
+  ]
+  if (tavily) searchItems.push('separator', { label: words.manageTavily, onSelect: () => setIsManagingTavily(true) })
 
   return (
     <SettingsPage title={words.title} intro={words.intro}>
@@ -122,10 +130,15 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
           </PickerButton>
         </SettingsRow>
         <SettingsRow label={words.search} hint={hintOf('search', words.searchHint)}>
-          <PickerButton menuLabel={words.search} items={searchItems()}>
-            {searchAccount ? (
+          <PickerButton menuLabel={words.search} items={searchItems}>
+            {searchProvider === 'tavily' ? (
               <>
-                <ServiceLogo service={searchAccount.service} name={searchAccount.name} size={20} />
+                <Icon name="search" size={18} />
+                <span>{strings().models.tavily.name}</span>
+              </>
+            ) : searchProvider === 'deepseek' && deepseek ? (
+              <>
+                <ServiceLogo service={deepseek.service} name={deepseek.name} size={20} />
                 <span className="truncate">{words.deepSeekSearch}</span>
               </>
             ) : (
@@ -140,7 +153,7 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
           <AccountRow
             key={account.id}
             account={account}
-            usedFor={usesOf(services, account.id)}
+            usedFor={usesOf(services, account)}
             onOpen={() =>
               setEditing({
                 start: { kind: 'form', service: account.service, account, isFromList: false },
@@ -171,14 +184,35 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
           <AccountDialog
             start={editing.start}
             use={editing.use}
+            drafts={accountDrafts}
+            onDraftsChange={setAccountDrafts}
             services={services}
             bridge={bridge}
             onDone={(next) => {
               onServicesChange(next)
               setEditing(null)
+              setFailure(null)
               if (editing.use) say({ use: editing.use, text: connectedText(editing.use, services, next) })
             }}
             onClose={() => setEditing(null)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isManagingTavily && (
+          <TavilyDialog
+            bridge={bridge}
+            tavily={tavily}
+            draft={tavilyDraft}
+            onDraftChange={setTavilyDraft}
+            isActive={searchProvider === 'tavily'}
+            onDone={(next) => {
+              onServicesChange(next)
+              setIsManagingTavily(false)
+              setFailure(null)
+              say({ use: 'search', text: !next.tavily ? words.disconnected : tavily ? words.saved : words.turnedOn })
+            }}
+            onClose={() => setIsManagingTavily(false)}
           />
         )}
       </AnimatePresence>
@@ -216,7 +250,7 @@ function AccountRow({ account, usedFor, onOpen }: { account: AccountView; usedFo
 /** What the row an account was connected from says afterwards: what it now uses, or what is left to do. */
 function connectedText(use: AccountUse, before: ModelServicesView, after: ModelServicesView): string {
   const words = strings().models.page
-  if (use === 'search') return after.searchAccountId ? words.turnedOn : words.connected
+  if (use === 'search') return after.searchProvider === 'deepseek' ? words.turnedOn : words.connected
   const isSwitched = after.chat?.accountId !== before.chat?.accountId || after.chat?.model !== before.chat?.model
   if (after.chat && isSwitched) return words.switchedTo(after.chat.model)
   return words.pickModel

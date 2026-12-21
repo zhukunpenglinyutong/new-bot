@@ -2,6 +2,20 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.1': {
+      title: 'Bot settings, archives and Tavily',
+      others: [
+        'During setup, change the Base URL on the Connect a model screen to use an OpenAI-compatible service and choose your main model. Changing the URL clears any API key you just typed',
+        'Check your usage replaces the theme step in the guide. If you already completed that step, you keep your progress. Starring New Bot on GitHub is optional and doesn’t affect graduation',
+        'Open Settings → Community & feedback to follow us on WeChat or report and track issues on GitHub',
+        'If you press Esc or click outside a dialog while setting up a model account, Tavily or a connector, reopen the same form on that settings page to pick up where you left off',
+        'When you drag to select text in a dialog, releasing the mouse outside it keeps the dialog open',
+        'A task shows Stopped once the commands and coding agents it started have exited. If the app can’t confirm they’ve stopped, it asks you to check for running processes',
+        'On Windows, background tasks use Git Bash for commands when available and fall back to cmd. Fixed split version histories for the same library file and clarified why local MCP connections fail',
+        'Fixed an issue that caused background tasks to fail at startup when some models rejected the format of tool parameters',
+        'If you replace an API key and the new key can’t access your main model, the app clears that selection',
+      ],
+    },
     '1.0.0': {
       title: 'New Bot’s first stable release',
       others: [
@@ -102,6 +116,26 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    botCustomization: {
+      title: 'Custom prompts and models',
+      text: 'Right-click a bot in the desktop sidebar and choose Customize. Try “When comparing options, recommend one first, then explain why.” Your prompt applies only to chat, starting with the next reply. You can also pick separate models for chat and background tasks or switch either back to the main model.',
+      alt: 'The custom prompt asks for a recommendation followed by a table of costs, time and risks. Chat uses deepseek-flash and background tasks use deepseek-pro',
+    },
+    archive: {
+      title: 'Archive bots you use less often',
+      text: 'Right-click a bot on your computer and choose Archive. The Archive section starts collapsed on desktop and mobile. You can still chat with the bot and search past messages, and its routines keep running. Choose Unarchive to return the bot to its original section, or to Other if that section is gone.',
+      alt: 'Archive is highlighted in the Fitness coach menu. The expanded Archive section contains Content and Idea box',
+    },
+    tavily: {
+      title: 'Search the web with Tavily',
+      text: 'In Settings → Model services → Web search, choose Tavily, use DeepSeek built-in search or turn search off without changing your main model. Tavily needs its own API key. For a compatible service, open Custom API address and enter the full search URL. The app sends your key to that custom URL and runs one test search, which may incur a charge.',
+      alt: 'The Web search menu shows DeepSeek built-in search selected, with options to connect Tavily or turn off web search',
+    },
+    fontSize: {
+      title: 'Change the text size in chats and menus',
+      text: 'Under Settings → General → Appearance, choose Small, Default, Large or Extra large. The change applies immediately to chats and the rest of the app on this computer. Phones and tablets keep the default size.',
+      alt: 'In General settings, Font size is set to Large under Appearance',
+    },
     taskAmendment: {
       title: 'Update a task while it runs',
       text: 'Open a task on your computer and choose “Update” to add instructions like “Just list the risks and leave the code alone for now.” The bot reads them at the next step. Commands already running will continue.',

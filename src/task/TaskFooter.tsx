@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { isUnfinished, TASK_AMENDMENT_MAX_CHARS, type TaskView } from '../../shared/bridge'
+import { canControlTask, TASK_AMENDMENT_MAX_CHARS, type TaskView } from '../../shared/bridge'
 import { useTasks } from '../TasksContext'
 import { AmendTaskButton } from './AmendTaskButton'
 import { strings } from '../../shared/strings'
@@ -39,7 +39,7 @@ export function TaskFooter({ botId, task, phase, name, isConfirming, onConfirmin
       </Bar>
     )
   if (draft) {
-    const isEnded = !isUnfinished(task)
+    const isEnded = !canControlTask(task)
     const isStale = draft.revision !== revision
     return (
       <footer className="shrink-0 space-y-2 border-t border-line px-4 py-3">

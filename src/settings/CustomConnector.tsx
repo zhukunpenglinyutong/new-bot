@@ -10,26 +10,38 @@ import { SheetFooter } from './SheetFooter'
 import { SheetHeader } from './SheetHeader'
 import type { Connectors } from './useConnectors'
 
+export interface CustomDraft {
+  mode: CustomMode
+  fields: CustomFields
+}
+
 interface Props {
   connectors: Connectors
+  draft: CustomDraft | undefined
+  onDraftChange: (draft: CustomDraft) => void
   onDone: (keys: string[]) => void
   onClose: () => void
 }
 
 const EXAMPLE = '{\n  "mcpServers": {\n    "my-crm": { "url": "https://example.com/mcp" }\n  }\n}'
-const EMPTY: CustomFields = { name: '', url: '', header: '', command: '', env: '', config: '' }
+const EMPTY: CustomDraft = { mode: 'json', fields: { name: '', url: '', header: '', command: '', env: '', config: '' } }
 
 /** Adding an MCP server the directory does not have: by its URL, the command that starts it, or a pasted config. */
-export function CustomConnector({ connectors, onDone, onClose }: Props) {
+export function CustomConnector({ connectors, draft = EMPTY, onDraftChange, onDone, onClose }: Props) {
   const words = strings().connectors.custom
-  const [mode, setMode] = useState<CustomMode>('json')
-  const [fields, setFields] = useState(EMPTY)
+  const { mode, fields } = draft
+  const [restored] = useState(fields)
   const [busy, setBusy] = useState<{ text: string; isLoggingIn: boolean } | null>(null)
   const [error, setError] = useState('')
   const isCancelled = useRef(false)
   const field = (key: keyof CustomFields) => ({
     value: fields[key],
-    onChange: (event: { target: { value: string } }) => setFields({ ...fields, [key]: event.target.value }),
+    onChange: (event: { target: { value: string } }) => {
+      const next = { ...fields, [key]: event.target.value }
+      if (key === 'url' && fields.header === restored.header) next.header = ''
+      if (key === 'command' && fields.env === restored.env) next.env = ''
+      onDraftChange({ mode, fields: next })
+    },
   })
 
   const submit = async (event: FormEvent) => {
@@ -58,7 +70,7 @@ export function CustomConnector({ connectors, onDone, onClose }: Props) {
           label={words.modes}
           value={mode}
           onChange={(next) => {
-            setMode(next)
+            onDraftChange({ mode: next, fields })
             setError('')
           }}
           options={[

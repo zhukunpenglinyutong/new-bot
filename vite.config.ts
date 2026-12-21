@@ -8,5 +8,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Vite scans every .html for deps by default; design/ mockups import from a CDN importmap it cannot resolve
   optimizeDeps: { entries: ['index.html'] },
-  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] },
+  test: { globalSetup: ['./scripts/buildWindowsJob.ts'], environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] },
 })

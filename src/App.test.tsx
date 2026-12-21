@@ -5,6 +5,7 @@ import { MAIN_BOT, secretary } from '../shared/bot'
 import { type HarnessEvent, type McpConfigView, type AppBridge, type TaskView } from '../shared/bridge'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { ModelServicesView } from '../shared/modelServices'
+import { TIMEZONE } from '../shared/timezone'
 import type { UsageView } from '../shared/usage'
 import { App } from './App'
 import { DEMO_SIDEBAR } from './demo/demoData'
@@ -150,9 +151,10 @@ const CONNECTED: ModelServicesView = {
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', keyHint: '••••7890' },
   ],
   chat: { accountId: 'deepseek', model: 'deepseek-flash' },
-  searchAccountId: 'deepseek',
+  searchProvider: 'deepseek',
+  tavily: null,
 }
-const NOTHING_CONNECTED: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
+const NOTHING_CONNECTED: ModelServicesView = { accounts: [], chat: null, searchProvider: null, tavily: null }
 const NO_MODELS = { main: null, chat: null, tasks: null }
 
 function fakeBridge(hasModel = true): AppBridge {
@@ -216,6 +218,7 @@ function fakeBridge(hasModel = true): AppBridge {
     needsOnboarding: vi.fn(async () => false),
     saveSidebar: vi.fn(async () => []),
     deleteBot: vi.fn(async () => {}),
+    openRepository: vi.fn(async () => {}),
     getDataDir: vi.fn(async () => '/Users/me/.new-bot/data'),
     openDataDir: vi.fn(async () => {}),
     moveDataDir: vi.fn(async () => {}),
@@ -237,12 +240,17 @@ function fakeBridge(hasModel = true): AppBridge {
     changeBackupPassword: vi.fn(async () => {}),
     backupSnapshots: vi.fn(async () => []),
     restoreBackup: vi.fn(async () => {}),
+    getCustomPrompt: vi.fn(async () => ''),
+    setCustomPrompt: vi.fn(async () => {}),
+    setBotModel: vi.fn(async () => {}),
     getModelServices: vi.fn(async () => (hasModel ? CONNECTED : NOTHING_CONNECTED)),
     listModels: vi.fn(async () => ['deepseek-flash', 'deepseek-pro']),
     saveAccount: vi.fn(async () => CONNECTED),
     removeAccount: vi.fn(async () => NOTHING_CONNECTED),
     setChatModel: vi.fn(async () => CONNECTED),
-    setSearchAccount: vi.fn(async () => CONNECTED),
+    setSearchProvider: vi.fn(async () => CONNECTED),
+    saveTavily: vi.fn(async () => CONNECTED),
+    removeTavily: vi.fn(async () => CONNECTED),
     getCodingAgents: vi.fn(async () => []),
     setCodingAgentAdded: vi.fn(async () => []),
     getCliTools: vi.fn(async () => []),
@@ -454,6 +462,29 @@ describe('App on a scripted bridge', () => {
     expect(screen.queryByLabelText('未读')).not.toBeInTheDocument()
   })
 
+  it('keeps an unfinished prompt with its bot across notification clicks until discarded', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const editPrompt = async (name: string) =>
+      user.click(await screen.findByRole('button', { name: `编辑${name}的自定义提示词` }))
+    const field = () => screen.getByRole('textbox', { name: '自定义提示词' })
+    await user.click(screen.getByRole('button', { name: '展开面板' }))
+    await user.click(screen.getByRole('button', { name: '自定义' }))
+    await editPrompt('小满')
+    await user.type(field(), '先列出结论')
+    await emit({ kind: 'open-bot', botId: 'secretary' })
+    await editPrompt('秘书Bot')
+    expect(field()).toHaveValue('')
+    await emit({ kind: 'open-bot', botId: 'chief' })
+    await editPrompt('小满')
+    expect(field()).toHaveValue('先列出结论')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+    await user.click(screen.getByRole('button', { name: '放弃修改' }))
+    await editPrompt('小满')
+    expect(field()).toHaveValue('')
+    expect(bridge.setCustomPrompt).not.toHaveBeenCalled()
+  })
+
   it('counts a reply from the open bot as unread while the window is in the background, until it comes back', async () => {
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
     renderApp()
@@ -488,6 +519,46 @@ describe('App on a scripted bridge', () => {
     expect(screen.queryByLabelText('API Key')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a chat authentication error', { kind: 'error', code: 'no-key', botId: 'chief', message: '401' }],
+    ['the app menu', { kind: 'open-settings' }],
+    ['a backup notification', { kind: 'open-settings', page: 'data' }],
+  ] as const)('keeps an MCP draft open when %s requests settings', async (_source, event) => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(await screen.findByRole('button', { name: '连接器' }))
+    await user.click(await screen.findByRole('button', { name: '添加 MCP' }))
+    const label = 'MCP 服务给的 JSON'
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '{"mcpServers":' } })
+    await emit(event)
+    expect(screen.getByLabelText(label)).toHaveValue('{"mcpServers":')
+  })
+
+  it('opens the data page from a backup notification when settings are closed', async () => {
+    renderApp()
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(await screen.findByRole('heading', { name: '数据' })).toBeInTheDocument()
+  })
+
+  it('opens the data page from a backup notification while browsing general settings', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(await screen.findByRole('button', { name: '通用' }))
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(screen.getByRole('heading', { name: '数据' })).toBeInTheDocument()
+  })
+
+  it('keeps a new model key in the form when a backup notification is clicked', async () => {
+    bridge = fakeBridge(false)
+    const user = userEvent.setup()
+    renderApp()
+    await user.type(await screen.findByLabelText('API Key'), 'unfinished')
+    await emit({ kind: 'open-settings', page: 'data' })
+    expect(screen.getByLabelText('API Key')).toHaveValue('unfinished')
+  })
+
   it('switches the theme from the general page and remembers it', async () => {
     const user = userEvent.setup()
     renderApp()
@@ -500,6 +571,21 @@ describe('App on a scripted bridge', () => {
     document.documentElement.removeAttribute('data-theme')
     renderApp()
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+  })
+
+  it('applies the font size immediately and restores it on reload', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '通用' }))
+    const size = screen.getByRole('combobox', { name: '字体大小' })
+    expect(size).toHaveDisplayValue('默认')
+    await user.selectOptions(size, '特大')
+    expect(document.documentElement).toHaveAttribute('data-font-size', 'extra-large')
+    cleanup()
+    document.documentElement.removeAttribute('data-font-size')
+    renderApp()
+    expect(document.documentElement).toHaveAttribute('data-font-size', 'extra-large')
   })
 
   it('continues following the system after a reload until a fixed theme is chosen', async ({ onTestFinished }) => {
@@ -565,6 +651,31 @@ describe('App on a scripted bridge', () => {
     expect(await screen.findByText('/Users/me/.new-bot/data')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '导出…' }))
     expect(await screen.findByText('已导出到 /Users/me/Desktop/New Bot 备份 2026-11-18 2305')).toBeInTheDocument()
+  })
+
+  it('enlarges the WeChat QR code and returns to the community page when closed', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '社区与反馈' }))
+    const code = screen.getByRole('img', { name: '微信公众号二维码' })
+    await user.click(screen.getByRole('button', { name: '放大二维码' }))
+    const preview = await screen.findByRole('dialog', { name: '用微信扫一扫' })
+    const enlarged = within(preview).getByRole('img', { name: '微信公众号二维码' })
+    expect(enlarged).toHaveAttribute('src', code.getAttribute('src'))
+    await user.click(within(preview).getByRole('button', { name: '关闭' }))
+    expect(preview).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '社区与反馈' })).toBeInTheDocument()
+  })
+
+  it('opens GitHub Issues in a new window from the community page', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '社区与反馈' }))
+    const feedback = screen.getByRole('link', { name: '前往反馈' })
+    expect(feedback).toHaveAttribute('href', 'https://github.com/zhukunpenglinyutong/new-bot/issues')
+    expect(feedback).toHaveAttribute('target', '_blank')
   })
 
   it('opens the release notes from the version at the bottom of the settings', async () => {
@@ -1979,11 +2090,109 @@ describe('新手指引', () => {
     const { user } = renderDemoApp()
     await user.click(screen.getByRole('button', { name: '展开面板' }))
     const tabs = screen.getByRole('group', { name: '面板内容' })
-    for (const name of ['Bot 核心', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
+    for (const name of ['Bot 核心', '自定义', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
     expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
   })
 
-  it('leaves the main bot with its chat alone once the user graduates', async () => {
+  it('waits for settings to close before showing one graduation card when a routine arrives during usage', async () => {
+    const done = ['hello', 'island', 'hire', 'section', 'panel']
+    localStorage.setItem('app:guide', JSON.stringify({ done }))
+    const { user } = renderDemoApp(bridge)
+    await user.click(screen.getByRole('button', { name: '用量' }))
+    const usage = await screen.findByRole('dialog', { name: '用量' })
+    await emit({
+      kind: 'routines',
+      botId: 'chief',
+      routines: [
+        { id: 'water', name: '喝水提醒', timezone: TIMEZONE, isEnabled: true, nextRunAt: Date.now() + 60_000 },
+      ],
+    })
+    expect(screen.queryByRole('dialog', { name: '新手指引毕业了' })).not.toBeInTheDocument()
+    await user.click(within(usage).getByRole('button', { name: '关闭' }))
+    expect(await screen.findByRole('dialog', { name: '新手指引毕业了' })).toBeInTheDocument()
+  })
+
+  describe('with just usage left', () => {
+    beforeEach(() => {
+      const done = ['hello', 'island', 'hire', 'section', 'routine', 'panel']
+      localStorage.setItem('app:guide', JSON.stringify({ done }))
+    })
+
+    const guideTab = () => screen.getByRole('button', { name: /^新手指引/ })
+
+    it('lets the user read usage from the sidebar before graduating without visiting GitHub', async () => {
+      const { user } = renderDemoApp()
+      await user.click(guideTab())
+      expect(screen.getByRole('button', { name: /查看用量统计/ })).toHaveAttribute('aria-expanded', 'true')
+      await user.click(screen.getByRole('button', { name: '带我去做' }))
+      expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+
+      await user.click(screen.getByRole('button', { name: '用量' }))
+      const usage = await screen.findByRole('dialog', { name: '用量' })
+      expect(await within(usage).findByRole('group', { name: '时间范围' }, { timeout: 3000 })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: '新手指引毕业了' })).not.toBeInTheDocument()
+      await user.click(within(usage).getByRole('button', { name: '关闭' }))
+      const finale = await screen.findByRole('dialog', { name: '新手指引毕业了' })
+      await user.click(within(finale).getByRole('button', { name: '毕业' }))
+      expect(screen.queryByRole('button', { name: /^新手指引/ })).not.toBeInTheDocument()
+    })
+
+    it('counts a visit to usage even when the user switches to another page before closing settings', async () => {
+      const { user } = renderDemoApp()
+      await user.click(screen.getByRole('button', { name: '设置' }))
+      const settings = await screen.findByRole('dialog')
+      await user.click(within(settings).getByRole('button', { name: '用量' }))
+      expect(within(settings).getByRole('heading', { name: '用量' })).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('7/7')
+      await user.click(within(settings).getByRole('button', { name: '通用' }))
+      expect(within(settings).getByRole('heading', { name: '通用' })).toBeInTheDocument()
+      await user.click(within(settings).getByRole('button', { name: '关闭' }))
+      expect(await screen.findByRole('dialog', { name: '新手指引毕业了' })).toBeInTheDocument()
+    })
+
+    it('no longer counts changing the theme', async () => {
+      const { user } = renderDemoApp()
+      await user.click(screen.getByRole('button', { name: '设置' }))
+      await user.click(screen.getByRole('button', { name: '通用' }))
+      await user.selectOptions(screen.getByLabelText('主题'), '深色')
+      expect(guideTab()).toHaveTextContent('6/7')
+    })
+
+    it('prevents a second GitHub visit after switching tabs while the first is still opening', async () => {
+      const opened = Promise.withResolvers<void>()
+      vi.mocked(bridge.openRepository).mockReturnValueOnce(opened.promise)
+      const { user } = renderDemoApp(bridge)
+      await user.click(guideTab())
+      await user.click(screen.getByRole('link', { name: '去 GitHub' }))
+      await user.click(screen.getByRole('button', { name: '对话' }))
+      await user.click(guideTab())
+      const pending = screen.getByRole('link', { name: '去 GitHub' })
+      expect(pending).toHaveAttribute('aria-disabled', 'true')
+      await user.click(pending)
+      expect(bridge.openRepository).toHaveBeenCalledTimes(1)
+      await act(async () => opened.resolve())
+      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+    })
+
+    it('remembers the optional GitHub visit without counting it toward graduation', async () => {
+      const { user, unmount } = renderDemoApp(bridge)
+      await user.click(guideTab())
+      expect(guideTab()).toHaveTextContent('6/7')
+      await user.click(screen.getByRole('link', { name: '去 GitHub' }))
+      expect(await screen.findByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+
+      unmount()
+      const reopened = renderDemoApp(bridge)
+      await reopened.user.click(guideTab())
+      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+      expect(bridge.openRepository).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('still lets users who finished the old theme task graduate', async () => {
     localStorage.setItem(
       'app:guide',
       JSON.stringify({

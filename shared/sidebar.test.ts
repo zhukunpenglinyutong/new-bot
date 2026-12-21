@@ -21,8 +21,21 @@ it('resets only the broken fields and drops references to unknown bots and secti
   expect(loaded.placement).toEqual({ github: 'a' })
   expect(loaded.pinned).toEqual(['chief'])
   expect(loaded.hidden).toEqual([])
+  expect(loaded.archived).toEqual([])
   expect(loaded.ungroupedCollapsed).toBe(false)
   expect(loaded.hiddenCollapsed).toBe(true)
+})
+
+it('keeps each known archived bot once and out of the pinned and hidden lists', () => {
+  const loaded = SidebarState.parse({
+    bots: [MAIN_BOT, github],
+    pinned: ['chief', 'github'],
+    hidden: ['github'],
+    archived: ['github', 'ghost', 'github', 1],
+  })
+  expect(loaded.archived).toEqual(['github'])
+  expect(loaded.pinned).toEqual(['chief'])
+  expect(loaded.hidden).toEqual([])
 })
 
 it('drops duplicate and malformed bots, the main bot first even when it is missing', () => {

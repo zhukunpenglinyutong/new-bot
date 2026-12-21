@@ -4,9 +4,9 @@ import { imageType } from '../../shared/attachment'
 import { plainText } from '../../shared/plainText'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
-import { useNavigation } from '../NavigationContext'
+import { type MessageFocus, useNavigation } from '../NavigationContext'
 import { type Loaded, settle } from '../ipcErrorMessage'
-import { isUnfinished } from '../../shared/bridge'
+import { canControlTask } from '../../shared/bridge'
 import { AmendTaskButton } from '../task/AmendTaskButton'
 import { timeLabel } from '../timeLabel'
 import { amendmentStatus } from '../taskPhase'
@@ -30,7 +30,7 @@ import { strings } from '../../shared/strings'
 interface Props {
   messages: Message[]
   botId: string
-  focus?: { seq: number; query?: string; nonce: number }
+  focus?: MessageFocus
   onRead: () => void
   streamedReplies: StreamedReplies
   bubbleColor?: string // fills the user's bubbles; without one they are ink
@@ -356,7 +356,7 @@ function StartedTask({
         </button>
       </motion.div>
     )
-  const canStop = isUnfinished(task)
+  const canStop = canControlTask(task)
   const confirmStop = canStop && (change ? change.kind === 'stop' : isConfirming)
   return (
     <motion.div {...enter} className="my-2 w-[min(420px,80%)] self-start rounded-xl bg-surface p-1.5 shadow-ring">
@@ -399,7 +399,7 @@ function StartedTask({
           {sent.text === change.text ? amendmentStatus(task, sent.isDelivered) : words.replaced}
         </p>
       )}
-      {isUnfinished(task) && change?.kind === 'amend' && (task.amendments?.length ?? 0) === change.revision && (
+      {canStop && change?.kind === 'amend' && (task.amendments?.length ?? 0) === change.revision && (
         <div className="space-y-2 border-t border-line px-2.5 pt-2 pb-1">
           <p className="max-h-36 overflow-y-auto text-md whitespace-pre-wrap wrap-anywhere">{change.text}</p>
           <p className="text-xs text-muted">{words.hint}</p>

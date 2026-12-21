@@ -56,7 +56,11 @@ export const common: Strings['common'] = {
   },
   account: {
     nameTooLong: (max) => `The name can be at most ${max} characters`,
-    addressScheme: 'The API address must start with http:// or https://',
+    addressScheme: 'Start the API address with http:// or https:// followed by a hostname or IP address.',
+    invalidAddress: 'Enter a valid API address without credentials, a query or a fragment.',
+    keyInAddress: 'Remove the API key from the address and enter it in the API key field.',
+    invalidSearchProvider: 'Choose DeepSeek or Tavily',
+    searchNeedsHttps: 'Use HTTPS for web search. HTTP is only allowed on this computer.',
     keyTooLong: 'The API key is too long',
     keyHasSpaces: 'The API key cannot contain spaces',
   },

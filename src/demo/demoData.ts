@@ -43,6 +43,7 @@ export const DEMO_SIDEBAR: SidebarState = {
   },
   pinned: [MAIN_BOT.id, secretary().id],
   hidden: [],
+  archived: [],
   unread: {},
   seenAt: { support: Date.now() - 60 * 60_000 },
   ungroupedCollapsed: false,
@@ -180,7 +181,18 @@ export const DEMO_LEARNED_FLOW: Omit<Flow, 'id' | 'updatedAt'> = {
 }
 
 /** What a bot's panel shows of its models while it chats on the main one. */
-export const DEMO_BOT_MODELS: BotModels = { main: DEEPSEEK_MODEL, chat: null, tasks: null }
+const DEMO_BOT_MODELS: BotModels = { main: DEEPSEEK_MODEL, chat: null, tasks: null }
+
+export const EMPTY_PANEL: PanelData = {
+  duty: dutyOf(''),
+  routines: [],
+  flows: [],
+  skills: [],
+  miniApps: [],
+  library: [],
+  tasks: [],
+  models: DEMO_BOT_MODELS,
+}
 
 export const DEMO_PANELS: Record<string, PanelData> = {
   release: {
@@ -247,7 +259,11 @@ export const DEMO_PANELS: Record<string, PanelData> = {
         flowId: PRE_MERGE_FLOW.id,
       },
     ],
-    models: { main: DEEPSEEK_MODEL, chat: { model: 'deepseek-pro', isGone: false }, tasks: null },
+    models: {
+      main: DEEPSEEK_MODEL,
+      chat: { accountId: 'deepseek', model: 'deepseek-pro', isGone: false },
+      tasks: null,
+    },
   },
   repo: {
     duty: dutyOf(''),
@@ -380,7 +396,8 @@ export const DEMO_MODEL_SERVICES: ModelServicesView = {
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', keyHint: '••••demo' },
   ],
   chat: { accountId: 'deepseek', model: DEEPSEEK_MODEL },
-  searchAccountId: 'deepseek',
+  searchProvider: 'deepseek',
+  tavily: null,
 }
 
 export const DEMO_MODELS = [DEEPSEEK_MODEL, 'deepseek-pro']

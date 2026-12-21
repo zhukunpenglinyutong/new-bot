@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { CliToolView, CodingAgentView, McpConfigView, McpServerView } from '../../shared/bridge'
@@ -81,6 +81,89 @@ const openDirectory = async () => {
   await userEvent.click(screen.getAllByRole('button', { name: '添加连接器' })[0] ?? document.body)
   return screen.findByRole('dialog', { name: '添加连接器' })
 }
+
+const openCustom = async () => {
+  await userEvent.click(screen.getByRole('button', { name: '添加 MCP' }))
+  return screen.findByRole('dialog', { name: '添加 MCP' })
+}
+
+it('restores the selected MCP mode and unfinished fields after a backdrop click', async () => {
+  const bridge = fakeBridge({})
+  await renderPage(bridge)
+  const dialog = await openCustom()
+  await userEvent.type(within(dialog).getByLabelText('MCP 服务给的 JSON'), 'unfinished')
+  await userEvent.click(within(dialog).getByRole('button', { name: '网址' }))
+  await userEvent.type(within(dialog).getByLabelText('名字'), 'crm')
+  await userEvent.type(within(dialog).getByLabelText('地址'), 'https://example.org')
+  await userEvent.click(dialog)
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(bridge.addMcpServers).not.toHaveBeenCalled()
+  expect(bridge.cancelMcpLogin).toHaveBeenCalledOnce()
+  const restored = within(await openCustom())
+  expect(restored.getByLabelText('名字')).toHaveValue('crm')
+  expect(restored.getByLabelText('地址')).toHaveValue('https://example.org')
+  await userEvent.click(restored.getByRole('button', { name: 'JSON' }))
+  expect(restored.getByLabelText('MCP 服务给的 JSON')).toHaveValue('unfinished')
+})
+
+it.each([
+  ['网址', '地址', 'https://example.org', '请求头（选填）', 'Authorization: Bearer test'],
+  ['命令', '命令', 'my-command', '环境变量（选填）', 'TOKEN=test'],
+])(
+  'avoids carrying restored credentials to another MCP target in %s mode',
+  async (mode, target, value, secret, token) => {
+    await renderPage(fakeBridge({}))
+    const dialog = await openCustom()
+    await userEvent.click(within(dialog).getByRole('button', { name: mode }))
+    await userEvent.type(within(dialog).getByLabelText(target), value)
+    await userEvent.type(within(dialog).getByLabelText(secret), token)
+    await userEvent.click(dialog)
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    const restored = within(await openCustom())
+    expect(restored.getByLabelText(secret)).toHaveValue(token)
+    await userEvent.clear(restored.getByLabelText(target))
+    expect(restored.getByLabelText(secret)).toHaveValue('')
+  },
+)
+
+it('keeps a token only for its connector after Esc and discards it on explicit close', async () => {
+  await renderPage(fakeBridge({}))
+  const dialog = await openDirectory()
+  await userEvent.click(within(dialog).getByRole('button', { name: /^GitHub/ }))
+  await userEvent.type(await within(dialog).findByLabelText('GitHub 令牌'), 'token')
+  fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  const reopened = await openDirectory()
+  await userEvent.click(within(reopened).getByRole('button', { name: /^CC GUI/ }))
+  expect(await within(reopened).findByLabelText('访问凭证')).toHaveValue('')
+  await userEvent.click(within(reopened).getByRole('button', { name: '返回' }))
+  await userEvent.click(await within(reopened).findByRole('button', { name: /^GitHub/ }))
+  expect(await within(reopened).findByLabelText('GitHub 令牌')).toHaveValue('token')
+  await userEvent.click(within(reopened).getByRole('button', { name: '关闭' }))
+  await waitFor(() => expect(reopened).not.toBeInTheDocument())
+  const fresh = await openDirectory()
+  await userEvent.click(within(fresh).getByRole('button', { name: /^GitHub/ }))
+  expect(await within(fresh).findByLabelText('GitHub 令牌')).toHaveValue('')
+})
+
+it('keeps newer input when an earlier MCP connection finishes after the dialog reopens', async () => {
+  const bridge = fakeBridge({})
+  const pending = Promise.withResolvers<McpConfigView>()
+  bridge.addMcpServers.mockReturnValueOnce(pending.promise)
+  await renderPage(bridge)
+  const dialog = await openCustom()
+  const config = '{"mcpServers":{"crm":{"url":"https://example.org/mcp"}}}'
+  await userEvent.click(within(dialog).getByLabelText('MCP 服务给的 JSON'))
+  await userEvent.paste(config)
+  await userEvent.click(within(dialog).getByRole('button', { name: '连接' }))
+  await userEvent.click(dialog)
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  const current = within(await openCustom()).getByLabelText('MCP 服务给的 JSON')
+  await userEvent.clear(current)
+  await userEvent.type(current, 'next')
+  await act(async () => pending.resolve({ problem: null, servers: [{ ...PLAYWRIGHT, name: 'crm' }] }))
+  expect(current).toHaveValue('next')
+})
 
 it('starts empty for a new user, and points at the coding agents already on this computer', async () => {
   await renderPage(fakeBridge({ agents: [CLAUDE] }))
@@ -167,8 +250,7 @@ it('takes out a connector that does not connect, and says why', async () => {
 it('adds an MCP server from its JSON straight from the page, with no directory behind it', async () => {
   const bridge = fakeBridge({ servers: [PLAYWRIGHT] })
   await renderPage(bridge)
-  await userEvent.click(screen.getByRole('button', { name: '添加 MCP' }))
-  const dialog = await screen.findByRole('dialog', { name: '添加 MCP' })
+  const dialog = await openCustom()
   expect(within(dialog).queryByRole('button', { name: '返回' })).not.toBeInTheDocument()
   const config = '{"mcpServers":{"lovart":{"url":"https://lgw.lovart.ai/v1/openapi/mcp/widgets"}}}'
   await userEvent.click(within(dialog).getByLabelText('MCP 服务给的 JSON'))
@@ -176,6 +258,8 @@ it('adds an MCP server from its JSON straight from the page, with no directory b
   await userEvent.click(within(dialog).getByRole('button', { name: '连接' }))
   expect(bridge.addMcpServers).toHaveBeenCalledWith(config)
   expect(await within(dialog).findByText('lovart 连上了')).toBeInTheDocument()
+  await userEvent.click(within(dialog).getByRole('button', { name: '完成' }))
+  expect(within(await openCustom()).getByLabelText('MCP 服务给的 JSON')).toHaveValue('')
 })
 
 it('takes out every server of a pasted JSON when one of them does not connect', async () => {
@@ -185,8 +269,7 @@ it('takes out every server of a pasted JSON when one of them does not connect', 
       : { ...PLAYWRIGHT, name },
   )
   await renderPage(bridge)
-  await userEvent.click(screen.getByRole('button', { name: '添加 MCP' }))
-  const dialog = await screen.findByRole('dialog', { name: '添加 MCP' })
+  const dialog = await openCustom()
   await userEvent.click(within(dialog).getByLabelText('MCP 服务给的 JSON'))
   await userEvent.paste('{"mcpServers":{"lovart":{"url":"https://lgw.lovart.ai/mcp"},"broken":{"command":"npx"}}}')
   await userEvent.click(within(dialog).getByRole('button', { name: '连接' }))

@@ -60,6 +60,21 @@ it('lists the bots in the sections the computer arranged', () => {
   expect(screen.getByRole('button', { name: '我的 App' })).toHaveAttribute('aria-expanded', 'true')
 })
 
+it('opens archived bots from a section that starts folded when returning to the list', async () => {
+  const desktop = createDemoBridge()
+  renderPhone(desktop)
+  expect(screen.queryByRole('region', { name: '归档' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /小满/ }))
+  await desktop.saveSidebar({ ...DEMO_SIDEBAR, archived: ['repo'] })
+  await userEvent.click(screen.getByRole('button', { name: '返回' }))
+  const archive = await screen.findByRole('button', { name: '归档' })
+  expect(archive).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: /GitHub 数据日报/ })).not.toBeInTheDocument()
+  await userEvent.click(archive)
+  await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+  expect(screen.getByRole('textbox', { name: '跟 GitHub 数据日报 说点什么' })).toBeInTheDocument()
+})
+
 it('opens a chat on a tap and goes back to the list', async () => {
   renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
@@ -140,12 +155,20 @@ it('previews files offered for another bot while leaving installation to the com
 })
 
 it('shows the panel as a sheet, with the name and the look not to be changed', async () => {
-  renderPhone()
+  localStorage.setItem('app:panelTab', JSON.stringify('custom'))
+  const demo = createDemoBridge()
+  const read = vi.spyOn(demo, 'getCustomPrompt')
+  renderPhone(demo)
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
   await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
   const sheet = screen.getByRole('dialog', { name: 'GitHub 数据日报 的面板' })
   expect(within(sheet).queryByRole('textbox', { name: 'Bot 名称' })).not.toBeInTheDocument()
   expect(within(sheet).queryByRole('button', { name: '换头像' })).not.toBeInTheDocument()
+  expect(within(sheet).queryByRole('button', { name: '自定义' })).not.toBeInTheDocument()
+  expect(within(sheet).getByRole('button', { name: '近况' })).toHaveAttribute('aria-pressed', 'true')
+  const models = within(sheet).getByRole('list', { name: '模型' })
+  expect(within(models).queryByRole('button')).not.toBeInTheDocument()
+  expect(read).not.toHaveBeenCalled()
 })
 
 it('requests a duty card from the sheet and returns to the chat with the draft intact', async () => {

@@ -15,7 +15,7 @@ export function splitFrontmatter(text: string): { head: string; body: string } {
 }
 
 /** How a skill is named in SKILL.md, in prompts and on disk: lowercase letters, digits and dashes. */
-export const SkillName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+export const SkillName = z.string().regex(/^[a-z0-9][a-z0-9\-]{0,63}$/)
 export const SKILL_DESCRIPTION_MAX = 1024
 
 /**

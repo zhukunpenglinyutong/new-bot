@@ -3,7 +3,7 @@ import { MAIN_BOT, newBotId, secretary } from '../../shared/bot'
 import { Guide, GUIDE_TASKS, minutesLeft, nextTask, taskBotOf, tookLabel, withDone, withSeenTab } from './guideState'
 
 const STARTED = Date.UTC(2026, 11, 7)
-const fresh: Guide = { startedAt: STARTED, done: [], seenTabs: [], isGraduated: false }
+const fresh: Guide = { startedAt: STARTED, done: [], seenTabs: [], isGraduated: false, hasOpenedRepository: false }
 
 describe('Guide', () => {
   it('starts a guide with nothing done when nothing was stored', () => {
@@ -17,6 +17,15 @@ describe('Guide', () => {
       'feed',
       'abilities',
     ])
+  })
+
+  it('keeps credit for changing the theme when it is replaced by visiting usage', () => {
+    const guide = Guide.parse({ ...fresh, done: ['hello', 'theme', 'panel'] })
+    expect(guide.done).toEqual(['hello', 'usage', 'panel'])
+  })
+
+  it('counts the old and new task together only once', () => {
+    expect(Guide.parse({ ...fresh, done: ['theme', 'usage'] }).done).toEqual(['usage'])
   })
 
   it('keeps what was done when another field is stale', () => {
@@ -35,10 +44,10 @@ describe('withDone', () => {
 })
 
 describe('withSeenTab', () => {
-  it('finishes the panel task once all three tabs were seen', () => {
-    const guide = withSeenTab(withSeenTab(fresh, 'feed'), 'abilities')
+  it('finishes the panel task once all four tabs were seen', () => {
+    const guide = withSeenTab(withSeenTab(withSeenTab(fresh, 'feed'), 'abilities'), 'library')
     expect(guide.done).toEqual([])
-    expect(withSeenTab(guide, 'library').done).toEqual(['panel'])
+    expect(withSeenTab(guide, 'custom').done).toEqual(['panel'])
   })
 
   it('counts a tab seen twice once', () => {
@@ -53,6 +62,11 @@ describe('nextTask', () => {
 
   it('is nothing once all are done', () => {
     expect(nextTask(GUIDE_TASKS.reduce(withDone, fresh))).toBeUndefined()
+  })
+
+  it('leaves usage as the last task for a user who had not changed the theme', () => {
+    const guide = Guide.parse({ ...fresh, done: ['hello', 'island', 'hire', 'section', 'routine', 'panel'] })
+    expect(nextTask(guide)).toBe('usage')
   })
 })
 

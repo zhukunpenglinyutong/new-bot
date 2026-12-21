@@ -1,7 +1,8 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import type { HarnessEvent } from '../shared/bridge'
-import { ModelChoice } from '../shared/modelServices'
+import { BotModelTarget, ModelChoice } from '../shared/modelServices'
+import { strings } from '../shared/strings'
 import { checkOwner } from './checkOwner'
 import { patchFlow } from './flows'
 import { patchRoutine } from './routines'
@@ -17,14 +18,11 @@ interface ModelContext {
   store: Store
   emit: (event: HarnessEvent) => void
   choices: ModelChoices
-  onBotModels: (botId: string) => void // a chat or task model changed: the panel of that bot shows them
+  switchModel: (botId: string, target: BotModelTarget, choice: ModelChoice | undefined) => Promise<void>
 }
 
-/**
- * How a bot switches models: only in its chat, when the user asks; the app has no switch of its own for this. Each bot
- * switches its own, and the main bot those of the others too.
- */
-export function modelTools({ botId, store, emit, choices, onBotModels }: ModelContext) {
+/** Each bot switches its own models when asked in chat. The main bot can also switch those of the others. */
+export function modelTools({ botId, store, emit, choices, switchModel }: ModelContext) {
   return {
     list_models: tool({
       description: '列出用户某个账号能用的模型（账号 id 见「模型」）。用户要换模型时，先用它查准模型名。',
@@ -61,29 +59,23 @@ export function modelTools({ botId, store, emit, choices, onBotModels }: ModelCo
         '换模型，只在用户在聊天里要求时用。target=chat：聊天用的；tasks：后台任务默认用的（任务和它按的流程都没指定模型时用它）；routine：某个例行任务（填它的 id）；flow：按某个流程做的任务（填流程 id）。不填 model 就改回主模型。',
       inputSchema: z.object({
         botId: z.string().optional().describe('换别的 Bot 的才填它的 id，只有主 Bot 能填；不填就是你自己'),
-        target: z.enum(['chat', 'tasks', 'routine', 'flow']),
+        target: z.enum([...BotModelTarget.options, 'routine', 'flow']),
         id: OptionalId.describe('target 是 routine 或 flow 时填'),
         model: ModelChoice.optional().describe('账号 id（见「模型」）和 list_models 列出的模型名；不填就改回主模型'),
       }),
       execute: async ({ botId: owner = botId, target, id, model }) => {
         checkOwner(store, botId, owner, '换别的 Bot 的模型')
-        if (model) await checkModel(choices, model)
         switch (target) {
           case 'chat':
-            store.updateBot(owner, { model })
-            onBotModels(owner)
-            return { ok: true }
           case 'tasks':
-            store.updateBot(owner, { taskModel: model })
-            onBotModels(owner)
+            await switchModel(owner, target, model)
             return { ok: true }
           case 'routine':
-            if (!id) throw new Error(NEEDS_ID)
-            patchRoutine(store, emit, owner, id, { model })
-            return { ok: true }
           case 'flow':
             if (!id) throw new Error(NEEDS_ID)
-            patchFlow(store, emit, owner, id, { model })
+            if (model) await checkModel(choices, model)
+            if (target === 'routine') patchRoutine(store, emit, owner, id, { model })
+            else patchFlow(store, emit, owner, id, { model })
             return { ok: true }
           default:
             return target satisfies never
@@ -97,16 +89,13 @@ export function modelTools({ botId, store, emit, choices, onBotModels }: ModelCo
 export async function checkModel(choices: ModelChoices, choice: ModelChoice) {
   checkAccount(choices, choice.accountId)
   const models = await choices.listModels(choice.accountId)
+  checkAccount(choices, choice.accountId)
   if (models.includes(choice.model)) return
-  const named = models.slice(0, MAX_NAMED).join('、')
-  throw new Error(`账号 ${choice.accountId} 没有模型 ${choice.model}，它列出的有：${named}`)
+  throw new Error(strings().harness.modelList.missingModel(choice.accountId, choice.model, models.slice(0, MAX_NAMED)))
 }
 
 function checkAccount(choices: ModelChoices, accountId: string) {
   const accounts = choices.accounts()
   if (accounts.some((account) => account.id === accountId)) return
-  const named = accounts.map((account) => `${account.name}（${account.id}）`).join('、') || '无'
-  throw new Error(
-    `没有 id 为 ${accountId} 的账号，用户接上的有：${named}。要用别的服务商，请用户先在设置「模型服务」里添加账号`,
-  )
+  throw new Error(strings().harness.modelList.missingAccount(accountId, accounts))
 }

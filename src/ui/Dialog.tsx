@@ -37,6 +37,7 @@ const EnclosingPresenceId = createContext<string | null>(null)
  */
 export function Dialog({ labelledBy, onClose, className, sheet, onKeyDown, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
   const dragControls = useDragControls()
   const presence = useContext(PresenceContext)
   const enclosingPresenceId = useContext(EnclosingPresenceId)
@@ -90,7 +91,15 @@ export function Dialog({ labelledBy, onClose, className, sheet, onKeyDown, child
           event.stopPropagation()
           onClose()
         }}
-        onClick={(e) => e.target === e.currentTarget && onClose()} // only the backdrop is the dialog element itself
+        // A drag from a child can fire click on <dialog> when released on its backdrop.
+        onPointerDown={(event) => {
+          pressedBackdrop.current = event.button === 0 && event.target === event.currentTarget
+        }}
+        onClick={(event) => {
+          const startedOnBackdrop = pressedBackdrop.current
+          pressedBackdrop.current = false
+          if (startedOnBackdrop && event.target === event.currentTarget) onClose()
+        }}
         className={`m-auto text-ink shadow-modal data-sheet:origin-top backdrop:bg-black/25 backdrop:transition-opacity backdrop:duration-200 backdrop:ease-sharp starting:backdrop:opacity-0 data-closing:backdrop:opacity-0 ${className}`}
       >
         {sheet && (

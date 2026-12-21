@@ -15,14 +15,14 @@ const CONCLUSION_MARGIN_MS = 2 * 60_000 // left to the task once the agent is st
 const MIN_RUN_MS = 60_000
 const ACTION_CHARS = 30
 // an alias (opus), a full name (claude-opus-5-5), a provider's (anthropic/claude-opus-5-5), a window (opus[1m])
-const MODEL = /^\w[\w.:/@[\]-]{0,99}$/
+const MODEL = /^\w[\w.:\/@\[\]\-]{0,99}$/
 
 /** What a task learns of the coding agent it runs, as it goes, for its live view. */
 export interface AgentProgress {
   onAgent: (agent: TaskAgent) => void // it started; again when it names its session or its model
   onEvent: (event: CliEvent) => void
   onOutput: () => void // it printed something: a sign it is alive
-  onEnd: (error: string | null) => void // it and the processes it started have all ended
+  onEnd: (toolCallId: string, error: string | null) => void // it and the processes it started have all ended
 }
 
 interface CodingAgentContext {
@@ -68,7 +68,7 @@ export function codingAgentTools({
           .describe('它在哪个目录里干活：仓库或项目的绝对路径（~ 是用户主目录）；不填是本地资料库'),
         sessionId: z
           .string()
-          .regex(/^\w[\w.:-]{0,199}$/)
+          .regex(/^\w[\w.:\-]{0,199}$/)
           .optional()
           .describe('接着之前的会话做：填上次返回的 sessionId，dir 也填上次的；不填开新会话'),
         model: z
@@ -83,7 +83,7 @@ export function codingAgentTools({
           .optional()
           .describe(`思考强度；不填用它自己设的默认。只有这些能填：${withEffort.join('、') || '没有'}`),
       }),
-      execute: async ({ agent, prompt, dir, sessionId, model, effort }, { abortSignal }) => {
+      execute: async ({ agent, prompt, dir, sessionId, model, effort }, { abortSignal, toolCallId }) => {
         const cwd = workspace.locate(dir)
         if (!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`目录不存在：${dir}`)
         const timeoutMs = deadline - Date.now() - CONCLUSION_MARGIN_MS
@@ -121,10 +121,10 @@ export function codingAgentTools({
             onEvent,
             onOutput: progress.onOutput,
           })
-          progress.onEnd(null)
+          progress.onEnd(toolCallId, null)
           return { ...outcome, dir: cwd }
         } catch (error) {
-          progress.onEnd(describeError(error).message)
+          progress.onEnd(toolCallId, describeError(error).message)
           throw error
         }
       },

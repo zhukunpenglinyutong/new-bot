@@ -3,6 +3,7 @@ import type { Strings } from '../../strings'
 
 export const harness: Strings['harness'] = {
   unknownBot: (id) => `Unknown bot: ${id}`,
+  customPromptTooLong: (limit) => `The custom prompt can contain up to ${limit} characters.`,
   noRunningTask: (id) => `No running task ${id}`,
   unknownTask: (id) => `No task with id ${id}`,
   askNotWaiting: 'This no longer waits on you',
@@ -32,7 +33,12 @@ export const harness: Strings['harness'] = {
     unknown: 'Something went wrong; try again',
   },
   modelList: {
-    invalidKey: 'The API key is invalid',
+    superseded: 'A newer model choice replaced this change.',
+    missingAccount: (id, accounts) =>
+      `No account with ID ${id}. Connected accounts: ${accounts.map((account) => `${account.name} (${account.id})`).join(', ') || 'none'}. Add an account in Settings → Model Services.`,
+    missingModel: (id, model, available) =>
+      `Account ${id} does not offer ${model}. Available models: ${available.join(', ') || 'none'}.`,
+    invalidKey: 'The API key is invalid. Check that the key matches the API address.',
     noAccess: 'The API key has no access',
     noModelsPath: 'Wrong API address (no /models found)',
     tooManyRequests: 'Too many requests; wait a moment and try again',
@@ -40,6 +46,18 @@ export const harness: Strings['harness'] = {
       'Cannot reach the API address. Check the network and the address; a service on this computer has to be running first',
     httpError: (status) => `The API returned an error (HTTP ${status})`,
     webPage: 'The address returned a web page, not an API. An OpenAI-compatible address usually ends in /v1',
+  },
+  webSearch: {
+    invalidKey: 'The search API key is invalid. Check that the key matches the endpoint.',
+    noBalance: 'Your search account balance is too low. Add funds and try again.',
+    noAccess: 'This API key does not have search access. Check your account settings.',
+    notFound: 'Search endpoint not found. Check the full endpoint URL.',
+    tooManyRequests: 'Too many searches. Please try again later.',
+    quotaExceeded: 'Search quota reached. Check your account usage limits.',
+    httpError: (status) => `The search service returned an error (HTTP ${status}).`,
+    unreachable: 'Cannot reach the search service. Check your network and endpoint URL.',
+    timeout: 'The search service timed out. Please try again later.',
+    invalidResponse: 'The search service returned unexpected data. Check the endpoint URL.',
   },
   brokenFinish: {
     interrupted:
@@ -58,6 +76,8 @@ export const harness: Strings['harness'] = {
     changed: 'This tool call was cancelled. Read the new instructions before continuing.',
     noConclusion: 'The task ended without writing a conclusion',
     conclusionMissing: 'The full result is unavailable. The saved preview is shown below.',
+    quitting: 'The app is quitting and cannot start another task.',
+    stopFailed: 'Could not confirm the command stopped. Check for running processes.',
     timedOut: 'Timed out: the task ran too long without finishing and was stopped',
     interrupted: 'The app quit while the task was running, so it was cut off before finishing',
     outOfSteps: (lastStatus) => `Out of steps before finishing${lastStatus ? `, stopped at “${lastStatus}”` : ''}`,
@@ -80,6 +100,10 @@ export const harness: Strings['harness'] = {
     topLevel: 'top level',
     invalid: (where, reason) => `The MCP config has an error (${where}): ${reason}`,
     notJson: (reason) => `The MCP config is not valid JSON: ${reason}`,
+    workingDirectory: 'Cannot open the MCP working directory. Check cwd and its permissions.',
+    multiline:
+      'MCP commands and arguments on Windows must be single lines. Save the script in a file and pass its path.',
+    disconnected: 'The MCP server closed during connection. Check its arguments and configuration.',
     commandNotFound:
       'Command not found: check it is installed (npx needs Node.js), or write the command as a full path',
     nameTaken: (name) =>

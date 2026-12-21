@@ -37,7 +37,7 @@ export const PALETTE = [
 export const BOT_NAME_MAX = 40
 
 // ids are handed to the model in prompts and tool calls: keep them plain, word characters and dashes only
-export const BOT_ID_PATTERN = '[\\w-]{1,40}'
+export const BOT_ID_PATTERN = '[\\w\\-]{1,40}'
 export const BotId = z.string().regex(new RegExp(`^${BOT_ID_PATTERN}$`))
 
 export const Shape = z.enum(PICKER_SHAPES)

@@ -10,6 +10,7 @@ import { strings } from '../shared/strings'
 import { createBackups } from './backups'
 import { createFolderStore } from './backupStore'
 import { DATABASE_FILE, LIBRARY_DIR } from './dataDir'
+import { createShutdown } from './shutdown'
 
 // the cloud is a folder per WebDAV folder name; a folder named broken cannot be reached
 const cloud = vi.hoisted(() => ({ root: '' }))
@@ -44,7 +45,7 @@ const target = (folder: string) => ({
 })
 
 /** One computer: its home, its data with a chat and a note, and the backups made from them. */
-function computer(note: string) {
+function computer(note: string, stopTasks: () => Promise<boolean> | undefined = () => undefined) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'))
   fs.mkdirSync(path.join(home, 'app'))
   const dataDir = path.join(home, 'data')
@@ -61,7 +62,7 @@ function computer(note: string) {
       store,
       emit: () => {},
       window: () => null,
-      restart,
+      changeData: createShutdown({ closeAccess: () => {}, stopTasks, restart }).changeData,
     })
   return { home, dataDir, store, restart, reopen, handlers: reopen().handlers }
 }
@@ -314,6 +315,35 @@ it('restores the day picked from this computer, keeping the current data beside 
   expect(restart).toHaveBeenCalled()
   expect(fs.readFileSync(path.join(dataDir, LIBRARY_DIR, 'note.md'), 'utf8')).toBe('备份时的周报')
   expect(fs.readdirSync(path.dirname(dataDir)).some((name) => name.startsWith('data.before-import-'))).toBe(true)
+})
+
+it('lets the old command finish saving before replacing the library', async () => {
+  const stopped = Promise.withResolvers<boolean>()
+  const stopTasks = vi.fn(() => stopped.promise)
+  const { dataDir, handlers, restart } = computer('备份时的记录', stopTasks)
+  await handlers.runBackup()
+  const [snapshot] = await handlers.backupSnapshots(LOCAL_BACKUP)
+  const restoring = handlers.restoreBackup(LOCAL_BACKUP, snapshot.id)
+  await vi.waitFor(() => expect(stopTasks).toHaveBeenCalledOnce())
+  expect(restart).not.toHaveBeenCalled()
+  const note = path.join(dataDir, LIBRARY_DIR, 'note.md')
+  fs.writeFileSync(note, '旧任务收尾')
+  stopped.resolve(true)
+  await restoring
+  expect(fs.readFileSync(note, 'utf8')).toBe('备份时的记录')
+  expect(restart).toHaveBeenCalledOnce()
+})
+
+it('leaves the original library in place if a command cannot be confirmed stopped', async () => {
+  const { dataDir, handlers, restart } = computer('备份时的记录', async () => false)
+  await handlers.runBackup()
+  const [snapshot] = await handlers.backupSnapshots(LOCAL_BACKUP)
+  const note = path.join(dataDir, LIBRARY_DIR, 'note.md')
+  fs.writeFileSync(note, '当前记录')
+  await handlers.restoreBackup(LOCAL_BACKUP, snapshot.id)
+  expect(fs.readFileSync(note, 'utf8')).toBe('当前记录')
+  expect(dialog.showErrorBox).toHaveBeenCalledWith(expect.any(String), strings().harness.tasks.stopFailed)
+  expect(restart).toHaveBeenCalledOnce()
 })
 
 it.each([false, true])(
