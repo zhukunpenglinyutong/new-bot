@@ -36,7 +36,8 @@ export function readLibraryFile(workspace: Workspace, wanted: string): LibraryFi
   const { size, mtimeMs } = fs.statSync(absolute)
   const data = isPdf(absolute) || size > LIBRARY_TEXT_MAX_BYTES ? null : fs.readFileSync(absolute)
   return {
-    path: path.relative(workspace.root, absolute),
+    // paths recorded in the library go to the model, the panel and links: separators stay `/` on every platform
+    path: path.relative(workspace.root, absolute).split(path.sep).join('/'),
     text: data === null ? null : textOf(data),
     modifiedAt: mtimeMs,
   }

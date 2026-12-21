@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { APICallError, simulateReadableStream, type ToolSet, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { z } from 'zod'
+import * as command from './command'
 import { createHarness } from './agent'
 import { offerDuty } from './duty'
 import type { CliTools } from './cliTools'
@@ -1941,6 +1942,30 @@ describe('background tasks', () => {
     expect(store.task(task.id)?.status).toBe('stopped')
     expect(kinds(store)).not.toContain('task-result')
     expect(chatCalls(model)).toHaveLength(4)
+  })
+
+  it('holds the task slot until a stopped command has finished exiting', async () => {
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('甲'), startTask('乙')]), now('开了。')],
+      task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ok' } }]), now('好了')],
+    })
+    const { store, harness } = setup(model, () => ({ runningTasks: 1 }))
+    const commandExit = Promise.withResolvers<string>()
+    const run = vi.spyOn(command, 'runCommand').mockReturnValueOnce(commandExit.promise)
+    try {
+      await harness.send('chief', '做两件事')
+      await vi.waitFor(() => expect(run).toHaveBeenCalledOnce())
+      const active = store.tasksOf('chief', 10).find((task) => task.status === 'running')
+      if (!active) throw new Error('Missing running task')
+      harness.stopTask('chief', active.id)
+      expect(run.mock.calls[0][4]?.aborted).toBe(true)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(taskCalls(model)).toHaveLength(1)
+    } finally {
+      commandExit.resolve('ok')
+      run.mockRestore()
+    }
+    await vi.waitFor(() => expect(taskCalls(model)).toHaveLength(2))
   })
 
   it('shows a task that already ended as ended when stopped from the panel', async () => {
