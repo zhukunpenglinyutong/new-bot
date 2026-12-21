@@ -38,17 +38,17 @@ it('waits longer before calling it stuck when the user chose to wait', () => {
   expect(taskPhase(task({ heardAt: NOW - STALL_AFTER_MS }), undefined, NOW, 2 * STALL_AFTER_MS)).toBe('running')
 })
 
-it('says a stopped task is still stopping while its coding agent has not exited', () => {
+it.each(['run_coding_agent', 'run_command'])('shows stopping until %s has exited', (tool) => {
   const running = processOf({
     kind: 'tool',
     at: 0,
-    tool: 'run_coding_agent',
+    tool,
     target: 'claude',
     endedAt: null,
     error: null,
   })
   expect(taskPhase(task({ status: 'stopped' }), running, NOW)).toBe('stopping')
-  const exited = processOf({ kind: 'tool', at: 0, tool: 'run_coding_agent', target: 'claude', endedAt: 5, error: null })
+  const exited = processOf({ kind: 'tool', at: 0, tool, target: 'claude', endedAt: 5, error: null })
   expect(taskPhase(task({ status: 'stopped' }), exited, NOW)).toBe('stopped')
 })
 

@@ -5,7 +5,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import type { CodingAgentView } from '../shared/bridge'
-import { IS_WINDOWS } from './command'
+import { IS_WINDOWS } from './processTree'
+import { isExecutable } from './isExecutable'
 import { rereadLoginShellEnv } from './loginShellEnv'
 import { codingAgentEnv, isShim, launchOf } from './runCodingAgent'
 
@@ -112,15 +113,6 @@ function findBinary(name: string, searchPath: string): string | undefined {
       if (isExecutable(file)) return file
     }
   return undefined
-}
-
-function isExecutable(file: string): boolean {
-  try {
-    fs.accessSync(file, fs.constants.X_OK)
-    return fs.statSync(file).isFile()
-  } catch {
-    return false // not there, or not runnable: either way not this one
-  }
 }
 
 async function versionOf(file: string, env: NodeJS.ProcessEnv): Promise<string> {

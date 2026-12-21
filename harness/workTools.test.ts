@@ -10,8 +10,8 @@ import { createWorkspace } from './workspace'
 
 const CLAUDE = { id: 'claude', name: 'Claude Code', canSetEffort: true }
 const CODEX = { id: 'codex', name: 'Codex', canSetEffort: true }
-// a shell function by an agent's name: refused, or run without starting any agent
-const FAKE_CODEX = 'codex() { echo ran; }; codex exec -'
+// Both cmd and POSIX shells short-circuit after a successful echo so no real agent runs.
+const FAKE_CODEX = 'echo ran || codex exec -'
 
 function runCommand(codingAgents: CodingAgentName[]) {
   const workspace = createWorkspace(fs.mkdtempSync(path.join(os.tmpdir(), 'work-tools-')))

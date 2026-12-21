@@ -52,7 +52,10 @@ type NewTask = Pick<Task, 'botId' | 'requestedBy' | 'source' | 'title' | 'flowId
 /** Runs tasks in the background, a few at a time; each hands its conclusion to the chat that started it. */
 export function createTaskRunner(options: TaskRunnerOptions) {
   const { store, workspace, getModel, searchKey, emit, deliver, limits } = options
-  const running = new Map<string, { controller: AbortController; steering: Experimental_Steering }>()
+  const running = new Map<
+    string,
+    { controller: AbortController; steering: Experimental_Steering; processes: Set<Promise<unknown>> }
+  >()
   let waiting: string[] = []
   const publish = (botId: string) => emit({ kind: 'tasks', botId, tasks: taskViews(store, botId) })
   const recorder = createTaskRecorder({ store, emit, publish })
@@ -111,7 +114,8 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   function launch(waited: Task) {
     const controller = new AbortController()
     const steering = experimental_createSteering()
-    running.set(waited.id, { controller, steering })
+    const processes = new Set<Promise<unknown>>()
+    running.set(waited.id, { controller, steering, processes })
     waited.amendments?.forEach((change, index) => steer(steering, change.text, index))
     const timeoutMs = limits().taskTimeoutMinutes * 60_000
     const startedAt = Date.now()
@@ -121,8 +125,10 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     publish(task.botId)
     const timer = setTimeout(() => controller.abort(TIMED_OUT), timeoutMs)
     work(task, controller.signal, deadline, steering)
-      .finally(() => {
+      .finally(async () => {
         clearTimeout(timer)
+        // The SDK can finish an aborted stream before its tools have finished shutting down.
+        if (processes.size) await Promise.allSettled(processes)
         running.delete(task.id)
         recorder.end(task.id)
         startWaiting()
@@ -225,6 +231,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
       messages: [{ role: 'user', content: `任务说明（${from}）：\n${brief}` }],
       steering,
       tools: guardedTools(
+        running.get(task.id)?.processes,
         {
           ...mcp.tools,
           ...workTools({ workspace, searchKey, limits: current, onStatus, codingAgents }),
@@ -341,19 +348,24 @@ function steer(steering: Experimental_Steering, text: string, index: number) {
   void steering.steer(`用户更新了任务要求（第 ${index + 1} 次）：\n${text}`, { id: String(index) })
 }
 
-function guardedTools(tools: ToolSet, canRun: () => boolean): ToolSet {
-  function guard(tool: ToolSet[string]): ToolSet[string] {
+function guardedTools(processes: Set<Promise<unknown>> | undefined, tools: ToolSet, canRun: () => boolean): ToolSet {
+  function guard(name: string, tool: ToolSet[string]): ToolSet[string] {
     const execute = tool.execute
     if (!execute) return tool
     return {
       ...tool,
       execute(input, options) {
         if (!canRun()) throw new Error(strings().harness.tasks.changed)
-        return execute(input, options)
+        const result = execute(input, options)
+        if (processes && (name === 'run_command' || name === 'run_coding_agent') && result instanceof Promise) {
+          processes.add(result)
+          return result.finally(() => processes.delete(result))
+        }
+        return result
       },
     }
   }
-  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, guard(tool)]))
+  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, guard(name, tool)]))
 }
 
 export type TaskRunner = ReturnType<typeof createTaskRunner>

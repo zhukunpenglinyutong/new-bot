@@ -296,7 +296,8 @@ async function connect(name: string, server: Server, { home, timeoutMs, auth }: 
   } catch (error) {
     if ('url' in server && !hasOwnAuthorization(server) && isUnauthorized(error))
       return { status: { kind: 'needsLogin', name }, tools: {}, close: async () => {} }
-    return failed(name, error)
+    const message = 'command' in server ? await localFailure(server, home, error) : messageOf(error)
+    return { status: { kind: 'failed', name, message }, tools: {}, close: async () => {} }
   }
 }
 
@@ -318,12 +319,42 @@ const withPath = (shellPath: string | undefined): Record<string, string> => (she
 
 const toolName = (server: string, tool: string) => `${server}__${tool}`.replace(/[^\w-]/g, '_').slice(0, TOOL_NAME_MAX)
 
-function failed(name: string, error: unknown): Connection {
-  // cross-spawn retries a missing command through cmd.exe on Windows, so the miss arrives as a client closed before the handshake
-  const isNotStarted =
-    error instanceof Error && (('code' in error && error.code === 'ENOENT') || error.message.includes('closed client'))
-  const message = isNotStarted ? strings().harness.mcp.commandNotFound : messageOf(error)
-  return { status: { kind: 'failed', name, message }, tools: {}, close: async () => {} }
+async function localFailure(server: z.infer<typeof StdioServer>, home: string, error: unknown): Promise<string> {
+  const words = strings().harness.mcp
+  const cwd = server.cwd ?? home
+  const message = messageOf(error)
+  if (process.platform === 'win32' && [server.command, ...server.args].some((part) => /[\r\n]/.test(part)))
+    return words.multiline
+  const closed = message === 'Attempted to send a request from a closed client' || message === 'Connection closed'
+  const missing = error instanceof Error && 'code' in error && error.code === 'ENOENT'
+  if (!closed && !missing) return message
+  try {
+    if (!(await fs.promises.stat(cwd)).isDirectory()) return words.workingDirectory
+  } catch {
+    return words.workingDirectory
+  }
+  if (process.platform === 'win32' ? await windowsCommandMissing(server, cwd) : missing) return words.commandNotFound
+  return closed ? words.disconnected : message
+}
+
+// On Windows cross-spawn can start cmd.exe even for a missing command. A closed connection alone proves nothing.
+async function windowsCommandMissing({ command, env }: z.infer<typeof StdioServer>, cwd: string): Promise<boolean> {
+  const variable = (key: string) =>
+    Object.entries(env).find(([name]) => name.toUpperCase() === key)?.[1] ?? process.env[key]
+  const folders = /[\\/]/.test(command) ? [cwd] : [cwd, ...(variable('PATH') ?? '').split(';')]
+  const extensions = ['', ...(variable('PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';')]
+  for (const folder of folders) {
+    const file = path.resolve(cwd, folder.replace(/^"(.*)"$/, '$1'), command)
+    for (const extension of extensions) {
+      try {
+        if ((await fs.promises.stat(file + extension)).isFile()) return false
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')))
+          return false
+      }
+    }
+  }
+  return true
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

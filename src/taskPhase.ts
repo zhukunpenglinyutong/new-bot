@@ -5,7 +5,7 @@ import type { TaskProcess } from '../shared/taskProcess'
 
 export const STALL_AFTER_MS = 2 * 60_000 // a coding agent deep in thought still reports every few seconds
 export const QUIET_AFTER_MS = 10_000
-// a coding agent told to stop is killed outright within seconds; past this, the app quit before it could see it exit
+// a process told to stop is killed outright within seconds; past this, the app quit before it could see it exit
 const STOPPING_MAX_MS = 15_000
 
 /** Where a task stands: at work, held up, or over and how. */
@@ -24,7 +24,7 @@ export function taskPhase(
     case 'running':
       return silenceOf(task, now) >= stallAfterMs && !isInQuietTool(process) ? 'stalled' : 'running'
     case 'stopped':
-      return process && isAgentExiting(process) && now - (task.endedAt ?? now) < STOPPING_MAX_MS
+      return process && isProcessExiting(process) && now - (task.endedAt ?? now) < STOPPING_MAX_MS
         ? 'stopping'
         : 'stopped'
     case 'interrupted':
@@ -113,6 +113,10 @@ const isInQuietTool = (process: TaskProcess | undefined) =>
   process?.steps.some((step) => step.kind === 'tool' && step.tool !== 'run_coding_agent' && step.endedAt === null) ??
   false
 
-// stopped, its coding agent was asked to exit and has not yet: it is ended for good within seconds
-const isAgentExiting = (process: TaskProcess) =>
-  process.steps.some((step) => step.kind === 'tool' && step.tool === 'run_coding_agent' && step.endedAt === null)
+const isProcessExiting = (process: TaskProcess) =>
+  process.steps.some(
+    (step) =>
+      step.kind === 'tool' &&
+      (step.tool === 'run_coding_agent' || step.tool === 'run_command') &&
+      step.endedAt === null,
+  )

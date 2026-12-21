@@ -92,11 +92,13 @@ export function createStore(file: string) {
      where used_skill is not null and coalesce(tasks.bot_id, entries.transcript_id) in (select value from json_each(?))
      group by used_skill`,
   )
+  // Old Windows entries use backslashes. Compare both spellings without rewriting the original transcripts.
+  const libraryPath = (field: string) => (path.sep === '\\' ? `replace(${field}, char(92), '/')` : field)
   const readLibraryWrites = db.prepare(
-    `select ${CHANGED_FILE} as file, json_extract(data, '$.at') as at from entries where ${OF_BOT} and case when json_valid(data) then ${LIBRARY_CHANGE} end order by at, seq`,
+    `select ${libraryPath(CHANGED_FILE)} as file, json_extract(data, '$.at') as at from entries where ${OF_BOT} and case when json_valid(data) then ${LIBRARY_CHANGE} end order by at, seq`,
   )
   const readLibraryChanges = db.prepare(
-    `select transcript_id, data from entries where ${OF_BOT} and case when json_valid(data) then (${LIBRARY_CHANGE}) and ${CHANGED_FILE} = ? end order by json_extract(data, '$.at'), seq`,
+    `select transcript_id, data from entries where ${OF_BOT} and case when json_valid(data) then (${LIBRARY_CHANGE}) and ${libraryPath(CHANGED_FILE)} = ${libraryPath('?')} end order by json_extract(data, '$.at'), seq`,
   )
   const readRange = db.prepare(
     `select data from entries where transcript_id = ? and seq between ? and ? and ${NOT_DELETED} order by seq`,

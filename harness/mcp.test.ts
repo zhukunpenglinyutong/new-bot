@@ -61,6 +61,7 @@ afterEach(async () => {
   await Promise.all(opened.map((mcp) => mcp.close()))
   for (const server of servers) server.close()
   vi.unstubAllEnvs()
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
 })
 
 const memoryLogins = () => {
@@ -313,3 +314,40 @@ function oauthServer(loginPage?: string): http.RequestListener {
     return json({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found' } })
   }
 }
+
+it('distinguishes a program that starts and exits from a missing command, including on retry', async () => {
+  fs.writeFileSync(serverFile, "require('fs').appendFileSync('started', 'x'); process.exit(7)")
+  const mcp = open()
+  for (const view of [await mcp.add(echoConfig('crash')), await mcp.reconnect('crash')]) {
+    expect(view.servers[0]).toMatchObject({ kind: 'failed', message: expect.not.stringContaining('找不到这个命令') })
+  }
+  expect(fs.readFileSync(path.join(dir, 'started'), 'utf8')).toBe('xx')
+})
+
+it('distinguishes a missing working directory from a missing program', async () => {
+  const server = { command: process.execPath, cwd: path.join(dir, 'missing'), args: [serverFile] }
+  const view = await open().add(JSON.stringify({ mcpServers: { echo: server } }))
+  expect(view.servers[0]).toMatchObject({ kind: 'failed', message: expect.stringContaining('工作目录') })
+})
+
+it('preserves a remote server error containing closed client', async () => {
+  const message = 'closed client session, retry'
+  const url = await serve(async (request, response) => {
+    if (request.method !== 'POST') return response.writeHead(405).end()
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const { id, method, params } = JSON.parse(Buffer.concat(chunks).toString())
+    if (id === undefined) return response.writeHead(202).end()
+    const result = {
+      protocolVersion: params?.protocolVersion,
+      capabilities: { tools: {} },
+      serverInfo: { name: 'test', version: '1' },
+    }
+    const answer = method === 'initialize' ? { result } : { error: { code: -32603, message } }
+    response
+      .writeHead(200, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', id, ...answer }))
+  })
+  const view = await open().add(JSON.stringify({ mcpServers: { remote: { url } } }))
+  expect(view.servers[0]).toMatchObject({ kind: 'failed', message })
+})

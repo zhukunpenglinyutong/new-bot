@@ -1,8 +1,10 @@
 import { builtinModules } from 'node:module'
 import { defineConfig } from 'vite'
+import { setup as buildWindowsJob } from './scripts/buildWindowsJob'
 
 // Main + preload bundled to CommonJS for Electron. Dependencies are inlined, so the app needs no node_modules at runtime.
 export default defineConfig({
+  plugins: [{ name: 'windows-job', writeBundle: () => buildWindowsJob() }],
   build: {
     outDir: 'dist-electron',
     emptyOutDir: true,

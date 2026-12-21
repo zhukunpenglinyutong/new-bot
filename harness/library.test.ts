@@ -228,3 +228,51 @@ it('refuses to save a text too big to open again', () => {
   workspace.write('big.md', 'x')
   expect(() => save('big.md', '字'.repeat(400_000), null)).toThrow('MB')
 })
+
+it('keeps Windows writes, user saves and edits in a single history across upgrades and restarts', () => {
+  const old = 'notes\\周报 1.md'
+  const current = 'notes/周报 1.md'
+  function reopen() {
+    store.close()
+    const original = path.sep
+    try {
+      Object.defineProperty(path, 'sep', { value: '\\' })
+      store = createStore(path.join(dir, 'app.db'))
+    } finally {
+      Object.defineProperty(path, 'sep', { value: original })
+    }
+  }
+  reopen()
+  workspace.write(current, '原文')
+  startTask('task-1')
+  store.append('task-1', {
+    kind: 'tool',
+    name: 'write_file',
+    input: { path: old, content: '原文' },
+    output: { written: old },
+  })
+  store.append('chief', { kind: 'file-edit', path: old, content: '草稿' })
+  expect(paths()).toEqual([current])
+  expect(libraryVersions(store, 'chief', current).map((version) => version.content)).toEqual(['原文', '草稿'])
+  startTask('task-2')
+  editWith('task-2', current, '草稿', '定稿')
+  save(current, '发布', null)
+  reopen()
+  expect(paths()).toEqual([current])
+  for (const file of [current, old]) {
+    expect(libraryVersions(store, 'chief', file).map((version) => version.content)).toEqual([
+      '原文',
+      '草稿',
+      '定稿',
+      '发布',
+    ])
+  }
+  expect(store.range('chief', 1, 1)[0]).toMatchObject({ path: old })
+})
+
+it.skipIf(process.platform === 'win32')('keeps a literal POSIX backslash distinct from a folder separator', () => {
+  writeWith('task-1', 'notes\\file.md', '名字')
+  writeWith('task-2', 'notes/file.md', '目录')
+  expect(paths()).toHaveLength(2)
+  expect(libraryVersions(store, 'chief', 'notes/file.md').map((version) => version.content)).toEqual(['目录'])
+})

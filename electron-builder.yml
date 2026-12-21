@@ -20,6 +20,7 @@ mac:
       arch: [arm64, x64]
   artifactName: New-Bot-${version}-${arch}.${ext}
 win:
+  asarUnpack: dist-electron/windowsJob.exe
   icon: build/icon-win.png # Windows draws icons edge to edge, so the macOS grid margin in icon-1024.png would shrink it
   target:
     - target: nsis

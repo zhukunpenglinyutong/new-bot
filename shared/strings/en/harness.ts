@@ -77,6 +77,10 @@ export const harness: Strings['harness'] = {
     topLevel: 'top level',
     invalid: (where, reason) => `The MCP config has an error (${where}): ${reason}`,
     notJson: (reason) => `The MCP config is not valid JSON: ${reason}`,
+    workingDirectory: 'Cannot open the MCP working directory. Check cwd and its permissions.',
+    multiline:
+      'MCP commands and arguments on Windows must be single lines. Save the script in a file and pass its path.',
+    disconnected: 'The MCP server closed during connection. Check its arguments and configuration.',
     commandNotFound:
       'Command not found: check it is installed (npx needs Node.js), or write the command as a full path',
     nameTaken: (name) =>

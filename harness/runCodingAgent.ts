@@ -1,12 +1,11 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import type { CliEvent, CodingAgentCli, Effort } from './codingAgentCli'
-import { IS_WINDOWS, killTree } from './command'
+import { IS_WINDOWS, spawnTaskProcess } from './processTree'
+import { cmdArgs, windowsCmd } from './commandShell'
 import { loginShellEnv } from './loginShellEnv'
 import { clip } from './textWindow'
 
 const STDERR_TAIL_CHARS = 2000
 const EXIT_DRAIN_MS = 3000 // output still open this long after it exits is held by something it left behind
-const KILL_AFTER_MS = 5000 // a CLI still running this long after it was asked to stop is killed outright
 // what cmd.exe passes through unchanged: options, ids, model names (opus[1m], …@20251101) and `key="value"` settings
 const SHIM_SAFE_ARG = /^[\w.:="/@[\]-]+$/
 // the user's environment as their terminal has it, less what only describes this app's own process
@@ -45,29 +44,23 @@ export async function runCodingAgent(
   // a prompt that starts like an option, a file reference or a slash command would be taken for one
   const prompt = /^[-@/]/.test(input.prompt) ? ` ${input.prompt}` : input.prompt
   const launch = launchOf(file, cli.args({ ...input, prompt }))
-  const child = spawn(launch.command, launch.args, {
-    cwd: input.cwd,
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env,
-    shell: launch.shell,
-    detached: !IS_WINDOWS, // without its own process group, stopping it would leave the commands it started running
-    windowsHide: true,
-  })
-  const stop = () => {
-    killTree(child.pid)
-    setTimeout(() => killTree(child.pid, 'SIGKILL'), KILL_AFTER_MS).unref()
-    child.stdout.destroy()
-    child.stderr.destroy()
-  }
-  signal.addEventListener('abort', stop, { once: true })
+  const processTree = launch.shell
+    ? spawnTaskProcess(windowsCmd(), cmdArgs(launch.command), input.cwd, env, signal)
+    : spawnTaskProcess(launch.command, launch.args, input.cwd, env, signal)
+  const { child } = processTree
   child.stdin.on('error', () => {}) // a CLI that exits before reading its prompt closes the pipe; its exit says why
   child.stdin.end(cli.isPromptOnStdin ? prompt : '')
   let state: Gathered = { sessionId: input.sessionId, reply: '', result: null, errors: [] }
-  const ended = await readToEnd(child, cli, input.onOutput, (event) => {
+  const ended = await readToEnd(processTree, cli, input.onOutput, (event) => {
     state = gather(state, event)
     input.onEvent(event)
-  }).finally(() => signal.removeEventListener('abort', stop))
-  return outcomeOf(cli, state, { ...ended, isTimedOut: timeout.aborted, isStopped: signal.aborted, input })
+  })
+  return outcomeOf(cli, state, {
+    ...ended,
+    isTimedOut: timeout.aborted && signal.reason === timeout.reason,
+    isStopped: signal.aborted,
+    input,
+  })
 }
 
 /** The environment of the user's terminal: the keys, proxies and addresses their CLIs are set up with. */
@@ -93,8 +86,8 @@ export function launchOf(file: string, args: string[]): { command: string; args:
 }
 
 /** Hands on every event of its output, line by line, until it has exited and its output has closed. */
-function readToEnd(
-  child: ChildProcessWithoutNullStreams,
+async function readToEnd(
+  { child, closed }: ReturnType<typeof spawnTaskProcess>,
   cli: CodingAgentCli,
   onOutput: () => void,
   onEvent: (event: CliEvent) => void,
@@ -126,21 +119,17 @@ function readToEnd(
     stderr = (stderr + chunk).slice(-STDERR_TAIL_CHARS)
   })
   // what it left running would hold the output open and keep the run from ending
-  child.on('exit', () => {
-    if (!IS_WINDOWS) killTree(child.pid)
-    setTimeout(() => {
+  let drain: NodeJS.Timeout | undefined
+  child.once('exit', () => {
+    drain = setTimeout(() => {
       child.stdout.destroy()
       child.stderr.destroy()
     }, EXIT_DRAIN_MS).unref()
   })
-  return new Promise<Ended>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', (code, killedBy) => {
-      read(pending)
-      if (failure) reject(failure)
-      else resolve({ code, killedBy, stderr })
-    })
-  })
+  const ended = await closed.finally(() => clearTimeout(drain))
+  read(pending)
+  if (failure) throw failure
+  return { ...ended, stderr }
 }
 
 interface Gathered {
