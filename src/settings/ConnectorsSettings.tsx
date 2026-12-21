@@ -6,7 +6,7 @@ import { ipcErrorMessage } from '../ipcErrorMessage'
 import { Button, PrimaryButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { Segmented } from '../ui/Segmented'
-import { AddConnectorDialog, type Opening } from './AddConnectorDialog'
+import { AddConnectorDialog, type ConnectorDrafts, type Opening } from './AddConnectorDialog'
 import { ConnectorLogo } from './ConnectorLogo'
 import { type ConnectorEntry, connectorOf, entriesOf, foundPrograms, statusOf } from './connectorEntries'
 import { KindTag } from './KindTag'
@@ -24,6 +24,7 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
   const words = strings().connectors.page
   const connectors = useConnectors(bridge)
   const [open, setOpen] = useState<Open | null>(null)
+  const [drafts, setDrafts] = useState<ConnectorDrafts>({})
   const [tab, setTab] = useState<ConnectorTag | 'all'>('all')
   const [fixing, setFixing] = useState<string | null>(null) // the key of the row whose login or reconnect is running
   const [failure, setFailure] = useState('')
@@ -118,6 +119,8 @@ export function ConnectorsSettings({ bridge }: { bridge: Bridge }) {
           <AddConnectorDialog
             connectors={connectors}
             opening={open.opening}
+            drafts={drafts}
+            onDraftsChange={setDrafts}
             onManage={(key) => setOpen({ kind: 'manage', key })}
             onClose={() => setOpen(null)}
           />

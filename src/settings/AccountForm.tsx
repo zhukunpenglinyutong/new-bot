@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { AppBridge } from '../../shared/bridge'
 import {
   ACCOUNT_NAME_MAX,
+  type AccountInput,
   type AccountUse,
   type AccountView,
   type ModelServicesView,
@@ -15,9 +16,15 @@ import { ServiceLogo } from './ModelLogo'
 import { usesOf } from './usesOf'
 import { strings } from '../../shared/strings'
 
+export interface AccountDraft extends Pick<AccountInput, 'name' | 'baseURL' | 'apiKey'> {
+  isAddressShown: boolean
+}
+
 interface Props {
   service: Service
   account: AccountView | null // null: connecting a new one
+  draft: AccountDraft | undefined
+  onDraftChange: (draft: AccountDraft) => void
   services: ModelServicesView
   use: AccountUse | null // what it is being connected for
   bridge: Pick<AppBridge, 'saveAccount' | 'removeAccount'>
@@ -32,6 +39,8 @@ interface Props {
 export function AccountForm({
   service,
   account,
+  draft,
+  onDraftChange,
   services,
   use,
   bridge,
@@ -42,10 +51,14 @@ export function AccountForm({
   onClose,
 }: Props) {
   const words = strings().models.account
-  const [apiKey, setApiKey] = useState('')
-  const [baseURL, setBaseURL] = useState(account?.baseURL ?? service.baseURL)
-  const [name, setName] = useState(account?.name ?? '')
-  const [isAddressShown, setIsAddressShown] = useState(service.kind !== 'key' || baseURL !== service.baseURL)
+  const [restoredKey] = useState(draft?.apiKey)
+  const fields = draft ?? {
+    name: account?.name ?? '',
+    baseURL: account?.baseURL ?? service.baseURL,
+    apiKey: '',
+    isAddressShown: service.kind !== 'key' || (account !== null && account.baseURL !== service.baseURL),
+  }
+  const { name, baseURL, apiKey, isAddressShown } = fields
   const usedFor = account ? usesOf(services, account) : []
   const isChanged = !account || apiKey.trim() !== '' || baseURL !== account.baseURL || name !== account.name
   const keepsKey = account !== null && baseURL === account.baseURL
@@ -58,7 +71,7 @@ export function AccountForm({
       id="account-key"
       autoFocus
       value={apiKey}
-      onChange={setApiKey}
+      onChange={(apiKey) => onDraftChange({ ...fields, apiKey })}
       placeholder={keyPlaceholder(service, account, keepsKey)}
     />
   )
@@ -67,7 +80,9 @@ export function AccountForm({
       id="account-address"
       label={words.address}
       value={baseURL}
-      onChange={(event) => setBaseURL(event.target.value)}
+      onChange={(event) =>
+        onDraftChange({ ...fields, baseURL: event.target.value, apiKey: apiKey === restoredKey ? '' : apiKey })
+      }
       placeholder={service.kind === 'custom' ? 'https://…/v1' : service.baseURL}
     />
   )
@@ -99,7 +114,7 @@ export function AccountForm({
             label={words.name}
             autoFocus={!account}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => onDraftChange({ ...fields, name: event.target.value })}
             placeholder={words.namePlaceholder}
             maxLength={ACCOUNT_NAME_MAX}
           />
@@ -116,7 +131,11 @@ export function AccountForm({
               </a>
             )}
             {use !== 'search' && !isAddressShown && (
-              <button type="button" onClick={() => setIsAddressShown(true)} className="rounded-sm px-1 text-soft">
+              <button
+                type="button"
+                onClick={() => onDraftChange({ ...fields, isAddressShown: true })}
+                className="rounded-sm px-1 text-soft"
+              >
                 {words.customAddress}
               </button>
             )}

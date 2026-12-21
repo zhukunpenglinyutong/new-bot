@@ -9,9 +9,15 @@ import { ApiKeyField } from './ApiKeyField'
 import { ConnectionForm } from './ConnectionForm'
 import { FormField } from './FormField'
 
+export interface TavilyDraft extends TavilyInput {
+  isAddressShown: boolean
+}
+
 interface Props {
   bridge: Pick<AppBridge, 'saveTavily' | 'removeTavily'>
   tavily: ModelServicesView['tavily']
+  draft: TavilyDraft | undefined
+  onDraftChange: (draft: TavilyDraft | undefined) => void
   isActive: boolean
   onDone: (services: ModelServicesView) => void
   onClose: () => void
@@ -19,11 +25,14 @@ interface Props {
 
 const KEY_PAGE = 'https://app.tavily.com/'
 
-export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Props) {
+export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, onDone, onClose }: Props) {
   const { account, page, tavily: words, useNames } = strings().models
-  const [endpoint, setEndpoint] = useState(tavily?.endpoint ?? TAVILY_ENDPOINT)
-  const [isAddressShown, setIsAddressShown] = useState(endpoint !== TAVILY_ENDPOINT)
-  const [apiKey, setApiKey] = useState('')
+  const fields = draft ?? {
+    endpoint: tavily?.endpoint ?? TAVILY_ENDPOINT,
+    apiKey: '',
+    isAddressShown: tavily !== null && tavily.endpoint !== TAVILY_ENDPOINT,
+  }
+  const { endpoint, isAddressShown, apiKey } = fields
   const [isPending, setIsPending] = useState(false)
   const usedFor = isActive ? [useNames.search] : []
   const canonicalEndpoint = TavilyInput.shape.endpoint.safeParse(endpoint).data
@@ -42,6 +51,10 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
   const close = () => {
     if (!isPending) onClose()
   }
+  const cancel = () => {
+    onDraftChange(undefined)
+    onClose()
+  }
 
   return (
     <Dialog labelledBy="tavily-title" onClose={close} className="w-[420px] rounded-2xl bg-canvas">
@@ -51,8 +64,11 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
         isPending={isPending}
         onPendingChange={setIsPending}
         onSave={save}
-        onDone={onDone}
-        onClose={onClose}
+        onDone={(next) => {
+          onDraftChange(undefined)
+          onDone(next)
+        }}
+        onClose={cancel}
         connection={tavily && { name: words.name, usedFor, onDisconnect: () => bridge.removeTavily() }}
       >
         <header className="flex items-center gap-2.5 pt-4 pr-3 pl-5">
@@ -60,7 +76,7 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
           <h2 id="tavily-title" className="flex-1 text-lg font-semibold">
             {tavily ? words.name : account.connectService(words.name)}
           </h2>
-          <IconButton icon="close" label={account.close} onClick={onClose} />
+          <IconButton icon="close" label={account.close} onClick={cancel} />
         </header>
         <div className="flex flex-col gap-3.5 px-5 pt-3">
           {tavily && <p className="text-sm text-muted">{page.usedFor(usedFor)}</p>}
@@ -72,10 +88,7 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
                 inputMode="url"
                 autoComplete="off"
                 value={endpoint}
-                onChange={(event) => {
-                  setEndpoint(event.target.value)
-                  setApiKey('')
-                }}
+                onChange={(event) => onDraftChange({ ...fields, endpoint: event.target.value, apiKey: '' })}
                 placeholder={TAVILY_ENDPOINT}
               />
               <p className="-mt-1.5 text-xs text-muted">{words.addressHint}</p>
@@ -86,7 +99,7 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
             id="tavily-key"
             autoFocus={!isAddressShown}
             value={apiKey}
-            onChange={setApiKey}
+            onChange={(apiKey) => onDraftChange({ ...fields, apiKey })}
             placeholder={keyPlaceholder}
           />
           {isOfficial && (
@@ -95,7 +108,11 @@ export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Prop
                 {account.getKeyAt(new URL(KEY_PAGE).host)}
               </a>
               {!isAddressShown && (
-                <button type="button" onClick={() => setIsAddressShown(true)} className="rounded-sm px-1 text-soft">
+                <button
+                  type="button"
+                  onClick={() => onDraftChange({ ...fields, isAddressShown: true })}
+                  className="rounded-sm px-1 text-soft"
+                >
                   {account.customAddress}
                 </button>
               )}

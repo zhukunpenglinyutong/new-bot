@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
@@ -62,6 +62,127 @@ function renderPage(services = CONNECTED) {
   render(<Page />)
   return { bridge, onServicesChange, user: userEvent.setup() }
 }
+
+async function clickBackdrop(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = screen.getByRole('dialog')
+  await user.click(dialog)
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+}
+
+it('restores the first DeepSeek form with its key masked when reopened from Add account', async () => {
+  const { user, bridge } = renderPage({ accounts: [], chat: null, searchProvider: null, tavily: null })
+  await user.click(screen.getByRole('button', { name: '自定义接口地址' }))
+  const address = screen.getByLabelText('接口地址')
+  await user.clear(address)
+  await user.type(address, 'https://proxy.example/v1')
+  await user.type(screen.getByLabelText('API Key'), 'sk-draft')
+  await user.click(screen.getByRole('button', { name: '显示 Key' }))
+  await clickBackdrop(user)
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '添加账号' }))
+  await user.click(await screen.findByRole('button', { name: /^DeepSeek/ }))
+  expect(screen.getByLabelText('API Key')).toHaveValue('sk-draft')
+  expect(screen.getByLabelText('API Key')).toHaveAttribute('type', 'password')
+  expect(screen.getByLabelText('接口地址')).toHaveValue('https://proxy.example/v1')
+})
+
+it('never carries a custom DeepSeek address or key into built-in search', async () => {
+  const { user } = renderPage({ accounts: [], chat: null, searchProvider: null, tavily: null })
+  await user.click(screen.getByRole('button', { name: '自定义接口地址' }))
+  await user.type(screen.getByLabelText('接口地址'), '/proxy')
+  await user.type(screen.getByLabelText('API Key'), 'sk-proxy')
+  await clickBackdrop(user)
+  await user.click(screen.getByRole('button', { name: '未开启' }))
+  await user.click(await screen.findByRole('menuitemcheckbox', { name: 'DeepSeek 内置搜索' }))
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+  expect(screen.queryByLabelText('接口地址')).not.toBeInTheDocument()
+})
+
+it('does not revive a previous DeepSeek key after connecting through search and disconnecting', async () => {
+  const empty = { accounts: [], chat: null, searchProvider: null, tavily: null }
+  const { user, bridge } = renderPage(empty)
+  await user.type(screen.getByLabelText('API Key'), 'sk-draft')
+  await clickBackdrop(user)
+  bridge.saveAccount.mockResolvedValue(CONNECTED)
+  await user.click(screen.getByRole('button', { name: '未开启' }))
+  await user.click(await screen.findByRole('menuitemcheckbox', { name: 'DeepSeek 内置搜索' }))
+  await user.type(screen.getByLabelText('API Key'), 'sk-search{enter}')
+  await user.click(await screen.findByRole('button', { name: /DeepSeek.*在用/ }))
+  await user.click(screen.getByRole('button', { name: '断开' }))
+  const confirm = await screen.findByRole('dialog', { name: '断开 DeepSeek？' })
+  await user.click(within(confirm).getByRole('button', { name: '断开' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: '添加账号' }))
+  await user.click(await screen.findByRole('button', { name: /^DeepSeek/ }))
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+})
+
+it('does not reuse a restored key when changing to a different model endpoint', async () => {
+  const { user } = renderPage()
+  const open = () => user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))
+  await open()
+  await user.type(screen.getByLabelText('API Key'), 'sk-private')
+  await clickBackdrop(user)
+  await open()
+  await user.click(screen.getByRole('button', { name: '自定义接口地址' }))
+  await user.clear(screen.getByLabelText('接口地址'))
+  await user.type(screen.getByLabelText('接口地址'), 'https://other.example/v1')
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+})
+
+it('keeps partial edits separate for two accounts on the same compatible service', async () => {
+  const first = { ...OPENAI, id: 'first', service: 'custom' as const, name: '公司' }
+  const second = { ...first, id: 'second', name: '家里' }
+  const { user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, first, second] })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  await user.type(screen.getByLabelText('名称'), '内网')
+  await user.type(screen.getByLabelText('API Key'), 'sk-work')
+  await clickBackdrop(user)
+  await user.click(screen.getByRole('button', { name: /^家里/ }))
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+  expect(screen.getByLabelText('名称')).toHaveValue('家里')
+  await user.type(screen.getByLabelText('API Key'), 'sk-home')
+  await clickBackdrop(user)
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  expect(screen.getByLabelText('名称')).toHaveValue('公司内网')
+  expect(screen.getByLabelText('API Key')).toHaveValue('sk-work')
+})
+
+it.each(['取消', '关闭', '保存'])('clears an account draft after choosing %s', async (action) => {
+  const { user } = renderPage()
+  const open = () => user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))
+  await open()
+  await user.type(screen.getByLabelText('API Key'), 'sk-test')
+  await clickBackdrop(user)
+  await open()
+  expect(screen.getByLabelText('API Key')).toHaveValue('sk-test')
+  await user.click(screen.getByRole('button', { name: action }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await open()
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+})
+
+it('restores the Tavily key with its endpoint only until the user cancels', async () => {
+  const { user } = renderPage()
+  const open = async () => {
+    await user.click(screen.getByRole('button', { name: 'DeepSeek 内置搜索' }))
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Tavily' }))
+  }
+  await open()
+  await user.click(screen.getByRole('button', { name: '自定义接口地址' }))
+  await user.type(screen.getByLabelText('接口地址'), '/custom')
+  await user.type(screen.getByLabelText('API Key'), 'tvly-test')
+  await clickBackdrop(user)
+  await open()
+  expect(screen.getByLabelText('接口地址')).toHaveValue(TAVILY.endpoint + '/custom')
+  expect(screen.getByLabelText('API Key')).toHaveValue('tvly-test')
+  await user.click(screen.getByRole('button', { name: '取消' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await open()
+  expect(screen.queryByLabelText('接口地址')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+})
 
 it('switches the main model to another model of the account from its menu and says it is saved', async () => {
   const { bridge, user } = renderPage()

@@ -13,12 +13,12 @@ import { ipcErrorMessage, settle } from '../ipcErrorMessage'
 import type { MenuEntry } from '../ui/ContextMenu'
 import { Icon } from '../ui/Icon'
 import { useFlash } from '../ui/useFlash'
-import { AccountDialog, type AccountStep } from './AccountDialog'
+import { AccountDialog, type AccountDrafts, type AccountStep } from './AccountDialog'
 import { ServiceLogo } from './ModelLogo'
 import { type ModelList, modelMenu } from './modelMenu'
 import { PickerButton } from './PickerButton'
 import { SettingsPage, SettingsRow, SettingsSection } from './SettingsSection'
-import { TavilyDialog } from './TavilyDialog'
+import { TavilyDialog, type TavilyDraft } from './TavilyDialog'
 import { usesOf } from './usesOf'
 import { strings } from '../../shared/strings'
 
@@ -48,6 +48,8 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
     services.accounts.length === 0 && !services.tavily ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
   )
   const [isManagingTavily, setIsManagingTavily] = useState(false)
+  const [accountDrafts, setAccountDrafts] = useState<AccountDrafts>({})
+  const [tavilyDraft, setTavilyDraft] = useState<TavilyDraft>()
   const [said, say] = useFlash<{ use: AccountUse; text: string }>()
   const [failure, setFailure] = useState<{ use: AccountUse; message: string } | null>(null)
   const [lists, setLists] = useState<Record<string, ModelList>>({})
@@ -182,6 +184,8 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
           <AccountDialog
             start={editing.start}
             use={editing.use}
+            drafts={accountDrafts}
+            onDraftsChange={setAccountDrafts}
             services={services}
             bridge={bridge}
             onDone={(next) => {
@@ -199,6 +203,8 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
           <TavilyDialog
             bridge={bridge}
             tavily={tavily}
+            draft={tavilyDraft}
+            onDraftChange={setTavilyDraft}
             isActive={searchProvider === 'tavily'}
             onDone={(next) => {
               onServicesChange(next)
