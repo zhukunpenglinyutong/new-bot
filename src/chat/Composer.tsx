@@ -366,10 +366,10 @@ function atHistoryBoundary(editor: HTMLElement, text: string, isPrevious: boolea
 /** Whether the box shows its text on one line: there Up and Down have no line to move the caret to. */
 function isOneLine(editor: HTMLElement, text: string): boolean {
   const style = window.getComputedStyle(editor)
-  const lineHeight = Math.ceil(
-    Number.parseFloat(style.lineHeight) + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
-  )
-  return !text.includes('\n') && editor.scrollHeight <= lineHeight
+  const lineHeight =
+    Number.parseFloat(style.lineHeight) + Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+  const oneLineHeight = Math.max(lineHeight, Number.parseFloat(style.minHeight) || 0)
+  return !text.includes('\n') && editor.scrollHeight <= Math.ceil(oneLineHeight)
 }
 
 function typedMention(editor: HTMLElement): TypedMention | null {

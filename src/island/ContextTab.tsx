@@ -123,7 +123,7 @@ export function ContextTab({ context }: { context: ContextView }) {
         <button
           type="button"
           onClick={() => copy(joinSections(context.sections))}
-          className="flex h-7 items-center gap-1.5 rounded-full bg-white/12 px-3 text-sm"
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-white/12 px-3 text-sm"
         >
           <Icon name={copied === 'done' ? 'check' : 'copy'} size={14} />
           {copied ? COPIED_LABEL[copied] : words.copyPrompt}

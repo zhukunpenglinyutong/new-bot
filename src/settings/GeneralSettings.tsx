@@ -6,7 +6,7 @@ import { strings } from '../../shared/strings'
 import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
 import { ipcErrorMessage } from '../ipcErrorMessage'
-import { ACCENTS, type Preferences, THEMES } from '../preferences'
+import { ACCENTS, FONT_SIZES, type Preferences, THEMES } from '../preferences'
 import { OkrGuide } from './OkrGuide'
 import { SettingsPage, SettingsRow, SettingsSection, SettingsSelect } from './SettingsSection'
 
@@ -45,6 +45,14 @@ export function GeneralSettings({ bridge, preferences, onPreferencesChange, isOk
             value={preferences.theme}
             options={THEMES}
             onChange={(theme) => change({ theme })}
+          />
+        </SettingsRow>
+        <SettingsRow id="font-size" label={words.fontSize}>
+          <SettingsSelect
+            id="font-size"
+            value={preferences.fontSize}
+            options={FONT_SIZES}
+            onChange={(fontSize) => change({ fontSize })}
           />
         </SettingsRow>
         <SettingsRow id="accent" label={words.accent} hint={words.accentHint}>

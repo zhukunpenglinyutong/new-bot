@@ -175,7 +175,7 @@ export function ChatView({
 
   return (
     <main
-      className="relative flex min-w-0 flex-1 flex-col"
+      className="@container relative flex min-w-0 flex-1 flex-col"
       onDragOver={(event) => {
         if (!takesFiles(event)) return
         event.preventDefault()
@@ -201,7 +201,11 @@ export function ChatView({
         onClick={onTogglePanel}
         className="no-drag absolute top-3 right-3 z-[3]"
       />
-      <div ref={scrollRef} className="flex-1 overflow-y-auto">
+      <div
+        ref={scrollRef}
+        data-has-header={Boolean(header) || undefined}
+        className="@container-size flex-1 overflow-y-auto @max-5xl:data-has-header:mt-11"
+      >
         <div className="relative mx-auto max-w-[1000px] px-6 pb-6">
           {/* top fade so messages dissolve under the floating island */}
           <div className="pointer-events-none sticky top-0 z-[1] -mb-[70px] h-[70px] bg-gradient-to-b from-canvas from-30% to-canvas/0" />

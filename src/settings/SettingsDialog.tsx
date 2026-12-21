@@ -86,7 +86,7 @@ export function SettingsDialog({
       className="h-[min(640px,88vh)] w-[min(880px,92vw)] overflow-hidden rounded-2xl bg-canvas"
     >
       <div className="relative flex h-full">
-        <nav className="flex w-[220px] shrink-0 flex-col gap-0.5 border-r border-line px-3 py-4">
+        <nav className="flex w-max min-w-[220px] shrink-0 flex-col gap-0.5 border-r border-line px-3 py-4">
           {pages.map((entry) => (
             <button
               key={entry.page}

@@ -26,7 +26,13 @@ export function Island({ view, children }: Props) {
     >
       <div ref={contentRef} className="absolute top-0 left-1/2 w-max -translate-x-1/2">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={view} initial={CONTENT_HIDDEN} animate={CONTENT_SHOWN} exit={CONTENT_LEAVING}>
+          <motion.div
+            key={view}
+            className="max-h-[calc(100cqh-1.5rem)] overflow-y-auto"
+            initial={CONTENT_HIDDEN}
+            animate={CONTENT_SHOWN}
+            exit={CONTENT_LEAVING}
+          >
             {children}
           </motion.div>
         </AnimatePresence>

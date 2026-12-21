@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { Preferences, Theme } from '../preferences'
 
-/** Puts the chosen theme on <html>, where src/index.css reads it; dialogs render into <body>, so it cannot sit lower. */
-export function useDocumentTheme(preference: Preferences['theme']): Theme {
+/** Dialogs render into <body>, so the theme and font size must apply to the whole document. */
+export function useDocumentTheme({ theme: preference, fontSize }: Pick<Preferences, 'theme' | 'fontSize'>): Theme {
   const media = useMemo(
     () => (preference === 'system' ? matchMedia('(prefers-color-scheme: dark)') : null),
     [preference],
@@ -16,9 +16,9 @@ export function useDocumentTheme(preference: Preferences['theme']): Theme {
   )
   const isSystemDark = useSyncExternalStore(subscribe, () => media?.matches ?? false)
   const theme = preference === 'system' ? (isSystemDark ? 'dark' : 'light') : preference
-  // layout effect: the first paint already has the right colours
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
-  }, [theme])
+    document.documentElement.dataset.fontSize = fontSize
+  }, [theme, fontSize])
   return theme
 }

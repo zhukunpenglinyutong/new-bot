@@ -100,7 +100,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const [panelWidth, setPanelWidth] = usePersistentState('panelWidth', PanelWidth)
   const [preferences, setPreferences] = usePersistentState('preferences', Preferences)
   const [miniAppRunsState, dispatchMiniAppRuns] = useReducer(miniAppRuns, EMPTY_RUNS)
-  const theme = useDocumentTheme(preferences.theme)
+  const theme = useDocumentTheme(preferences)
   const activity = useBotActivities()
   const notices = useIslandNotices()
 

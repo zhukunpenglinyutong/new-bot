@@ -5,6 +5,7 @@ export const settings = {
     title: '通用',
     appearance: '外观',
     theme: '主题',
+    fontSize: '字体大小',
     accent: '强调色',
     accentHint: '你发出的消息气泡用什么颜色',
     chat: '聊天',

@@ -502,6 +502,21 @@ describe('App on a scripted bridge', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
   })
 
+  it('applies the font size immediately and restores it on reload', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '通用' }))
+    const size = screen.getByRole('combobox', { name: '字体大小' })
+    expect(size).toHaveDisplayValue('默认')
+    await user.selectOptions(size, '特大')
+    expect(document.documentElement).toHaveAttribute('data-font-size', 'extra-large')
+    cleanup()
+    document.documentElement.removeAttribute('data-font-size')
+    renderApp()
+    expect(document.documentElement).toHaveAttribute('data-font-size', 'extra-large')
+  })
+
   it('continues following the system after a reload until a fixed theme is chosen', async ({ onTestFinished }) => {
     const darkScheme = Object.assign(new EventTarget(), {
       media: '(prefers-color-scheme: dark)',

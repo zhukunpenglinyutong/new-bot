@@ -7,6 +7,7 @@ export const settings: Strings['settings'] = {
     title: 'General',
     appearance: 'Appearance',
     theme: 'Theme',
+    fontSize: 'Font size',
     accent: 'Accent color',
     accentHint: 'The color of the bubbles you send',
     chat: 'Chat',

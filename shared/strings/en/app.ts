@@ -25,6 +25,7 @@ export const app: Strings['app'] = {
     typing: 'Typing…',
   },
   themes: { light: 'Light', dark: 'Dark', system: 'Follow system' },
+  fontSizes: { small: 'Small', default: 'Default', large: 'Large', extraLarge: 'Extra large' },
   accents: { black: 'Black', bot: 'Bot color' },
   failures: {
     saveSidebar: 'Could not save the sidebar',
