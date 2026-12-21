@@ -43,6 +43,7 @@ export const DEMO_SIDEBAR: SidebarState = {
   },
   pinned: [MAIN_BOT.id, secretary().id],
   hidden: [],
+  archived: [],
   unread: {},
   seenAt: { support: Date.now() - 60 * 60_000 },
   ungroupedCollapsed: false,

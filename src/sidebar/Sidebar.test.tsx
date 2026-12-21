@@ -218,7 +218,7 @@ describe('bot menu', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((m) => m.textContent),
-    ).toEqual(['改名', '复制 ID', '移至我的 App', '藏起来', '离职…'])
+    ).toEqual(['改名', '复制 ID', '移至我的 App', '藏起来', '归档', '离职…'])
   })
 
   it('copies the bot id from 复制 ID and says 已复制 on the tile before the menu closes', async () => {
@@ -293,6 +293,36 @@ describe('bot menu', () => {
     await user.click(item('取消隐藏'))
     expect(within(section('家庭')).getByText('家庭记账')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '藏起来的 Bot' })).not.toBeInTheDocument()
+  })
+
+  it('archives a bot in a collapsed section and unarchives it back into its original section', async () => {
+    const { user } = renderDemoApp()
+    openMenu(row(/健身教练/))
+    await user.click(item('归档'))
+    expect(header('归档')).toHaveAttribute('aria-expanded', 'false')
+    expect(header('归档')).toHaveTextContent('归档 1')
+    expect(screen.queryByRole('button', { name: /健身教练/ })).not.toBeInTheDocument()
+
+    await user.click(header('归档'))
+    openMenu(within(section('归档')).getByRole('button', { name: /健身教练/ }))
+    await user.click(item('取消归档'))
+    expect(within(section('生活')).getByText('健身教练')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '归档' })).not.toBeInTheDocument()
+  })
+
+  it('remembers archived bots across restarts but starts the archive folded even after it was opened', async () => {
+    const { user, bridge, unmount } = renderDemoApp()
+    openMenu(row(/GitHub 数据日报/))
+    await user.click(item('归档'))
+    await user.click(header('归档'))
+    expect(within(section('归档')).getByText('GitHub 数据日报')).toBeInTheDocument()
+    unmount()
+
+    const restarted = renderDemoApp(bridge, (await bridge.getSidebar()) ?? undefined)
+    expect(header('归档')).toHaveAttribute('aria-expanded', 'false')
+    await restarted.user.type(screen.getByRole('searchbox'), 'github')
+    await restarted.user.click(row(/GitHub 数据日报/))
+    expect(screen.getByRole('textbox', { name: '跟 GitHub 数据日报 说点什么' })).toBeInTheDocument()
   })
 
   it('renames a bot everywhere it is shown', async () => {

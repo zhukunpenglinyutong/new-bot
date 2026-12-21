@@ -102,6 +102,7 @@ it('lists the other bots under their sidebar sections, empty ones too, and says 
     placement: { chief: 's1', lead: 's1' },
     pinned: [],
     hidden: [],
+    archived: [],
     unread: {},
     seenAt: {},
     ungroupedCollapsed: false,

@@ -60,6 +60,21 @@ it('lists the bots in the sections the computer arranged', () => {
   expect(screen.getByRole('button', { name: '我的 App' })).toHaveAttribute('aria-expanded', 'true')
 })
 
+it('opens archived bots from a section that starts folded when returning to the list', async () => {
+  const desktop = createDemoBridge()
+  renderPhone(desktop)
+  expect(screen.queryByRole('region', { name: '归档' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /小满/ }))
+  await desktop.saveSidebar({ ...DEMO_SIDEBAR, archived: ['repo'] })
+  await userEvent.click(screen.getByRole('button', { name: '返回' }))
+  const archive = await screen.findByRole('button', { name: '归档' })
+  expect(archive).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: /GitHub 数据日报/ })).not.toBeInTheDocument()
+  await userEvent.click(archive)
+  await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+  expect(screen.getByRole('textbox', { name: '跟 GitHub 数据日报 说点什么' })).toBeInTheDocument()
+})
+
 it('opens a chat on a tap and goes back to the list', async () => {
   renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))

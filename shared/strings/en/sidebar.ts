@@ -64,6 +64,7 @@ export const sidebar: Strings['sidebar'] = {
     resize: 'Resize sidebar',
   },
   sections: {
+    archived: 'Archive',
     hidden: 'Hidden bots',
     untitled: 'Untitled section',
     pinned: 'Pinned',
@@ -84,6 +85,8 @@ export const sidebar: Strings['sidebar'] = {
     newSection: 'New section',
     unhide: 'Unhide',
     hide: 'Hide',
+    archive: 'Archive',
+    unarchive: 'Unarchive',
     renameSection: 'Rename',
     moveUp: 'Move up',
     moveDown: 'Move down',

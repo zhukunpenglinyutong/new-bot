@@ -111,6 +111,7 @@ src/        渲染进程（React）。只 import shared。
   | Message | 聊天窗口里渲染的一条，由 Entry 算出来 |
   | Thread | 界面里一个 Bot 的对话状态：记录、是否正在流式输出回复、排队、错误、进度、预览、面板，由 bridge 的事件算出来。流式输出的文字不在 Thread 里，在 `StreamedReplies`（`src/chat/streamedReplies.ts`），只有那个气泡读它，一个 token 不重画整个应用 |
   | Section | 侧边栏里的一个分组 |
+  | archived | 已归档的 Bot 仍在职，聊天和例行任务照常。右键「归档」取消置顶或隐藏，原分组保留在 `placement`，`SidebarState.archived` 记录归档的 Bot id。电脑和手机列表里的「归档」分组有内容时才显示，默认收起。右键「取消归档」回到原分组，原分组已删除就回「其他」。直接移到普通分组也会取消归档。 |
   | chat search | 侧边栏搜索（`⌘F` / `Ctrl+F`、`⌥F` / `Alt+F` 唤起，激活时搜索框亮起强调色描边并在下方弹出「最近在搜」浮层，记住最近 8 个打开过结果的搜索词）：按 Bot 名字和全部在职 Bot 的聊天记录（`user`、`bot`）搜索，结果按 Bot 分组，点开跳到对应消息并高亮；索引是 `chat_text` + `chat_text_fts`（FTS5 trigram，短词走 LIKE），由 SQL 触发器维护，`search_history` 工具共用同一个索引（搜全部五种文本消息） |
   | dismissed | 离职的 Bot：用户在侧边栏菜单「离职…」、或主 Bot 用 dismiss_bot（用户同意了才用）让它离职后，它离开侧边栏，外形和原来的分组记在 `SidebarState.dismissed`，留 `DISMISSED_KEEP_DAYS`（7）天。设置「Bot 回收站」页（`DismissedSettings`）列出它们，期间点「恢复」回到原来的分组（分组不在了就回「其他」）；点「彻底删除」（`deleteBot`）把它的记忆、聊天记录、任务、流程、技能和小程序一起删掉，资料库里它写的文件留下。过了 7 天下次启动时只从回收站去掉，数据仍留在数据库里，只是再也找不回。离职期间不在 roster 里，例行任务不跑 |
   | Task | Bot 在后台做的一件事：一次运行、独立上下文，过程记在以它的 id 命名的 transcript 里，做完把结论投回发起方的聊天。开它的那一轮聊天下面是它的卡片（`TaskRow`），面板「近况」列出进行中和最近的任务，点了都打开它的 task live view。旧任务按需读回。聊天卡片能直接叫停运行中和排队的任务，需确认。结论保存在发起聊天的 `task-result`，点完成或失败的一行可展开。长结论给模型保留预览，展开时用发起聊天和结果序号从任务记录读取完整结论（`taskConclusion`），`search_history`、`read_history` 的 `taskRef` 指向原委托。重启补记结果时不重跑、不重复汇报 |

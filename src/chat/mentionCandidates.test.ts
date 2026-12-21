@@ -41,6 +41,11 @@ describe('mentionCandidates', () => {
     expect(names('g', sidebar)).toEqual(['GitHub 数据日报', 'Bug 反馈整理'])
   })
 
+  it('offers archived bots under 归档 even when their original section still exists', () => {
+    const sidebar = { ...DEMO_SIDEBAR, archived: ['repo'] }
+    expect(mentionCandidates(sidebar, 'chief', 'github')).toMatchObject([{ bot: { id: 'repo' }, group: '归档' }])
+  })
+
   it('matches names ignoring case and returns nothing when none match', () => {
     expect(names('GITHUB')).toEqual(['GitHub 数据日报'])
     expect(names('不存在')).toEqual([])

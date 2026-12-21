@@ -61,6 +61,7 @@ export const sidebar = {
     resize: '调整侧边栏宽度',
   },
   sections: {
+    archived: '归档',
     hidden: '藏起来的 Bot',
     untitled: '未命名分组',
     pinned: '置顶',
@@ -81,6 +82,8 @@ export const sidebar = {
     newSection: '新开一个分组',
     unhide: '取消隐藏',
     hide: '藏起来',
+    archive: '归档',
+    unarchive: '取消归档',
     renameSection: '重命名',
     moveUp: '上移',
     moveDown: '下移',

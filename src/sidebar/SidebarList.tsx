@@ -215,7 +215,6 @@ function FilteredBots({
   )
 }
 
-/** The pinned grid, then every section, 其他 and the hidden bots as rows. */
 function Sections() {
   const { sidebar, update, editing, setEditing, openSectionMenu } = useSidebar()
   const view = sidebarView(sidebar)
@@ -281,6 +280,7 @@ function Sections() {
             </Collapsible>
           </DropSection>
         )}
+        {view.archived.length > 0 && <ArchiveSection bots={view.archived} />}
         {view.hidden.length > 0 && (
           <section aria-label={HIDDEN_NAME}>
             <SectionHeader
@@ -298,6 +298,26 @@ function Sections() {
         )}
       </div>
     </>
+  )
+}
+
+function ArchiveSection({ bots }: { bots: Bot[] }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const name = strings().sidebar.sections.archived
+  return (
+    <section aria-label={name}>
+      <SectionHeader
+        name={`${name} ${bots.length}`}
+        botIds={bots.map((bot) => bot.id)}
+        collapsed={!isOpen}
+        onToggle={() => setIsOpen(!isOpen)}
+      />
+      <Collapsible isOpen={isOpen}>
+        {bots.map((bot) => (
+          <BotRow key={bot.id} bot={bot} />
+        ))}
+      </Collapsible>
+    </section>
   )
 }
 
