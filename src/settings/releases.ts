@@ -1,3 +1,4 @@
+import { currentLanguage, type Language } from '../../shared/language'
 import { strings } from '../../shared/strings'
 import dutyDraft from './releases/1.0.0/duty-draft.webp'
 import miniAppLibrary from './releases/1.0.0/mini-app-library.webp'
@@ -28,6 +29,14 @@ import okr from './releases/1.0.0-beta.7/okr.webp'
 import report from './releases/1.0.0-beta.8/report.webp'
 import search from './releases/1.0.0-beta.8/search.webp'
 import sidebar from './releases/1.0.0-beta.8/sidebar.webp'
+import archiveEn from './releases/1.0.1/archive-en.webp'
+import archiveZh from './releases/1.0.1/archive-zh.webp'
+import botCustomizationEn from './releases/1.0.1/bot-customization-en.webp'
+import botCustomizationZh from './releases/1.0.1/bot-customization-zh.webp'
+import fontSizeEn from './releases/1.0.1/font-size-en.webp'
+import fontSizeZh from './releases/1.0.1/font-size-zh.webp'
+import tavilyEn from './releases/1.0.1/tavily-en.webp'
+import tavilyZh from './releases/1.0.1/tavily-zh.webp'
 
 export type ReleaseMedia =
   | { kind: 'image'; src: string; alt: string }
@@ -51,6 +60,17 @@ const words = strings().releases
 
 /** Newest first; the first one is the version running now. */
 export const RELEASES: Release[] = [
+  {
+    version: '1.0.1',
+    date: '2026-12-21',
+    ...words.versions['1.0.1'],
+    highlights: [
+      image(words.highlights.botCustomization, { zh: botCustomizationZh, en: botCustomizationEn }),
+      image(words.highlights.archive, { zh: archiveZh, en: archiveEn }),
+      image(words.highlights.tavily, { zh: tavilyZh, en: tavilyEn }),
+      image(words.highlights.fontSize, { zh: fontSizeZh, en: fontSizeEn }),
+    ],
+  },
   {
     version: '1.0.0',
     date: '2026-12-20',
@@ -138,7 +158,8 @@ interface HighlightWords {
   alt: string
 }
 
-function image(words: HighlightWords, src: string): Highlight {
+function image(words: HighlightWords, source: string | Record<Language, string>): Highlight {
+  const src = typeof source === 'string' ? source : source[currentLanguage()]
   return { title: words.title, text: words.text, media: { kind: 'image', src, alt: words.alt } }
 }
 
