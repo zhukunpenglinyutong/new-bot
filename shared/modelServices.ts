@@ -204,6 +204,19 @@ export type ModelChoice = z.infer<typeof ModelChoice>
 export const AccountUse = z.enum(['chat', 'search'])
 export type AccountUse = z.infer<typeof AccountUse>
 
+export const ModelBaseURL = z
+  .string()
+  .trim()
+  .regex(/^https?:\/\/[^/]/i, { error: () => strings().common.account.addressScheme })
+  .refine(
+    (address) => {
+      const url = URL.parse(address)
+      return url && !url.username && !url.password && !/[\s\\?#]/.test(address)
+    },
+    { error: () => strings().common.account.invalidAddress },
+  )
+  .transform((url) => url.replace(/\/+$/, ''))
+
 /** An account to connect or change, as the renderer sends it. */
 export const AccountInput = z.object({
   id: AccountId.nullable(), // null: a new account
@@ -215,13 +228,7 @@ export const AccountInput = z.object({
     .max(ACCOUNT_NAME_MAX, {
       error: () => strings().common.account.nameTooLong(ACCOUNT_NAME_MAX),
     }),
-  baseURL: z
-    .string()
-    .trim()
-    .regex(/^https?:\/\/[^\s]+$/i, {
-      error: () => strings().common.account.addressScheme,
-    })
-    .transform((url) => url.replace(/\/+$/, '')),
+  baseURL: ModelBaseURL,
   // '' = keep the saved one when the address stays, or none
   apiKey: z
     .string()

@@ -421,7 +421,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               {onboarding && (
                 <Onboarding
                   modelServices={settings.modelServices}
-                  onConnectModel={settings.connectDeepSeek}
+                  bridge={bridge}
+                  onServicesChange={settings.setModelServices}
                   onHire={async (choices) => {
                     setSidebar((state) => renameBot(state, MAIN_BOT_ID, choices.bossName))
                     const hired = await bridge.onboard(choices)

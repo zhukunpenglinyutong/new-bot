@@ -264,3 +264,11 @@ it('keeps the original unreadable file in place if sealing the replacement fails
   await expect(createModelServices(dir).saveAccount(DEEPSEEK, null)).rejects.toThrow('model.bin')
   expect(fs.readFileSync(file, 'utf8')).toBe('sealed:{not json')
 })
+
+it('does not restore a main model missing from the replacement key after a restart', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  listModels.mockResolvedValue(['deepseek-pro'])
+  await services.saveAccount({ ...DEEPSEEK, apiKey: 'sk-new' }, 'chat')
+  expect(createModelServices(dir).view().chat).toBeNull()
+})

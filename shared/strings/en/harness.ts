@@ -32,7 +32,7 @@ export const harness: Strings['harness'] = {
     unknown: 'Something went wrong; try again',
   },
   modelList: {
-    invalidKey: 'The API key is invalid',
+    invalidKey: 'The API key is invalid. Check that the key matches the API address.',
     noAccess: 'The API key has no access',
     noModelsPath: 'Wrong API address (no /models found)',
     tooManyRequests: 'Too many requests; wait a moment and try again',

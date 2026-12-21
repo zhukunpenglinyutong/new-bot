@@ -14,7 +14,7 @@ import { CREW_SIZE, crewPoses, type MeetPhase, type Spot, type Step } from './cr
 import { IdentityStep } from './IdentityStep'
 import { type Hire, IDENTITIES, suggestionsFor } from './identities'
 import { MeetStep } from './MeetStep'
-import { ModelStep } from './ModelStep'
+import { type ModelBridge, ModelStep } from './ModelStep'
 import { StepHeading } from './StepHeading'
 import { TeamStep } from './TeamStep'
 import { strings } from '../../shared/strings'
@@ -43,7 +43,8 @@ const STEP_LEAVING = { opacity: 0, y: -6, filter: 'blur(4px)', transition: { dur
 
 interface Props {
   modelServices: ModelServicesView | null // null while it is being read
-  onConnectModel: (apiKey: string) => Promise<void> // connects DeepSeek with the key, once it is shown to work
+  bridge: ModelBridge
+  onServicesChange: (services: ModelServicesView) => void
   onHire: (choices: OnboardingChoices) => Promise<Bot[]> // the hired bots: the secretary, then the ones asked in order
   onDone: () => void
   theme: Theme
@@ -51,7 +52,7 @@ interface Props {
 }
 
 /** Runs once, before anything else: the boss gets a name, shows what bots do, gets a model, and hires the secretary and a team that fly into the sidebar. */
-export function Onboarding({ modelServices, onConnectModel, onHire, onDone, theme, onThemeChange }: Props) {
+export function Onboarding({ modelServices, bridge, onServicesChange, onHire, onDone, theme, onThemeChange }: Props) {
   const [step, setStep] = useState<Step>('meet')
   const [replays, setReplays] = useState(0)
   const [meetPhase, setMeetPhase] = useState<MeetPhase>('name')
@@ -138,7 +139,8 @@ export function Onboarding({ modelServices, onConnectModel, onHire, onDone, them
         return (
           <ModelStep
             services={modelServices}
-            onConnect={onConnectModel}
+            bridge={bridge}
+            onServicesChange={onServicesChange}
             onBack={() => go('background')}
             onNext={() => go('identity')}
           />

@@ -27,7 +27,7 @@ export const harness = {
     unknown: '出错了，请重试',
   },
   modelList: {
-    invalidKey: 'API Key 无效',
+    invalidKey: 'API Key 无效，请检查 Key 和接口地址是否匹配',
     noAccess: 'API Key 没有权限',
     noModelsPath: '接口地址不对（找不到 /models）',
     tooManyRequests: '请求太频繁，稍等再试',

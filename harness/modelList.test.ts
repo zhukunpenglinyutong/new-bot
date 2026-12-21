@@ -113,7 +113,7 @@ describe('listModels', () => {
 
   it('turns HTTP and network failures into readable reasons', async () => {
     fetchMock.mockResolvedValue(json({}, 401))
-    await expect(listModels(account)).rejects.toThrow('API Key 无效')
+    await expect(listModels(account)).rejects.toThrow('API Key 无效，请检查 Key 和接口地址是否匹配')
     fetchMock.mockResolvedValue(json({}, 400))
     await expect(listModels(account)).rejects.toThrow('API Key 无效')
     fetchMock.mockResolvedValue(json({}, 500))

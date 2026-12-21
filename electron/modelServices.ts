@@ -149,7 +149,9 @@ function withAccount(saved: Saved, account: Account, models: string[], use: Acco
     : [...saved.accounts, account]
   const model = SERVICES[account.service].defaultModel
   const canStartChat = model !== null && models.includes(model) && (use === 'chat' || saved.chat === null)
-  const chat = canStartChat ? { accountId: account.id, model } : saved.chat
+  const previous = saved.chat
+  const hasLostModel = use === 'chat' && previous?.accountId === account.id && !models.includes(previous.model)
+  const chat = canStartChat ? { accountId: account.id, model } : hasLostModel ? null : previous
   const isFirst = saved.accounts.length === 0
   const searchAccountId = canSearch(account) && (use === 'search' || isFirst) ? account.id : saved.searchAccountId
   return { ...saved, accounts, chat, searchAccountId }

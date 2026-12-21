@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AppBridge } from '../../shared/bridge'
 import type { DevicesView, PairingRequest } from '../../shared/devices'
-import { type ModelServicesView, SERVICES } from '../../shared/modelServices'
+import type { ModelServicesView } from '../../shared/modelServices'
 import { strings } from '../../shared/strings'
 import { useReadOnMount } from '../ui/useReadOnMount'
 import { useSubscription } from '../ui/useSubscription'
@@ -49,16 +49,5 @@ export function useSettings(
       if (!modelServices) bridge.getModelServices().then(setModelServices, failedToRead)
     },
     close: () => setPage(null),
-    async connectDeepSeek(apiKey: string) {
-      const saved = modelServices?.accounts.find((account) => account.service === 'deepseek')
-      const input = {
-        id: null,
-        service: 'deepseek' as const,
-        name: '',
-        baseURL: saved?.baseURL ?? SERVICES.deepseek.baseURL,
-        apiKey,
-      }
-      setModelServices(await bridge.saveAccount(input, 'chat'))
-    },
   }
 }

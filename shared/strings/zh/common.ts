@@ -54,7 +54,8 @@ export const common = {
   },
   account: {
     nameTooLong: (max: number) => `名称最多 ${max} 个字`,
-    addressScheme: '接口地址需以 http:// 或 https:// 开头',
+    addressScheme: '接口地址需以 http:// 或 https:// 开头，后面加上域名或 IP',
+    invalidAddress: '请填写有效的接口地址，去掉登录信息、查询参数和片段，例如 https://example.com/v1',
     keyTooLong: 'API Key 太长了',
     keyHasSpaces: 'API Key 不能包含空格',
   },
