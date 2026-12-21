@@ -44,7 +44,7 @@ import {
 import { dutyOf } from '../shared/duty'
 import { BYTES_PER_MB, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { currentLanguage, setLanguage } from '../shared/language'
-import { APP_NAME } from '../shared/appIdentity'
+import { APP_NAME, REPOSITORY_URL } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import type { ModelServicesView } from '../shared/modelServices'
 import { SidebarState, unreadTotal } from '../shared/sidebar'
@@ -311,6 +311,7 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
       emit({ kind: 'entry', botId: MAIN_BOT_ID, entry: greeting })
       return bots
     },
+    openRepository: () => shell.openExternal(REPOSITORY_URL),
     checkForUpdate: updates.checkForUpdate,
     installUpdate: updates.installUpdate,
   } satisfies Partial<Record<keyof AppBridge, Handler>>

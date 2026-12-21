@@ -94,6 +94,7 @@ const bridge: AppBridge = {
   usage: () => ipcRenderer.invoke('app:usage'),
   setModelPrice: (model, price) => ipcRenderer.invoke('app:setModelPrice', model, price),
   onboard: (choices) => ipcRenderer.invoke('app:onboard', choices),
+  openRepository: () => ipcRenderer.invoke('app:openRepository'),
   getDevices: () => ipcRenderer.invoke('app:getDevices'),
   setLanAccess: (isOn) => ipcRenderer.invoke('app:setLanAccess', isOn),
   removeDevice: (deviceId) => ipcRenderer.invoke('app:removeDevice', deviceId),

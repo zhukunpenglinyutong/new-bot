@@ -3,7 +3,7 @@ import { type Bot, botCreatedAt, MAIN_BOT_ID } from '../../shared/bot'
 import { strings } from '../../shared/strings'
 import { PanelTab } from '../bot/BotPanel'
 
-export const GUIDE_TASKS = ['hello', 'island', 'hire', 'section', 'routine', 'panel', 'theme'] as const
+export const GUIDE_TASKS = ['hello', 'island', 'hire', 'section', 'routine', 'panel', 'usage'] as const
 export type GuideTask = (typeof GUIDE_TASKS)[number]
 
 export const TASK_SECONDS: Record<GuideTask, number> = {
@@ -13,19 +13,23 @@ export const TASK_SECONDS: Record<GuideTask, number> = {
   section: 20,
   routine: 30,
   panel: 20,
-  theme: 15,
+  usage: 10,
 }
 
 const PANEL_TABS = PanelTab.unwrap().options
 
 const Fields = z.object({
   startedAt: z.number().catch(() => Date.now()),
-  done: z.array(z.enum(GUIDE_TASKS)).catch([]),
+  done: z
+    .array(z.enum([...GUIDE_TASKS, 'theme']))
+    .transform((tasks) => [...new Set(tasks.map((task) => (task === 'theme' ? 'usage' : task)))])
+    .catch([]),
   seenTabs: z
     .array(z.enum([...PANEL_TABS, 'miniApps']))
     .transform((tabs) => tabs.filter((tab) => tab !== 'miniApps'))
     .catch([]),
   isGraduated: z.boolean().catch(false),
+  hasOpenedRepository: z.boolean().catch(false),
 })
 
 /** How far the user got through 新手指引, kept across launches. Each field falls back on its own. */

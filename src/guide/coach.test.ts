@@ -27,6 +27,13 @@ describe('coachOf', () => {
     expect(coachOf(view)).toEqual([{ selector: 'button[aria-label="发送"]', tip: '点发送' }])
   })
 
+  it('points to usage in settings when open, or the sidebar shortcut', () => {
+    expect(coachOf({ ...view, task: 'usage' })).toEqual([
+      { selector: 'dialog nav button', text: '用量', tip: '点这里，查看用量' },
+      { selector: 'button[aria-label="用量"]', tip: '点这里，查看用量' },
+    ])
+  })
+
   it('walks the bot menu from its deepest open step back to the right-click', () => {
     expect(tips(coachOf({ ...view, task: 'section' }))).toEqual(['选「新开一个分组」', '选「移至」', '在它上面点右键'])
   })

@@ -5,6 +5,7 @@ import { PrimaryButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { EASE_SHARP } from '../ui/motion'
 import { GUIDE_TASKS, type Guide, type GuideTask, minutesLeft, nextTask, TASK_SECONDS } from './guideState'
+import { StarTask } from './StarTask'
 
 interface Props {
   guide: Guide
@@ -14,10 +15,22 @@ interface Props {
   onToggle: (task: GuideTask) => void
   onStart: (task: GuideTask) => void
   onGraduate: () => void
+  isOpeningRepository: boolean
+  openRepository: () => Promise<void>
 }
 
 /** 新手指引: seven small tasks as one checklist; a row unfolds to say what it is about and how to do it. */
-export function GuidePage({ guide, mainName, opened, tabs, onToggle, onStart, onGraduate }: Props) {
+export function GuidePage({
+  guide,
+  mainName,
+  opened,
+  tabs,
+  onToggle,
+  onStart,
+  onGraduate,
+  isOpeningRepository,
+  openRepository,
+}: Props) {
   const words = strings().guide.page
   const total = GUIDE_TASKS.length
   const done = guide.done.length
@@ -66,6 +79,11 @@ export function GuidePage({ guide, mainName, opened, tabs, onToggle, onStart, on
               />
             ))}
           </ol>
+          <StarTask
+            hasOpenedRepository={guide.hasOpenedRepository}
+            isOpening={isOpeningRepository}
+            openRepository={openRepository}
+          />
         </section>
       </div>
     </main>

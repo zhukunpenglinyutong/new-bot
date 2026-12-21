@@ -154,8 +154,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     isPaused: onboarding !== null,
     openBot,
     fill,
-    openGeneralSettings: () => settings.open('general'),
-    onAllDone: settings.close,
+    openRepository: bridge.openRepository,
+    isViewingUsage: settings.page === 'usage' && settings.modelServices !== null,
   })
   const isGuidePage = guide.page === 'guide' && bot.id === MAIN_BOT_ID
   const mainBot = bots.find((candidate) => candidate.id === MAIN_BOT_ID) ?? bot
@@ -254,6 +254,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     tabs={guideTabs}
                     onToggle={guide.toggle}
                     onStart={guide.start}
+                    isOpeningRepository={guide.isOpeningRepository}
+                    openRepository={guide.openRepository}
                     onGraduate={guide.graduate}
                   />
                 ) : (
@@ -438,17 +440,18 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <AnimatePresence>
                 {settings.page && settings.modelServices && (
                   <SettingsDialog
-                    initialPage={settings.page}
+                    page={settings.page}
+                    onPage={settings.open}
                     services={settings.modelServices}
                     onServicesChange={settings.setModelServices}
-                    onClose={settings.close}
+                    onClose={() => {
+                      settings.close()
+                      guide.finishUsageVisit()
+                    }}
                     bridge={bridge}
                     bots={bots}
                     preferences={preferences}
-                    onPreferencesChange={(next) => {
-                      if (next.theme !== preferences.theme) guide.complete('theme')
-                      setPreferences(next)
-                    }}
+                    onPreferencesChange={setPreferences}
                     isOkrOn={harness.isOkrOn}
                     onOkrModeChange={harness.saveOkrMode}
                     limits={harness.limits}

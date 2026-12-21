@@ -5,6 +5,7 @@ import { MAIN_BOT, secretary } from '../shared/bot'
 import { type HarnessEvent, type McpConfigView, type AppBridge, type TaskView } from '../shared/bridge'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { ModelServicesView } from '../shared/modelServices'
+import { TIMEZONE } from '../shared/timezone'
 import type { UsageView } from '../shared/usage'
 import { App } from './App'
 import { DEMO_SIDEBAR } from './demo/demoData'
@@ -216,6 +217,7 @@ function fakeBridge(hasModel = true): AppBridge {
     needsOnboarding: vi.fn(async () => false),
     saveSidebar: vi.fn(async () => []),
     deleteBot: vi.fn(async () => {}),
+    openRepository: vi.fn(async () => {}),
     getDataDir: vi.fn(async () => '/Users/me/.new-bot/data'),
     openDataDir: vi.fn(async () => {}),
     moveDataDir: vi.fn(async () => {}),
@@ -2023,7 +2025,105 @@ describe('新手指引', () => {
     expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
   })
 
-  it('leaves the main bot with its chat alone once the user graduates', async () => {
+  it('waits for settings to close before showing one graduation card when a routine arrives during usage', async () => {
+    const done = ['hello', 'island', 'hire', 'section', 'panel']
+    localStorage.setItem('app:guide', JSON.stringify({ done }))
+    const { user } = renderDemoApp(bridge)
+    await user.click(screen.getByRole('button', { name: '用量' }))
+    const usage = await screen.findByRole('dialog', { name: '用量' })
+    await emit({
+      kind: 'routines',
+      botId: 'chief',
+      routines: [
+        { id: 'water', name: '喝水提醒', timezone: TIMEZONE, isEnabled: true, nextRunAt: Date.now() + 60_000 },
+      ],
+    })
+    expect(screen.queryByRole('dialog', { name: '新手指引毕业了' })).not.toBeInTheDocument()
+    await user.click(within(usage).getByRole('button', { name: '关闭' }))
+    expect(await screen.findByRole('dialog', { name: '新手指引毕业了' })).toBeInTheDocument()
+  })
+
+  describe('with just usage left', () => {
+    beforeEach(() => {
+      const done = ['hello', 'island', 'hire', 'section', 'routine', 'panel']
+      localStorage.setItem('app:guide', JSON.stringify({ done }))
+    })
+
+    const guideTab = () => screen.getByRole('button', { name: /^新手指引/ })
+
+    it('lets the user read usage from the sidebar before graduating without visiting GitHub', async () => {
+      const { user } = renderDemoApp()
+      await user.click(guideTab())
+      expect(screen.getByRole('button', { name: /查看用量统计/ })).toHaveAttribute('aria-expanded', 'true')
+      await user.click(screen.getByRole('button', { name: '带我去做' }))
+      expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+
+      await user.click(screen.getByRole('button', { name: '用量' }))
+      const usage = await screen.findByRole('dialog', { name: '用量' })
+      expect(await within(usage).findByRole('group', { name: '时间范围' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: '新手指引毕业了' })).not.toBeInTheDocument()
+      await user.click(within(usage).getByRole('button', { name: '关闭' }))
+      const finale = await screen.findByRole('dialog', { name: '新手指引毕业了' })
+      await user.click(within(finale).getByRole('button', { name: '毕业' }))
+      expect(screen.queryByRole('button', { name: /^新手指引/ })).not.toBeInTheDocument()
+    })
+
+    it('counts a visit to usage even when the user switches to another page before closing settings', async () => {
+      const { user } = renderDemoApp()
+      await user.click(screen.getByRole('button', { name: '设置' }))
+      const settings = await screen.findByRole('dialog')
+      await user.click(within(settings).getByRole('button', { name: '用量' }))
+      expect(within(settings).getByRole('heading', { name: '用量' })).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('7/7')
+      await user.click(within(settings).getByRole('button', { name: '通用' }))
+      expect(within(settings).getByRole('heading', { name: '通用' })).toBeInTheDocument()
+      await user.click(within(settings).getByRole('button', { name: '关闭' }))
+      expect(await screen.findByRole('dialog', { name: '新手指引毕业了' })).toBeInTheDocument()
+    })
+
+    it('no longer counts changing the theme', async () => {
+      const { user } = renderDemoApp()
+      await user.click(screen.getByRole('button', { name: '设置' }))
+      await user.click(screen.getByRole('button', { name: '通用' }))
+      await user.selectOptions(screen.getByLabelText('主题'), '深色')
+      expect(guideTab()).toHaveTextContent('6/7')
+    })
+
+    it('prevents a second GitHub visit after switching tabs while the first is still opening', async () => {
+      const opened = Promise.withResolvers<void>()
+      vi.mocked(bridge.openRepository).mockReturnValueOnce(opened.promise)
+      const { user } = renderDemoApp(bridge)
+      await user.click(guideTab())
+      await user.click(screen.getByRole('link', { name: '去 GitHub' }))
+      await user.click(screen.getByRole('button', { name: '对话' }))
+      await user.click(guideTab())
+      const pending = screen.getByRole('link', { name: '去 GitHub' })
+      expect(pending).toHaveAttribute('aria-disabled', 'true')
+      await user.click(pending)
+      expect(bridge.openRepository).toHaveBeenCalledTimes(1)
+      await act(async () => opened.resolve())
+      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+    })
+
+    it('remembers the optional GitHub visit without counting it toward graduation', async () => {
+      const { user, unmount } = renderDemoApp(bridge)
+      await user.click(guideTab())
+      expect(guideTab()).toHaveTextContent('6/7')
+      await user.click(screen.getByRole('link', { name: '去 GitHub' }))
+      expect(await screen.findByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+
+      unmount()
+      const reopened = renderDemoApp(bridge)
+      await reopened.user.click(guideTab())
+      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(guideTab()).toHaveTextContent('6/7')
+      expect(bridge.openRepository).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('still lets users who finished the old theme task graduate', async () => {
     localStorage.setItem(
       'app:guide',
       JSON.stringify({

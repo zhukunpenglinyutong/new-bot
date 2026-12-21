@@ -126,6 +126,7 @@ export interface AppBridge {
   usage: () => Promise<UsageView> // the 用量 page: model calls of the last USAGE_DAYS days, priced as they are read
   setModelPrice: (model: string, price: Price) => Promise<UsageView> // for a model the catalog does not list; prices past calls too
   onboard: (choices: OnboardingChoices) => Promise<Bot[]> // the hired bots: the secretary, then the ones asked in order; the main bot greets
+  openRepository: () => Promise<void>
   getDevices: () => Promise<DevicesView>
   setLanAccess: (isOn: boolean) => Promise<DevicesView> // off: every device is cut off at once, and let in again once it is back on
   removeDevice: (deviceId: string) => Promise<DevicesView> // cut off at once; it has to pair again

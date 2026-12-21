@@ -1,3 +1,4 @@
+import { REPOSITORY_URL } from '../../shared/appIdentity'
 import { isPdf, PDF_TYPE } from '../../shared/attachment'
 import { MAIN_BOT_ID, secretary } from '../../shared/bot'
 import {
@@ -466,6 +467,12 @@ export function createDemoBridge(): AppBridge {
         suggestions,
       })
       return bots
+    },
+    async openRepository() {
+      const tab = window.open('about:blank', '_blank')
+      if (!tab) throw new Error(strings().guide.star.blocked)
+      tab.opener = null
+      tab.location.replace(REPOSITORY_URL)
     },
     getDevices: async () => devices,
     async setLanAccess(isOn) {

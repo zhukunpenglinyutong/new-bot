@@ -181,6 +181,7 @@ export function createRemoteBridge(): { bridge: AppBridge; connection: Connectio
     usage: desktopOnly,
     setModelPrice: desktopOnly,
     onboard: desktopOnly,
+    openRepository: desktopOnly,
     getDevices: desktopOnly,
     setLanAccess: desktopOnly,
     removeDevice: desktopOnly,

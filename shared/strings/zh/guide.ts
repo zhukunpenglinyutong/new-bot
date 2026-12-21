@@ -1,3 +1,5 @@
+import { APP_NAME } from '../../appIdentity'
+
 export const guide = {
   title: '新手指引',
   tabs: {
@@ -14,6 +16,16 @@ export const guide = {
     start: '带我去做',
     about: (seconds: number) => `约 ${seconds} 秒`,
     done: '做成了',
+  },
+  star: {
+    title: `给 ${APP_NAME} 点个 Star`,
+    optional: '选修',
+    hint: '打开项目页就算完成，跳过也能毕业。',
+    visit: '去 GitHub',
+    thanks: `谢谢你来看看 ${APP_NAME}！`,
+    opened: '已打开 GitHub 项目页。',
+    done: '已完成',
+    blocked: '浏览器拦截了新标签页，请允许弹出窗口后再试。',
   },
   helloAsk: '你能帮我做什么？',
   newBotName: '生活管理助手',
@@ -60,11 +72,11 @@ export const guide = {
       intro: () => '聊天右边的面板有三个页签，分别是「近况」「Bot 核心」和「资料库」。Bot 做的小程序也在资料库里。',
       how: ['点右上角的面板按钮', '依次点开三个页签，看看各放了什么', '三个都看过就算做成'],
     },
-    theme: {
-      title: () => '在设置里换个主题',
-      win: () => '换了个顺眼的主题',
-      intro: () => '左下角的齿轮是设置。模型服务、连接器、用量都在那，先换个主题试试。',
-      how: ['点左下角的齿轮', '在「通用 · 外观」里找到「主题」', '选一个，马上就变'],
+    usage: {
+      title: () => '查看用量统计',
+      win: () => '你知道在哪看用量了',
+      intro: () => '这里能看到每个 Bot 的 Token 用量、运行次数和预估花费。',
+      how: ['点左侧边栏的「用量」图标', '看完近 7 天的统计后，关掉设置'],
     },
   },
   coach: {
@@ -85,8 +97,7 @@ export const guide = {
       abilities: 'Bot 核心：它的职责、流程和技能',
       library: '资料库：它写过、改过的文件和做的小程序',
     },
-    settings: '点齿轮，打开设置',
-    theme: '换个主题试试',
+    usage: '点这里，查看用量',
   },
   cheer: {
     label: '新手指引',

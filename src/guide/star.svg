@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 72">
+  <defs>
+    <linearGradient id="sunlight" x2="0" y2="1">
+      <stop stop-color="#FFE68B"/>
+      <stop offset=".56" stop-color="#FFD050"/>
+      <stop offset="1" stop-color="#F5B528"/>
+    </linearGradient>
+    <path id="star" d="M31 12Q37 1 43 12L49 23L61 25Q74 27 64 37L55 46L56 57Q57 68 46 63L37 58L27 63Q16 68 18 55L19 46L10 37Q0 27 13 25L25 23Z"/>
+  </defs>
+  <ellipse cx="38" cy="64" rx="20" ry="3" fill="#E0A92A" opacity=".14"/>
+  <path fill="#F5C542" d="M10 8Q10 15 16 15Q10 16 10 23Q9 16 3 15Q9 15 10 8M65 2Q65 9 71 10Q65 10 65 17Q64 10 58 10Q64 9 65 2M69 44Q69 49 74 50Q69 50 69 56Q68 50 63 50Q68 49 69 44"/>
+  <g transform="rotate(-9 37 34)">
+    <use href="#star" fill="#E0A92A"/>
+    <use href="#star" y="-3" fill="url(#sunlight)"/>
+    <path d="M30 18L34 11Q36 8 39 9M14 26L21 25" fill="none" stroke="#FFF6C8" stroke-width="3.5" stroke-linecap="round"/>
+    <g fill="#FF8A1F" opacity=".8">
+      <ellipse cx="24" cy="41" rx="3.4" ry="1.9"/>
+      <ellipse cx="51" cy="41" rx="3.4" ry="1.9"/>
+    </g>
+    <g fill="#fff">
+      <ellipse cx="31" cy="35" rx="5.6" ry="6.2"/>
+      <ellipse cx="44" cy="35" rx="5.6" ry="6.2"/>
+    </g>
+    <g fill="#1E1E22">
+      <circle cx="33" cy="35" r="3.3"/>
+      <circle cx="46" cy="35" r="3.3"/>
+    </g>
+  </g>
+</svg>

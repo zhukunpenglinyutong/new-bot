@@ -1,4 +1,4 @@
-import { type ComponentProps, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { APP_NAME } from '../../shared/appIdentity'
 import { DevicesSettings } from '../devices/DevicesSettings'
 import { Dialog } from '../ui/Dialog'
@@ -53,14 +53,16 @@ type Props = ComponentProps<typeof ModelSettings> &
   ComponentProps<typeof DismissedSettings> &
   Pick<ComponentProps<typeof DevicesSettings>, 'bridge'> &
   UpdateProps & {
-    initialPage: SettingsPage
+    page: SettingsPage
+    onPage: (page: SettingsPage) => void
     devices: ComponentProps<typeof DevicesSettings>['live']
     onClose: () => void
   }
 
 /** Settings window: pages on the left, like macOS settings. Opens on the page it is asked for. */
 export function SettingsDialog({
-  initialPage,
+  page,
+  onPage,
   onClose,
   bridge,
   bots,
@@ -78,7 +80,6 @@ export function SettingsDialog({
   onDelete,
   ...updateProps
 }: Props) {
-  const [page, setPage] = useState(initialPage)
   const pages = PAGES.filter((entry) => !entry.isDebugOnly || preferences.isDebug)
   const hasUpdate = updateProps.update.kind === 'available' || updateProps.update.kind === 'installFailed'
 
@@ -95,7 +96,7 @@ export function SettingsDialog({
               key={entry.page}
               type="button"
               aria-current={entry.page === page ? 'page' : undefined}
-              onClick={() => setPage(entry.page)}
+              onClick={() => onPage(entry.page)}
               className="flex h-10 items-center gap-3 rounded-md px-3 text-md transition-colors aria-[current=page]:bg-hover"
             >
               <Icon name={entry.icon} />
@@ -113,7 +114,7 @@ export function SettingsDialog({
           <button
             type="button"
             aria-current={page === 'releases' ? 'page' : undefined}
-            onClick={() => setPage('releases')}
+            onClick={() => onPage('releases')}
             className="mt-auto flex h-13 items-center gap-2.5 rounded-md px-2.5 text-left transition-colors aria-[current=page]:bg-hover"
           >
             <span className="relative shrink-0">

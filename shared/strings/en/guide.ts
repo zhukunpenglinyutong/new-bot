@@ -1,5 +1,6 @@
 import type { Strings } from '../../strings'
 import { plural } from '../../language'
+import { APP_NAME } from '../../appIdentity'
 
 export const guide: Strings['guide'] = {
   title: 'Getting started',
@@ -18,6 +19,16 @@ export const guide: Strings['guide'] = {
     start: 'Show me',
     about: (seconds) => `About ${seconds} s`,
     done: 'Done',
+  },
+  star: {
+    title: `Give ${APP_NAME} a star`,
+    optional: 'Optional',
+    hint: 'Opening the repo counts. You can skip this and still graduate.',
+    visit: 'Visit GitHub',
+    thanks: `Thanks for visiting ${APP_NAME}!`,
+    opened: 'You opened the GitHub repository.',
+    done: 'Done',
+    blocked: 'Allow pop-ups in your browser and try again.',
   },
   helloAsk: 'What can you do for me?',
   newBotName: 'Life assistant',
@@ -88,16 +99,11 @@ export const guide: Strings['guide'] = {
         'Once you have seen all three, this is done',
       ],
     },
-    theme: {
-      title: () => 'Change the theme',
-      win: () => 'The app wears a theme you like',
-      intro: () =>
-        'The gear at the bottom left opens settings: model services, connectors and usage live there. Start by changing the theme.',
-      how: [
-        'Click the gear at the bottom left',
-        'In General, find Theme under Appearance',
-        'Pick one; it changes at once',
-      ],
+    usage: {
+      title: () => 'Check your usage',
+      win: () => 'You know where to check usage',
+      intro: () => 'Check token counts, runs and estimated costs for each bot in Usage.',
+      how: ['Click the Usage icon in the sidebar', 'Review the last 7 days, then close settings'],
     },
   },
   coach: {
@@ -118,8 +124,7 @@ export const guide: Strings['guide'] = {
       abilities: 'Core: its duty, flows and skills',
       library: 'Library: files the bot wrote or edited and mini apps it made',
     },
-    settings: 'Click the gear to open settings',
-    theme: 'Try another theme',
+    usage: 'Click here to check usage',
   },
   cheer: {
     label: 'Getting started',
