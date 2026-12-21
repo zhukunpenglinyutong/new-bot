@@ -12,8 +12,10 @@ export function setup() {
     'v4.0.30319',
     'csc.exe',
   )
-  fs.mkdirSync('dist-electron', { recursive: true })
-  execFileSync(compiler, ['/nologo', '/platform:x64', '/out:dist-electron/windowsJob.exe', 'harness/windowsJob.cs'], {
+  const source = path.resolve(process.cwd(), 'harness', 'windowsJob.cs')
+  const out = path.resolve(process.cwd(), 'dist-electron', 'windowsJob.exe')
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  execFileSync(compiler, ['/nologo', '/platform:x64', `/out:${out}`, source], {
     stdio: 'inherit',
   })
 }
