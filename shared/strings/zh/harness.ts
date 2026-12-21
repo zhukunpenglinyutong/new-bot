@@ -2,6 +2,7 @@ import { APP_NAME } from '../../appIdentity'
 
 export const harness = {
   unknownBot: (id: string) => `未知的 Bot：${id}`,
+  customPromptTooLong: (limit: number) => `自定义提示词最多可写 ${limit} 字`,
   noRunningTask: (id: string) => `没有进行中的任务 ${id}`,
   unknownTask: (id: string) => `没有 id 为 ${id} 的任务`,
   askNotWaiting: '这件事已经不等你决定了',
@@ -27,6 +28,11 @@ export const harness = {
     unknown: '出错了，请重试',
   },
   modelList: {
+    superseded: '你已经选了新的模型设置，这次修改未生效',
+    missingAccount: (id: string, accounts: { id: string; name: string }[]) =>
+      `没有 id 为 ${id} 的账号。已连接的账号：${accounts.map((account) => `${account.name}（${account.id}）`).join('、') || '无'}。请先在设置「模型服务」里添加账号`,
+    missingModel: (id: string, model: string, available: string[]) =>
+      `账号 ${id} 没有模型 ${model}，它列出的有：${available.join('、') || '无'}`,
     invalidKey: 'API Key 无效，请检查 Key 和接口地址是否匹配',
     noAccess: 'API Key 没有权限',
     noModelsPath: '接口地址不对（找不到 /models）',

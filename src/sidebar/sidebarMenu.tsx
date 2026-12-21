@@ -19,6 +19,7 @@ import type { Confirmation, Editing, MenuTarget } from './useSidebarMenus'
 import { strings } from '../../shared/strings'
 
 interface Actions {
+  customize: (id: string) => void
   update: (change: (state: SidebarState) => SidebarState) => void
   setEditing: (editing: Editing) => void
   setConfirmation: (confirmation: Confirmation) => void
@@ -61,7 +62,7 @@ function botMenu(
   sidebar: SidebarState,
   bot: Bot,
   canRename: boolean,
-  { update, setEditing, setConfirmation }: Actions,
+  { update, setEditing, setConfirmation, customize }: Actions,
 ): Omit<Menu, 'label'> {
   const words = strings().sidebar.menu
   const id = bot.id
@@ -125,6 +126,12 @@ function botMenu(
       { label: words.copyId, icon: 'copy', copy: id },
     ],
     items: [
+      {
+        label: strings().bot.panel.tabs.custom,
+        icon: 'sliders',
+        detail: words.customizeDetail,
+        onSelect: () => customize(id),
+      },
       {
         label: words.moveTo,
         icon: 'folder',

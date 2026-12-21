@@ -157,7 +157,8 @@ A badge hangs at the top of each bot's panel: days on the job, number of chats, 
 
 ### Also included
 
-- **Model services**: DeepSeek, OpenAI, Anthropic, Gemini, Qwen, Kimi, Zhipu, Doubao, Grok, MiniMax, SiliconFlow, OpenRouter; Ollama, LM Studio, Bionic and oMLX on your own machine; and any OpenAI-compatible endpoint. To switch models, just tell the bot, for example "use Kimi for background tasks from now on". If the model cannot be reached, that run falls back to the main model.
+- **Customize a bot**. On desktop, right-click a bot in the sidebar and select Customize. You can add instructions for its chats and pick separate models for chat and background tasks. Only you can edit the instructions. They follow the built-in prompt starting with your next chat turn with that bot.
+- **Model services**: DeepSeek, OpenAI, Anthropic, Gemini, Qwen, Kimi, Zhipu, Doubao, Grok, MiniMax, SiliconFlow, OpenRouter; Ollama, LM Studio, Bionic and oMLX on your own machine; and any OpenAI-compatible endpoint. You can also ask a bot to switch models, for example "use Kimi for background tasks from now on". If the model cannot be reached, that run falls back to the main model.
 - **Usage**: every model call records its tokens. The usage page sums the last 30 days by day, bot, source and model, and estimates the cost in CNY or USD.
 - **MCP**: connect local (stdio) and remote (HTTP) MCP servers under Settings · Tools, in the same `mcpServers` format as Claude Desktop. MCP tools are available to background tasks.
 - **Library**: files the bots write and attachments you send live in `library/` in the data directory; the panel's Library tab lists the files each bot wrote.

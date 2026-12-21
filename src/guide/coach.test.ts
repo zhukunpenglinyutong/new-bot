@@ -49,7 +49,7 @@ describe('coachOf', () => {
       {
         selector: '[role="group"][aria-label="面板内容"] button',
         text: 'Bot 核心',
-        tip: '近况：它在做的事、例行任务和用的模型。接着点「Bot 核心」',
+        tip: '近况：它在做的事和例行任务。接着点「Bot 核心」',
       },
     ])
   })
@@ -59,7 +59,7 @@ describe('coachOf', () => {
   })
 
   it('has nothing to point at once every tab was seen', () => {
-    const seenTabs = ['feed', 'abilities', 'library'] as const
+    const seenTabs = ['feed', 'abilities', 'custom', 'library'] as const
     expect(coachOf({ ...view, task: 'panel', isPanelOpen: true, seenTabs: [...seenTabs] })).toEqual([])
   })
 })

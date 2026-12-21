@@ -157,7 +157,8 @@ Bot 的后台任务能写一个手机竖屏大小的页面，再把数据放进�
 
 ### 还有这些
 
-- **模型服务**：DeepSeek、OpenAI、Anthropic、Gemini、通义千问、Kimi、智谱、豆包、Grok、MiniMax、硅基流动、OpenRouter，本机的 Ollama、LM Studio、Bionic、oMLX，以及任何兼容 OpenAI 的接口。换模型直接跟 Bot 说，比如「以后后台任务用 Kimi」；连不上时这次运行改用主模型。
+- **自定义 Bot**。在电脑上右键点侧边栏里的 Bot，选「自定义」。你可以补充聊天提示词，或分别选择聊天和后台任务的模型。提示词只能由你手动编辑，从下一轮起追加到这个 Bot 的聊天中，保留内置提示词。
+- **模型服务**：DeepSeek、OpenAI、Anthropic、Gemini、通义千问、Kimi、智谱、豆包、Grok、MiniMax、硅基流动、OpenRouter，本机的 Ollama、LM Studio、Bionic、oMLX，以及任何兼容 OpenAI 的接口。也可以直接跟 Bot 说「以后后台任务用 Kimi」。连不上时这次运行改用主模型。
 - **用量**：每次调用模型都记下 token，按天、Bot、来源和模型汇总最近 30 天，按单价估算花费（人民币或美元）。
 - **MCP**：在「设置 · 工具」接本机（stdio）和远程（HTTP）的 MCP 服务，配置格式和 Claude Desktop 的 `mcpServers` 相同；MCP 工具只给后台任务用。
 - **资料库**：Bot 写的文件和你发的附件都在数据目录的 `library/` 里，面板「资料库」列出每个 Bot 写过的文件。

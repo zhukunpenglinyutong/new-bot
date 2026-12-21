@@ -21,6 +21,12 @@ export interface TaskRef {
   taskId: string
 }
 
+export interface MessageFocus {
+  seq: number
+  query?: string
+  nonce: number
+}
+
 export const NavigationContext = createContext<Navigation | null>(null)
 
 export function useNavigation(): Navigation {

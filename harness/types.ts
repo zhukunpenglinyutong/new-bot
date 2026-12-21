@@ -3,6 +3,7 @@ import { NewBot } from '../shared/bot'
 import { type Entry, TaskAmendment, TaskStatus } from '../shared/bridge'
 import { Duty, dutyOf } from '../shared/duty'
 import { Flow } from '../shared/flow'
+import { CUSTOM_PROMPT_MAX_CHARS } from '../shared/limits'
 import { listOf } from '../shared/listOf'
 import { MiniApp } from '../shared/miniApp'
 import { ModelChoice } from '../shared/modelServices'
@@ -30,6 +31,8 @@ const withDuty = (raw: unknown) =>
     ? { ...raw, duty: dutyOf('instructions' in raw && typeof raw.instructions === 'string' ? raw.instructions : '') }
     : raw
 
+const BotModel = ModelChoice.extend({ isManual: z.boolean().optional() })
+
 /** What the harness knows about a bot. Look (shape/colour) and sidebar placement stay in the renderer. */
 const BotBrainFields = z.object({
   id: z.string(),
@@ -43,8 +46,9 @@ const BotBrainFields = z.object({
   flows: orDefault(listOf(Flow), []),
   miniApps: orDefault(listOf(MiniApp), []), // their pages and data are files in the library: see miniApps.ts
   skills: orDefault(listOf(Skill), []), // their files are in the data dir's skills/<bot id>/: see skills.ts
-  model: ModelChoice.optional().catch(undefined), // what its chat runs on, set when the user asked in the chat; absent: the main model
-  taskModel: ModelChoice.optional().catch(undefined), // what its tasks run on when neither they nor their flow name one; absent: the main model
+  customPrompt: z.string().max(CUSTOM_PROMPT_MAX_CHARS).optional().catch(undefined), // user-written, chat only
+  model: BotModel.optional().catch(undefined), // what its chat runs on; absent: the main model
+  taskModel: BotModel.optional().catch(undefined), // what its tasks run on when neither they nor their flow name one; absent: the main model
   mcpServers: listOf(z.string()).optional().catch(undefined), // names of the MCP servers the main bot handed it; absent: every one, as for a bot saved before servers were handed out
 })
 export const BotBrain = z.preprocess(withDuty, BotBrainFields)

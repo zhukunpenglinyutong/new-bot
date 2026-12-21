@@ -155,12 +155,20 @@ it('previews files offered for another bot while leaving installation to the com
 })
 
 it('shows the panel as a sheet, with the name and the look not to be changed', async () => {
-  renderPhone()
+  localStorage.setItem('app:panelTab', JSON.stringify('custom'))
+  const demo = createDemoBridge()
+  const read = vi.spyOn(demo, 'getCustomPrompt')
+  renderPhone(demo)
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
   await userEvent.click(screen.getByRole('button', { name: '展开面板' }))
   const sheet = screen.getByRole('dialog', { name: 'GitHub 数据日报 的面板' })
   expect(within(sheet).queryByRole('textbox', { name: 'Bot 名称' })).not.toBeInTheDocument()
   expect(within(sheet).queryByRole('button', { name: '换头像' })).not.toBeInTheDocument()
+  expect(within(sheet).queryByRole('button', { name: '自定义' })).not.toBeInTheDocument()
+  expect(within(sheet).getByRole('button', { name: '近况' })).toHaveAttribute('aria-pressed', 'true')
+  const models = within(sheet).getByRole('list', { name: '模型' })
+  expect(within(models).queryByRole('button')).not.toBeInTheDocument()
+  expect(read).not.toHaveBeenCalled()
 })
 
 it('requests a duty card from the sheet and returns to the chat with the draft intact', async () => {

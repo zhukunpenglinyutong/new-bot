@@ -10,7 +10,7 @@ import type { Flow } from './flow'
 import type { Limits } from './limits'
 import type { Language } from './language'
 import type { MiniApp } from './miniApp'
-import type { AccountInput, AccountUse, ModelChoice, ModelServicesView } from './modelServices'
+import type { AccountInput, AccountUse, BotModelTarget, ModelChoice, ModelServicesView } from './modelServices'
 import type { SidebarState } from './sidebar'
 import type { SkillFileView, SkillOffer, SkillRef, SkillUploadKind, SkillView } from './skill'
 import type { TaskAgent, TaskProcess } from './taskProcess'
@@ -46,6 +46,9 @@ export interface AppBridge {
   deleteMessages: (botId: string, seqs: number[]) => Promise<void> // user and bot messages of its chat; gone from every read, the model's included
   previews: () => Promise<Record<string, Preview>> // of every bot, for the sidebar before its chat is read
   panel: (botId: string) => Promise<PanelData> // the right-hand panel of one bot
+  getCustomPrompt: (botId: string) => Promise<string> // desktop only, kept out of the panel data sent to devices
+  setCustomPrompt: (botId: string, text: string) => Promise<void>
+  setBotModel: (botId: string, target: BotModelTarget, choice: ModelChoice | null) => Promise<void>
   tasksAndRoutines: () => Promise<Record<string, TasksAndRoutines>> // of every bot, for the status the sidebar shows before one is opened
   decisionCounts: () => Promise<Record<string, number>> // of every bot: the asks in its chat still waiting on the user
   context: (botId: string) => Promise<ContextView | null> // what its chat would send the model now, for debug mode
@@ -269,7 +272,7 @@ export type HarnessEvent =
   | { kind: 'task-process'; botId: string; process: TaskProcess } // a task of this bot took a step, about once a second at most
   | { kind: 'decisions'; botId: string; count: number } // an ask in its chat came or was answered
   | { kind: 'unignored'; botId: string; seq: number } // the user took back ignoring the ask at seq: its record is gone
-  | { kind: 'models'; botId: string; models: BotModels } // it switched its chat model, or the main model changed
+  | { kind: 'models'; botId: string; models: BotModels } // this bot's choices or the connected accounts changed
   | { kind: 'context'; botId: string; context: ContextView } // a chat turn starts with it; again once the API has counted it
   | { kind: 'trace'; botId: string; trace: Trace } // a run of this bot (its chat or one of its tasks) moved on
   | { kind: 'error'; botId: string; message: string; code?: 'no-key' }
@@ -354,15 +357,15 @@ export interface TaskView {
   amendments?: z.infer<typeof TaskAmendment>[]
 }
 
-/** The models a bot works with, for its panel: shown there, changed only by asking the bot in its chat. */
+/** Chat and task defaults can be changed in the desktop panel or by asking the bot in chat. */
 export interface BotModels {
   main: string | null // null until the user picks one in the settings
   chat: ChosenModel | null // what its chat is set to; null: the main model
   tasks: ChosenModel | null // what its tasks run on when neither they nor their flow name one; null: the main model
 }
 
-interface ChosenModel {
-  model: string
+interface ChosenModel extends ModelChoice {
+  isManual?: boolean // set in the panel; absent on older choices and choices made through chat
   isGone: boolean // its account was removed: the main model stands in
 }
 

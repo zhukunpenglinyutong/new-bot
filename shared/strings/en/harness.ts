@@ -3,6 +3,7 @@ import type { Strings } from '../../strings'
 
 export const harness: Strings['harness'] = {
   unknownBot: (id) => `Unknown bot: ${id}`,
+  customPromptTooLong: (limit) => `The custom prompt can contain up to ${limit} characters.`,
   noRunningTask: (id) => `No running task ${id}`,
   unknownTask: (id) => `No task with id ${id}`,
   askNotWaiting: 'This no longer waits on you',
@@ -32,6 +33,11 @@ export const harness: Strings['harness'] = {
     unknown: 'Something went wrong; try again',
   },
   modelList: {
+    superseded: 'A newer model choice replaced this change.',
+    missingAccount: (id, accounts) =>
+      `No account with ID ${id}. Connected accounts: ${accounts.map((account) => `${account.name} (${account.id})`).join(', ') || 'none'}. Add an account in Settings → Model Services.`,
+    missingModel: (id, model, available) =>
+      `Account ${id} does not offer ${model}. Available models: ${available.join(', ') || 'none'}.`,
     invalidKey: 'The API key is invalid. Check that the key matches the API address.',
     noAccess: 'The API key has no access',
     noModelsPath: 'Wrong API address (no /models found)',

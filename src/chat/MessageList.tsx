@@ -4,7 +4,7 @@ import { imageType } from '../../shared/attachment'
 import { plainText } from '../../shared/plainText'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
-import { useNavigation } from '../NavigationContext'
+import { type MessageFocus, useNavigation } from '../NavigationContext'
 import { type Loaded, settle } from '../ipcErrorMessage'
 import { isUnfinished } from '../../shared/bridge'
 import { AmendTaskButton } from '../task/AmendTaskButton'
@@ -30,7 +30,7 @@ import { strings } from '../../shared/strings'
 interface Props {
   messages: Message[]
   botId: string
-  focus?: { seq: number; query?: string; nonce: number }
+  focus?: MessageFocus
   onRead: () => void
   streamedReplies: StreamedReplies
   bubbleColor?: string // fills the user's bubbles; without one they are ink

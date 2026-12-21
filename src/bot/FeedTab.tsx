@@ -1,5 +1,5 @@
 import type { Bot } from '../../shared/bot'
-import { type Entry, isUnfinished, type PanelData, type RoutineView, type TaskView } from '../../shared/bridge'
+import { isUnfinished, type PanelData, type RoutineView, type TaskView } from '../../shared/bridge'
 import type { Flow } from '../../shared/flow'
 import { locale } from '../../shared/language'
 import { strings } from '../../shared/strings'
@@ -12,22 +12,20 @@ import { Switch } from '../ui/Switch'
 import { useNow } from '../ui/useNow'
 import { FlowLink } from './FlowLink'
 import { PanelCard, PanelEmpty, PanelSectionTitle } from './PanelCard'
-import { ModelTag, PanelModels } from './PanelModels'
+import { ModelTag } from './PanelModels'
 
 interface FeedTabProps {
   botId: string
   panel: PanelData
-  entries: Entry[]
   bots: Bot[]
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
 }
 
-export function FeedTab({ botId, panel, entries, bots, onToggleRoutine }: FeedTabProps) {
+export function FeedTab({ botId, panel, bots, onToggleRoutine }: FeedTabProps) {
   const unfinished = panel.tasks.filter(isUnfinished)
   const ended = panel.tasks.filter((task) => !isUnfinished(task))
   return (
     <>
-      <PanelModels models={panel.models} entries={entries} />
       {unfinished.length + panel.routines.length + ended.length === 0 && (
         <PanelEmpty>{strings().bot.panel.noActivity}</PanelEmpty>
       )}

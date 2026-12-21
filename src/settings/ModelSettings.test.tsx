@@ -86,7 +86,9 @@ it('says why an account could not list its models instead of an empty menu', asy
 
 it('says a bot switches models by being asked in its chat, as the page has no switch per bot', () => {
   renderPage()
-  expect(screen.getByText('Bot 默认都用它；某个 Bot 要换，直接在聊天里跟它说')).toBeInTheDocument()
+  expect(
+    screen.getByText('Bot 默认都用它。要给某个 Bot 换模型，打开它的「自定义」或在聊天里告诉它。'),
+  ).toBeInTheDocument()
 })
 
 it('says why a pick could not be saved, even when the call fails before it is sent', async () => {

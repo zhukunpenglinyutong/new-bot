@@ -5,7 +5,6 @@ import {
   type Entry,
   isUnfinished,
   type HarnessEvent,
-  type PanelData,
   type Quote,
   type AppBridge,
   type TaskView,
@@ -15,14 +14,13 @@ import type { FlowSaved } from '../../shared/flow'
 import { latestVersion, type MiniApp } from '../../shared/miniApp'
 import { miniAppPage } from '../../shared/miniAppPage'
 import { DEFAULT_LIMITS } from '../../shared/limits'
-import { DEEPSEEK_MODEL } from '../../shared/modelServices'
 import { newId } from '../../shared/newId'
 import { bySkillFileOrder, isScript, Skill, type SkillOffer, type SkillRef, type SkillView } from '../../shared/skill'
 import type { SidebarState } from '../../shared/sidebar'
 import type { Price } from '../../shared/usage'
 import { browserLanguage, saveBrowserLanguage } from '../browserLanguage'
 import {
-  DEMO_BOT_MODELS,
+  EMPTY_PANEL,
   DEMO_LEARNED_FLOW,
   DEMO_MODEL_SERVICES,
   DEMO_MODELS,
@@ -33,14 +31,15 @@ import { DEMO_REVIEW_ROUTINE, demoDutyPlan, demoOkr } from './demoDuty'
 import { demoBackup } from './demoBackup'
 import { demoLibrary } from './demoLibrary'
 import { demoConnectors } from './demoConnectors'
-import { demoContext, demoTraces } from './demoDebug'
+import { demoCustomization } from './demoCustomization'
+import { demoTraces } from './demoDebug'
 import { DEMO_MINI_APP_FILES } from './demoMiniApps'
 import { DEMO_PROCESSES } from './demoProcesses'
 import { demoSearchChats } from './demoSearch'
 import { DEMO_SKILL_FILES, demoOffer, demoSkills, demoUpload } from './demoSkills'
 import { demoUsage } from './demoUsage'
 import { pendingDecisions, questionForAnswer, quotedText } from '../../shared/decisions'
-import { type DutyOffer, dutyOf, isDutyRequest } from '../../shared/duty'
+import { type DutyOffer, isDutyRequest } from '../../shared/duty'
 import { TIMEZONE } from '../../shared/timezone'
 import { strings } from '../../shared/strings'
 
@@ -49,16 +48,6 @@ const words = strings().demo.bridge
 const REPLY_DELAY_MS = 1200 // long enough to see the avatar 'thinking'
 const DEMO_NEXT_RUN_MS = 60 * 60_000
 const AUTO_REPLY = words.autoReply
-const EMPTY_PANEL: PanelData = {
-  duty: dutyOf(''),
-  routines: [],
-  flows: [],
-  skills: [],
-  miniApps: [],
-  library: [],
-  tasks: [],
-  models: DEMO_BOT_MODELS,
-}
 const SKILL_LINK = 'github.com/' // a message with one makes the demo bot offer its spreadsheet skill
 const LEARN_WORD = words.learnWord // a message with it makes the demo bot save DEMO_LEARNED_FLOW
 type Said =
@@ -95,6 +84,7 @@ export function createDemoBridge(): AppBridge {
   let isOkrOn = true // the demo shows a duty with its OKR
   const stopped = new Set<string>() // run ids of the replies the user stopped before they were written
   const emit = (event: HarnessEvent) => listeners.forEach((listener) => listener(event))
+  const { customization, contextOf, deletePrompt } = demoCustomization(panels, transcripts, emit)
   const previewOf = (entries: Entry[]) => {
     const last = entries.findLast((entry) => entry.kind === 'bot')
     return { reply: last?.text ?? '', lastAt: entries.at(-1)?.at ?? null }
@@ -244,7 +234,8 @@ export function createDemoBridge(): AppBridge {
       const runId = newId('demo-run-')
       emit({ kind: 'busy', botId, busy: true, runId })
       const reply = isDutyRequest(text, files, quoteSeq, miniAppId) ? null : replyTo(botId, text)
-      emit({ kind: 'context', botId, context: demoContext(transcripts.get(botId) ?? []) })
+      const context = contextOf(botId)
+      emit({ kind: 'context', botId, context })
       const traces = demoTraces(botId, text, Date.now())
       for (const trace of traces.slice(0, -1)) {
         emit({ kind: 'trace', botId, trace })
@@ -252,7 +243,7 @@ export function createDemoBridge(): AppBridge {
         if (stopped.has(runId)) return emit({ kind: 'busy', botId, busy: false, runId })
       }
       if (reply === null) offerDuty(botId, false)
-      else append(botId, { kind: 'bot', text: reply, model: DEEPSEEK_MODEL, requestId: newId('demo-') })
+      else append(botId, { kind: 'bot', text: reply, model: context.model, requestId: newId('demo-') })
       traces.slice(-1).forEach((trace) => emit({ kind: 'trace', botId, trace }))
       emit({ kind: 'busy', botId, busy: false, runId })
     },
@@ -314,7 +305,7 @@ export function createDemoBridge(): AppBridge {
       ),
     tasksAndRoutines: async () =>
       Object.fromEntries([...panels].map(([botId, { tasks, routines }]) => [botId, { tasks, routines }])),
-    context: async (botId) => demoContext(transcripts.get(botId) ?? []),
+    context: async (botId) => contextOf(botId),
     setDebug: async () => {}, // the demo always reports: there is nothing to save
     async setRoutineEnabled(botId, routineId, isEnabled) {
       const panel = panels.get(botId) ?? EMPTY_PANEL
@@ -430,6 +421,7 @@ export function createDemoBridge(): AppBridge {
     async deleteBot(botId) {
       transcripts.delete(botId)
       panels.delete(botId)
+      deletePrompt(botId)
       skills = Object.fromEntries(Object.entries(skills).filter(([id]) => id !== botId))
     },
     getDataDir: async () => words.noDataDir,
@@ -440,6 +432,7 @@ export function createDemoBridge(): AppBridge {
     exportData: webOnly,
     importData: webOnly,
     ...demoBackup(emit, webOnly),
+    ...customization,
     getModelServices: async () => DEMO_MODEL_SERVICES,
     listModels: async () => DEMO_MODELS,
     saveAccount: webOnly,

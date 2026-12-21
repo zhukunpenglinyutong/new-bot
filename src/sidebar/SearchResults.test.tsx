@@ -38,6 +38,7 @@ function renderSidebar(searchChats: (request: ChatSearchRequest) => Promise<Chat
         thread={(botId) => (botId === 'chief' ? { ...EMPTY_THREAD, deletionCount } : EMPTY_THREAD)}
         onSidebarChange={() => {}}
         onSelect={openBot}
+        onCustomize={() => {}}
         onToggle={() => {}}
         onLayout={() => {}}
         onUsage={() => {}}

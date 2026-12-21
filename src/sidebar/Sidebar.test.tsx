@@ -218,7 +218,19 @@ describe('bot menu', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((m) => m.textContent),
-    ).toEqual(['改名', '复制 ID', '移至我的 App', '藏起来', '归档', '离职…'])
+    ).toEqual(['改名', '复制 ID', '自定义提示词与模型', '移至我的 App', '藏起来', '归档', '离职…'])
+  })
+
+  it('opens Customize for the bot under the pointer, even with the panel closed', async () => {
+    const { user, bridge } = renderDemoApp()
+    await bridge.setCustomPrompt('repo', '只看本周的提交')
+    openMenu(row(/GitHub 数据日报/))
+    await user.click(item('自定义'))
+    const panel = screen.getByRole('complementary', { name: 'Bot 详情' })
+    expect(within(panel).getByRole('button', { name: '自定义' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await within(panel).findByText('只看本周的提交')).toBeInTheDocument()
+    await user.click(row(/小满/))
+    expect(within(panel).queryByText('只看本周的提交')).not.toBeInTheDocument()
   })
 
   it('copies the bot id from 复制 ID and says 已复制 on the tile before the menu closes', async () => {
@@ -373,6 +385,8 @@ describe('bot menu', () => {
     await user.keyboard('{ArrowLeft}')
     expect(toggle('置顶')).toHaveFocus()
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+    expect(item('自定义')).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
     expect(item('移至')).toHaveFocus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('menu', { name: '移至' })).toBeInTheDocument()

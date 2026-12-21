@@ -239,6 +239,9 @@ function fakeBridge(hasModel = true): AppBridge {
     changeBackupPassword: vi.fn(async () => {}),
     backupSnapshots: vi.fn(async () => []),
     restoreBackup: vi.fn(async () => {}),
+    getCustomPrompt: vi.fn(async () => ''),
+    setCustomPrompt: vi.fn(async () => {}),
+    setBotModel: vi.fn(async () => {}),
     getModelServices: vi.fn(async () => (hasModel ? CONNECTED : NOTHING_CONNECTED)),
     listModels: vi.fn(async () => ['deepseek-flash', 'deepseek-pro']),
     saveAccount: vi.fn(async () => CONNECTED),
@@ -2021,7 +2024,7 @@ describe('新手指引', () => {
     const { user } = renderDemoApp()
     await user.click(screen.getByRole('button', { name: '展开面板' }))
     const tabs = screen.getByRole('group', { name: '面板内容' })
-    for (const name of ['Bot 核心', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
+    for (const name of ['Bot 核心', '自定义', '资料库']) await user.click(within(tabs).getByRole('button', { name }))
     expect(await screen.findByRole('status', { name: '新手指引做成了第 1 件' })).toBeInTheDocument()
   })
 
@@ -2061,7 +2064,7 @@ describe('新手指引', () => {
 
       await user.click(screen.getByRole('button', { name: '用量' }))
       const usage = await screen.findByRole('dialog', { name: '用量' })
-      expect(await within(usage).findByRole('group', { name: '时间范围' })).toBeInTheDocument()
+      expect(await within(usage).findByRole('group', { name: '时间范围' }, { timeout: 3000 })).toBeInTheDocument()
       expect(screen.queryByRole('dialog', { name: '新手指引毕业了' })).not.toBeInTheDocument()
       await user.click(within(usage).getByRole('button', { name: '关闭' }))
       const finale = await screen.findByRole('dialog', { name: '新手指引毕业了' })

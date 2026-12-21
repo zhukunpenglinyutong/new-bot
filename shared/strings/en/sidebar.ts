@@ -81,6 +81,7 @@ export const sidebar: Strings['sidebar'] = {
     pin: 'Pin',
     rename: 'Rename',
     copyId: 'Copy ID',
+    customizeDetail: 'Prompt and models',
     moveTo: 'Move to',
     newSection: 'New section',
     unhide: 'Unhide',

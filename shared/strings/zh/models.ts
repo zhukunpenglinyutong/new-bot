@@ -25,7 +25,7 @@ export const models = {
     accounts: '账号',
     addAccount: '添加账号',
     noModel: '还没选模型，Bot 回不了话',
-    mainModelHint: 'Bot 默认都用它；某个 Bot 要换，直接在聊天里跟它说',
+    mainModelHint: 'Bot 默认都用它。要给某个 Bot 换模型，打开它的「自定义」或在聊天里告诉它。',
     usedFor: (uses: string[]) => (uses.length ? `在用：${uses.join('、')}` : '没在用'),
     connected: '已连接',
     switchedTo: (model: string) => `已换成 ${model}`,

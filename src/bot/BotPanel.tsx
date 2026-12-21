@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import type { ReactElement } from 'react'
 import { z } from 'zod'
 import type { OutfitId } from '../../shared/outfit'
 import type { MiniApp } from '../../shared/miniApp'
@@ -14,9 +15,11 @@ import { AbilitiesContext, type AbilitiesContextValue } from './AbilitiesContext
 import { FeedTab } from './FeedTab'
 import { LibraryTab } from './LibraryTab'
 import type { Look } from './LookPicker'
+import { PanelModels } from './PanelModels'
 import { strings } from '../../shared/strings'
 
 interface Props extends AbilitiesContextValue {
+  customTab?: ReactElement
   tab: PanelTab
   task: TaskRef | null // shown live in place of the panel, while it is one of this bot's
   ability: Ability // what the Bot 核心 tab shows
@@ -33,21 +36,25 @@ interface Props extends AbilitiesContextValue {
 }
 
 export const PanelTab = z
-  .enum(['feed', 'abilities', 'library'])
+  .enum(['feed', 'abilities', 'custom', 'library'])
   .catch(({ input }) => (input === 'miniApps' ? 'library' : 'feed'))
 export type PanelTab = z.infer<typeof PanelTab>
 
 const TABS = [
   { id: 'feed', label: strings().bot.panel.tabs.feed, icon: 'pulse' },
   { id: 'abilities', label: strings().bot.panel.tabs.abilities, icon: 'skill' },
+  { id: 'custom', label: strings().bot.panel.tabs.custom, icon: 'sliders' },
   { id: 'library', label: strings().bot.panel.tabs.library, icon: 'folder' },
 ] as const satisfies readonly { id: PanelTab; label: string; icon: IconName }[]
+
+const DEVICE_TABS = TABS.filter((tab) => tab.id !== 'custom')
 
 export function BotPanel({
   bot,
   bots,
   thread,
-  tab,
+  customTab,
+  tab: selectedTab,
   task,
   ability,
   isOkrOn,
@@ -67,16 +74,24 @@ export function BotPanel({
   onPickOutfit,
 }: Props) {
   const { entries, panel } = thread
+  const tab = selectedTab === 'custom' && !customTab ? 'feed' : selectedTab
   const content = () => {
     switch (tab) {
       case 'feed':
-        return <FeedTab botId={bot.id} panel={panel} entries={entries} bots={bots} onToggleRoutine={onToggleRoutine} />
+        return (
+          <>
+            {!customTab && <PanelModels models={panel.models} entries={entries} />}
+            <FeedTab botId={bot.id} panel={panel} bots={bots} onToggleRoutine={onToggleRoutine} />
+          </>
+        )
       case 'abilities':
         return (
           <AbilitiesContext value={{ bot, bots, thread, isOkrOn, accent, onFill, onPlanDuty, onAnswerDuty }}>
             <AbilitiesTab ability={ability} onAbility={onAbility} />
           </AbilitiesContext>
         )
+      case 'custom':
+        return customTab
       case 'library':
         return (
           <LibraryTab panel={panel} runs={miniAppRuns} onOpen={onOpenLibraryItem} thumbUrl={thumbUrl} onFill={onFill} />
@@ -119,8 +134,13 @@ export function BotPanel({
           onOpenTab={onTab}
         />
       </header>
-      <nav className="sticky top-0 z-10 flex justify-center bg-canvas py-1">
-        <Segmented label={strings().bot.panel.content} options={TABS} value={tab} onChange={onTab} />
+      <nav className="sticky top-0 z-10 flex justify-center bg-canvas py-1 @max-[25em]:[&_button]:px-2 @max-[22em]:[&_svg]:hidden">
+        <Segmented
+          label={strings().bot.panel.content}
+          options={customTab ? TABS : DEVICE_TABS}
+          value={tab}
+          onChange={onTab}
+        />
       </nav>
       <motion.div
         key={tab}

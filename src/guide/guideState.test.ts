@@ -44,10 +44,10 @@ describe('withDone', () => {
 })
 
 describe('withSeenTab', () => {
-  it('finishes the panel task once all three tabs were seen', () => {
-    const guide = withSeenTab(withSeenTab(fresh, 'feed'), 'abilities')
+  it('finishes the panel task once all four tabs were seen', () => {
+    const guide = withSeenTab(withSeenTab(withSeenTab(fresh, 'feed'), 'abilities'), 'library')
     expect(guide.done).toEqual([])
-    expect(withSeenTab(guide, 'library').done).toEqual(['panel'])
+    expect(withSeenTab(guide, 'custom').done).toEqual(['panel'])
   })
 
   it('counts a tab seen twice once', () => {

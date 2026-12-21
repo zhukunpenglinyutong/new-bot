@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
+import { createDemoBridge } from '../demo/demoBridge'
 import { renderDemoApp } from '../demo/renderDemoApp'
 
 afterEach(() => {
@@ -51,6 +52,24 @@ it('creates with Enter and ignores a blank name', async () => {
   expect(screen.getByRole('dialog', { name: '招一个新 Bot' })).toBeInTheDocument()
   await user.type(input, '日报{enter}')
   expect(screen.getByRole('textbox', { name: '跟 日报 说点什么' })).toBeInTheDocument()
+})
+
+it('reads a new bot’s prompt only after it has joined the roster', async () => {
+  const bridge = createDemoBridge()
+  localStorage.setItem('app:panelOpen', 'true')
+  localStorage.setItem('app:panelTab', '"custom"')
+  const { user } = renderDemoApp({
+    ...bridge,
+    async getCustomPrompt(id) {
+      const roster = await bridge.getSidebar()
+      if (!roster?.bots.some((bot) => bot.id === id)) throw new Error('Unknown bot')
+      return ''
+    },
+  })
+  await user.click(screen.getByRole('button', { name: '新建 Bot' }))
+  const dialog = screen.getByRole('dialog', { name: '招一个新 Bot' })
+  await user.type(within(dialog).getByRole('textbox', { name: 'Bot 名称' }), '写作助手{enter}')
+  expect(await screen.findByRole('button', { name: '编辑写作助手的自定义提示词' })).toBeInTheDocument()
 })
 
 it('leaves an Enter that picks a candidate in a Chinese input method to the input method', async () => {

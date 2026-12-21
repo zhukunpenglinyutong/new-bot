@@ -200,6 +200,9 @@ export function canSearch(account: { service: ServiceId; baseURL: string }): boo
 export const ModelChoice = z.object({ accountId: AccountId, model: z.string().trim().min(1).max(200) })
 export type ModelChoice = z.infer<typeof ModelChoice>
 
+export const BotModelTarget = z.enum(['chat', 'tasks'])
+export type BotModelTarget = z.infer<typeof BotModelTarget>
+
 /** What an account is being connected for, so saving it also puts it to that use. */
 export const AccountUse = z.enum(['chat', 'search'])
 export type AccountUse = z.infer<typeof AccountUse>

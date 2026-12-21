@@ -26,7 +26,7 @@ export const models: Strings['models'] = {
     accounts: 'Accounts',
     addAccount: 'Add account',
     noModel: "No model chosen yet, so the bots can't reply",
-    mainModelHint: 'Every bot uses it by default; to change one, just tell that bot in its chat',
+    mainModelHint: 'Every bot uses it by default. To switch models for one bot, open Customize or ask it in chat.',
     usedFor: (uses) => (uses.length ? `In use: ${uses.join(', ')}` : 'Not in use'),
     connected: 'Connected',
     switchedTo: (model) => `Switched to ${model}`,

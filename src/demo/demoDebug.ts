@@ -37,10 +37,10 @@ const DEMO_TOOLS = [
 ]
 
 /** What debug mode shows for a demo bot's chat: a short system prompt and its canned transcript. */
-export function demoContext(entries: Entry[]): ContextView {
+export function demoContext(entries: Entry[], customPrompt: string, model = DEEPSEEK_MODEL): ContextView {
   const kinds = (kind: Entry['kind']) => entries.filter((entry) => entry.kind === kind).length
   return {
-    model: DEEPSEEK_MODEL,
+    model,
     windowTokens: 131_072,
     sections: [
       {
@@ -63,6 +63,7 @@ export function demoContext(entries: Entry[]): ContextView {
         heading: words.debugPrompt.workHeading,
         text: words.debugPrompt.workRules,
       },
+      ...(customPrompt ? [{ heading: strings().bot.customPrompt.title, text: customPrompt }] : []),
     ],
     transcript: {
       from: entries[0]?.seq ?? 0,

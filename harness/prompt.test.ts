@@ -63,6 +63,20 @@ it('keeps the clock and the tasks out of the chat system prompt, which the API c
   expect(system).not.toContain('任务\n\n- [')
 })
 
+it('appends the custom prompt verbatim to chat and leaves task and routine instructions unchanged', () => {
+  const customPrompt = '  比较方案时先给建议。\n\n再说明理由。  '
+  const customized = { ...bot, customPrompt }
+  const original = systemSections(state, null, bot, [], [], MODELS, false)
+  expect(systemSections(state, null, customized, [], [], MODELS, false)).toEqual([
+    ...original,
+    { heading: '自定义提示词', text: customPrompt },
+  ])
+  const now = new Date()
+  expect(taskSystem(state, customized, [], [], [], undefined, undefined, false, now)).toEqual(
+    taskSystem(state, bot, [], [], [], undefined, undefined, false, now),
+  )
+})
+
 it('puts the fixed rules first and what changes most often last: the user facts, its memories, the summary', () => {
   const sections = systemSections(state, null, { ...bot, summary: '摘要' }, ['playwright'], CLAUDE, MODELS, false)
   expect(sections.map((section) => section.heading)).toEqual([
@@ -153,12 +167,12 @@ it('tells any other bot that only the main bot can switch the models of others',
 
 it('tells the bot which model its chat runs on once the user had it switch', () => {
   const system = chatSystem(state, null, { ...bot, model: KIMI }, [], [], { ...MODELS, chat: KIMI }, false)
-  expect(system).toContain('你聊天用 kimi-k2（用户让你换的）')
+  expect(system).toContain('你聊天用 kimi-k2（用户指定的）')
 })
 
 it('tells the bot which model its tasks run on once the user had it switch them', () => {
   const system = chatSystem(state, null, { ...bot, taskModel: KIMI }, [], [], { ...MODELS, tasks: KIMI }, false)
-  expect(system).toContain('你的后台任务默认用 kimi-k2（用户让你换的')
+  expect(system).toContain('你的后台任务默认用 kimi-k2（用户指定的')
 })
 
 it('leaves the task sections out of the note while the bot has no tasks', () => {

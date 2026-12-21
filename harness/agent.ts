@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { generateText, type ModelMessage } from 'ai'
 import type { AttachmentFile } from '../shared/attachment'
-import type { BotModels, Entry, HarnessEvent, Quote } from '../shared/bridge'
+import type { Entry, HarnessEvent, Quote } from '../shared/bridge'
 import { type Compaction, type ContextView, joinSections } from '../shared/debug'
 import { MAIN_BOT_ID } from '../shared/bot'
 import { askOf, questionForAnswer, quotedText } from '../shared/decisions'
@@ -9,10 +9,10 @@ import type { Limits } from '../shared/limits'
 import { currentLanguage, type Language } from '../shared/language'
 import { strings } from '../shared/strings'
 import { latestVersion } from '../shared/miniApp'
-import type { ModelChoice } from '../shared/modelServices'
 import { newId } from '../shared/newId'
 import { withTaskCard } from '../shared/taskCard'
 import { saveAttachments } from './attachments'
+import { createBotSettings } from './botSettings'
 import { chatTools } from './chatTools'
 import { describeContext, GUESSED_TOKENS_PER_CHAR, withMeasure } from './context'
 import { describeError, NoKeyError } from './describeError'
@@ -38,7 +38,7 @@ import { entryText, speaker, toMessages } from './transcriptText'
 import { withRoutineReport } from './routineReports'
 import { streamingThrottle } from './streamingThrottle'
 import { runTurn } from './turn'
-import type { EntryInput } from './types'
+import type { BotBrain, EntryInput } from './types'
 import { usageOf } from './usage'
 import type { Workspace } from './workspace'
 
@@ -90,9 +90,10 @@ export function createHarness(options: HarnessOptions) {
   const queues = new Map<string, Promise<unknown>>()
   const inFlight = new Map<string, number>() // waiting + running turns per bot
   const batches = new Map<string, Batch>() // per bot: the waiting turn that later messages join
-  const replies = new Map<string, { runId: string; stop: AbortController }>() // per bot: the running turn, which the user can stop
+  const replies = new Map<string, { runId: string; stop: AbortController; main: ModelObject; brain: BotBrain }>()
   const track = (id: string, d: number) => inFlight.set(id, (inFlight.get(id) ?? 0) + d)
   const tasks = createTaskRunner({ ...options, emit, deliver })
+  const { switchModel, ...settings } = createBotSettings({ ...options, emit, onChange: refreshContext })
   for (const { botId, runId, inputs } of store.queuedBatches()) {
     const recovered = inputs.map((input) =>
       input.appliedToTask ? input : { ...withoutDeletedQuote(botId, input), kind: 'unsent' as const },
@@ -146,10 +147,17 @@ export function createHarness(options: HarnessOptions) {
     return { ...input, quote: undefined }
   }
 
-  /** What a chat turn of this bot sends the model, built from the store as it is now. */
+  function refreshContext(botId: string) {
+    if (isDebug && !replies.has(botId) && store.get().bots[botId])
+      emit({ kind: 'context', botId, context: chatInput(botId).context })
+  }
+
+  /** Use the latest summary, but keep the model and prompt this turn started with, even if compaction took a while. */
   function chatInput(botId: string, control?: TaskControl, inputs: Entry[] = []) {
     const state = store.get()
-    const bot = state.bots[botId]
+    const reply = replies.get(botId)
+    const { model: chatModel, customPrompt } = reply?.brain ?? state.bots[botId]
+    const bot = { ...state.bots[botId], model: chatModel, customPrompt }
     const entries = store.range(botId, bot.summarizedUpTo + 1).map((entry) => withoutDeletedQuote(botId, entry))
     const current = limits()
     const active = store.unfinishedTasks()
@@ -158,7 +166,7 @@ export function createHarness(options: HarnessOptions) {
     const delegated = active.filter(
       (task) => task.requestedBy !== botId && (task.botId === botId || botId === MAIN_BOT_ID),
     )
-    const main = modelName(getModel())
+    const main = modelName(reply?.main ?? getModel())
     const model = bot.model?.model ?? main
     const mcpConfigured = options.mcp.configured()
     const sections = systemSections(
@@ -179,7 +187,6 @@ export function createHarness(options: HarnessOptions) {
       ...toMessages(botId, entries, state, workspace),
       { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated) },
     ]
-    const reply = replies.get(botId)
     const isCurrent = () =>
       reply === replies.get(botId) &&
       !reply?.stop.signal.aborted &&
@@ -202,7 +209,7 @@ export function createHarness(options: HarnessOptions) {
       ? { ...history, propose_duty: duty.propose_duty, ask_user: chat.ask_user }
       : {
           ...chat,
-          ...modelTools({ botId, store, emit, choices: options.models, onBotModels: showModels }),
+          ...modelTools({ botId, store, emit, choices: options.models, switchModel }),
           ...skillChatTools({ botId, store, skills: options.skills }),
           ...duty,
           ...mcpChatTools({ botId, store, configured: mcpConfigured }),
@@ -232,8 +239,9 @@ export function createHarness(options: HarnessOptions) {
     if (!main) throw new NoKeyError()
     emit({ kind: 'busy', botId, busy: true, runId })
     const stop = new AbortController()
-    replies.set(botId, { runId, stop })
+    replies.set(botId, { runId, stop, main, brain })
     try {
+      const model = runModel(main, brain.model, options.models)
       const compaction = await compact(botId, main, runId, stop.signal)
       stop.signal.throwIfAborted()
       const { system, messages, tools, context, requiredAsk } = chatInput(botId, control, read)
@@ -245,7 +253,7 @@ export function createHarness(options: HarnessOptions) {
         botId,
         transcriptId: botId,
         runId,
-        model: runModel(main, brain.model, options.models),
+        model,
         system,
         messages,
         tools,
@@ -274,13 +282,13 @@ export function createHarness(options: HarnessOptions) {
           emit({ kind: 'context', botId, context: counted })
         },
       })
-      if (isDebug) emit({ kind: 'context', botId, context: chatInput(botId).context }) // with this turn's reply in it
       if (finishReason === 'tool-calls') throw new Error(strings().harness.chat.outOfSteps(maxSteps))
     } catch (error) {
       if (!stop.signal.aborted) throw error
     } finally {
       replies.delete(botId)
       emit({ kind: 'busy', botId, busy: false, runId })
+      refreshContext(botId)
     }
   }
 
@@ -322,19 +330,6 @@ export function createHarness(options: HarnessOptions) {
   function recentWindow() {
     const keepRecent = limits().recentEntries
     return { keepRecent, compactAbove: keepRecent * 2 }
-  }
-
-  /** What its panel shows of the models it works with. */
-  function botModels(botId: string): BotModels {
-    const main = getModel()
-    const bot = store.get().bots[botId]
-    const shown = (choice: ModelChoice | undefined) =>
-      choice ? { model: choice.model, isGone: options.models.modelOf(choice) === null } : null
-    return { main: main && modelIdOf(main), chat: shown(bot?.model), tasks: shown(bot?.taskModel) }
-  }
-
-  function showModels(botId: string) {
-    emit({ kind: 'models', botId, models: botModels(botId) })
   }
 
   function quoteOf(botId: string, seq: number): Quote {
@@ -396,11 +391,7 @@ export function createHarness(options: HarnessOptions) {
     },
     startWaitingTasks: tasks.startWaiting,
     stopAllTasks: tasks.stopAll,
-    botModels,
-    /** The main model or the accounts changed: every bot's panel shows what it runs on now. */
-    modelsChanged() {
-      for (const botId of store.get().roster) showModels(botId)
-    },
+    ...settings,
     /**
      * The user answered an install card in this bot's chat. The answer is recorded at once, not with the next turn: the
      * card shows it from then on, whatever becomes of that turn, in which the bot reads it and says so.

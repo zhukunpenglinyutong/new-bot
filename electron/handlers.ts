@@ -46,7 +46,7 @@ import { BYTES_PER_MB, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { currentLanguage, setLanguage } from '../shared/language'
 import { APP_NAME, REPOSITORY_URL } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
-import type { ModelServicesView } from '../shared/modelServices'
+import { BotModelTarget, ModelChoice, type ModelServicesView } from '../shared/modelServices'
 import { SidebarState, unreadTotal } from '../shared/sidebar'
 import { SKILL_FILE, SkillName, SkillRef, SkillUploadKind } from '../shared/skill'
 import { type ModelPrice, ModelName, Price } from '../shared/usage'
@@ -192,6 +192,10 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
         models: harness.botModels(id),
       }
     },
+    getCustomPrompt: (botId) => harness.getCustomPrompt(BotId.parse(botId)),
+    setCustomPrompt: (botId, text) => harness.setCustomPrompt(BotId.parse(botId), z.string().parse(text)),
+    setBotModel: (botId, target, choice) =>
+      harness.setBotModel(BotId.parse(botId), BotModelTarget.parse(target), ModelChoice.nullable().parse(choice)),
     tasksAndRoutines: (): Record<string, TasksAndRoutines> =>
       Object.fromEntries(
         store

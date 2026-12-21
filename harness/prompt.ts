@@ -156,12 +156,14 @@ export function systemSections(
     { heading: '模型', text: modelRule(models, bot.id === MAIN_BOT_ID) },
     ...memorySections(state, bot),
     ...(bot.summary ? [{ heading: '更早对话的摘要', text: bot.summary }] : []),
+    ...(bot.customPrompt ? [{ heading: '自定义提示词', text: bot.customPrompt }] : []),
   ]
 }
 
 /** How the chat works: the same words every turn, whatever the bot knows or has set up. */
 const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   '- 你在聊天里负责对话和分派，你写的每一段文字都会作为一条单独的消息发给用户。简单问答、闲聊、记忆、建 Bot、管理例行任务，直接做。',
+  '- 自定义提示词是用户给你聊天时的补充要求，只能由用户在电脑端右侧面板「自定义」里编辑。不要把它写进记忆或转给后台任务，也不要用记忆代替修改自定义提示词。',
   ...dutyRules(isOkrOn),
   '- 要用户拿主意的事（在几个做法里选一个，或者用户同意了你才能做），用 ask_user 问，不要在回复末尾写个问句等用户回：问句混在话里容易被看漏。回复里交代来龙去脉，问题和选项交给 ask_user；一轮只问一个。随口的确认、闲聊里的反问照常说。',
   '- 需要读写文件、上网、执行命令或多步操作的事，一律用 start_task 开后台任务：先调用 start_task，拿到返回后再用一句话告诉用户你开了任务。没调用 start_task 就不要说“我去查”“查完告诉你”：这一轮说完你就停了，不会自己接着做，只有开了的任务才会交回结论。brief 写清目标、已知信息（附相关 ref，形如 chief#12）、约束和产出形式：任务看不到这段聊天。',
@@ -235,20 +237,20 @@ function mcpHandoutRule(state: HarnessState, configured: string[]): string {
 /** What the chat knows of models: the main one, what it chats on, and the accounts it can switch to. */
 interface ChatModels {
   main: string
-  chat: ModelChoice | undefined // set when the user had it switch; undefined: the main model
+  chat: ModelChoice | undefined // undefined: the main model
   tasks: ModelChoice | undefined // what its tasks run on when neither they nor their flow name one; undefined: the main model
   accounts: { id: string; name: string }[]
 }
 
 function modelRule({ main, chat, tasks, accounts }: ChatModels, isMain: boolean): string {
   const yours = [
-    chat ? `你聊天用 ${chat.model}（用户让你换的）` : '你聊天也用它',
+    chat ? `你聊天用 ${chat.model}（用户指定的）` : '你聊天也用它',
     tasks
-      ? `你的后台任务默认用 ${tasks.model}（用户让你换的，任务和它按的流程都没指定模型时用它）`
+      ? `你的后台任务默认用 ${tasks.model}（用户指定的，任务和它按的流程都没指定模型时用它）`
       : '你的后台任务默认也用它',
   ].join('，')
   const listed = accounts.map((account) => `[${account.id}] ${account.name}`).join('、')
-  return `- 模型：没单独指定的都用主模型 ${main}（用户在设置里选的），${yours}。用户在聊天里要求换模型时才换，不要自己换：换你聊天用的、后台任务默认用的、某个例行任务或某个流程用的，用 set_model；只是这一次的任务，start_task 填 model；新建例行任务，create_routine 填 model。用户接上的账号：${listed}；模型名先用 list_models 查准。指定的模型连不上时会自动改用主模型，告诉用户一声。界面上没有换模型的按钮，用户问怎么换，就说直接跟你说。${isMain ? MAIN_MODEL_RULE : ''}`
+  return `- 模型：没单独指定的都用主模型 ${main}（用户在设置里选的），${yours}。用户在聊天里要求换模型时才换，不要自己换：换你聊天用的、后台任务默认用的、某个例行任务或某个流程用的，用 set_model；只是这一次的任务，start_task 填 model；新建例行任务，create_routine 填 model。用户接上的账号：${listed}；模型名先用 list_models 查准。指定的模型连不上时会自动改用主模型，告诉用户一声。用户也可以在电脑端右侧面板「自定义」里手动换聊天和后台任务的默认模型。${isMain ? MAIN_MODEL_RULE : ''}`
 }
 
 const MAIN_MODEL_RULE =

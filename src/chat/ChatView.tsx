@@ -10,7 +10,7 @@ import type { SendKey } from '../preferences'
 import { BotAvatar } from '../bot/BotAvatar'
 import type { Thread } from '../harnessState'
 import { ViewingMiniApp } from '../miniApp/ViewingMiniApp'
-import { useNavigation } from '../NavigationContext'
+import { type MessageFocus, useNavigation } from '../NavigationContext'
 import { progressOf } from '../progressOf'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import type { MenuEntry } from '../ui/ContextMenu'
@@ -39,7 +39,7 @@ interface Props {
   bot: Bot
   sidebar: SidebarState // its bots resolve [name](bot:id) mentions in replies; an @ in the message box offers them
   thread: Thread
-  focus?: { seq: number; query?: string; nonce: number } // jumped to from chat search: scroll to it, flash row, and highlight terms
+  focus?: MessageFocus // jumped to from chat search: scroll to it, flash row, and highlight terms
   streamedReplies: StreamedReplies
   bubbleColor?: string // fills the user's bubbles; without one they are ink
   sendKey: SendKey
@@ -139,7 +139,7 @@ export function ChatView({
 
   const send = (text: string) => {
     if (!onSend(text, draft.files, draft.quote?.seq ?? null)) return false
-    editDraft(() => ({ text: '', files: [], quote: null }))
+    editDraft(() => ({ text: '', files: [], quote: null, examples: undefined }))
     scroll.stick()
     return true
   }
@@ -254,7 +254,11 @@ export function ChatView({
               )}
             </AnimatePresence>
           </MentionContext>
-          {suggestions && <Suggestions texts={suggestions} onPick={(text) => editDraft(fillWith(text))} />}
+          {suggestions && !draft.examples && (
+            <div className="mt-3">
+              <Suggestions texts={suggestions} onPick={(text) => editDraft(fillWith(text))} />
+            </div>
+          )}
           {progress ? (
             <ProgressRow bot={bot} label={progress.label} since={progress.since} />
           ) : (
@@ -263,6 +267,19 @@ export function ChatView({
         </div>
       </div>
 
+      {draft.examples && !selection && (
+        <div className="mx-auto mb-3 flex w-[calc(100%-48px)] max-w-[952px] items-start gap-1">
+          <Suggestions texts={draft.examples} onPick={(text) => editDraft(fillWith(text))} />
+          <IconButton
+            icon="close"
+            label={words.hideExamples}
+            onClick={() => {
+              editDraft(() => ({ examples: undefined }))
+              inputRef.current?.focus()
+            }}
+          />
+        </div>
+      )}
       {selection ? (
         <SelectBar
           count={picked.length}
@@ -342,15 +359,10 @@ function sentTexts(messages: Message[]): string[] {
     .filter((text, index, texts) => text !== texts[index - 1])
 }
 
-/** Things to try under the onboarding's greeting: picking one puts it in the message box, it is not sent. */
+/** Examples of what to say to a bot: picking one puts it in the message box, it is not sent. */
 function Suggestions({ texts, onPick }: { texts: string[]; onPick: (text: string) => void }) {
   return (
-    <motion.div
-      {...ENTER}
-      role="group"
-      aria-label={strings().chat.view.suggestions}
-      className="mt-3 flex flex-wrap gap-2"
-    >
+    <motion.div {...ENTER} role="group" aria-label={strings().chat.view.suggestions} className="flex flex-wrap gap-2">
       {texts.map((text) => (
         <button
           key={text}

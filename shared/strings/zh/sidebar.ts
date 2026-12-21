@@ -78,6 +78,7 @@ export const sidebar = {
     pin: '置顶',
     rename: '改名',
     copyId: '复制 ID',
+    customizeDetail: '提示词与模型',
     moveTo: '移至',
     newSection: '新开一个分组',
     unhide: '取消隐藏',
