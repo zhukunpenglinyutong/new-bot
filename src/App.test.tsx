@@ -582,6 +582,31 @@ describe('App on a scripted bridge', () => {
     expect(await screen.findByText('已导出到 /Users/me/Desktop/New Bot 备份 2026-11-18 2305')).toBeInTheDocument()
   })
 
+  it('enlarges the WeChat QR code and returns to the community page when closed', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '社区与反馈' }))
+    const code = screen.getByRole('img', { name: '微信公众号二维码' })
+    await user.click(screen.getByRole('button', { name: '放大二维码' }))
+    const preview = await screen.findByRole('dialog', { name: '用微信扫一扫' })
+    const enlarged = within(preview).getByRole('img', { name: '微信公众号二维码' })
+    expect(enlarged).toHaveAttribute('src', code.getAttribute('src'))
+    await user.click(within(preview).getByRole('button', { name: '关闭' }))
+    expect(preview).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '社区与反馈' })).toBeInTheDocument()
+  })
+
+  it('opens GitHub Issues in a new window from the community page', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '社区与反馈' }))
+    const feedback = screen.getByRole('link', { name: '前往反馈' })
+    expect(feedback).toHaveAttribute('href', 'https://github.com/zhukunpenglinyutong/new-bot/issues')
+    expect(feedback).toHaveAttribute('target', '_blank')
+  })
+
   it('opens the release notes from the version at the bottom of the settings', async () => {
     const user = userEvent.setup()
     renderApp()

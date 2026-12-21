@@ -13,18 +13,14 @@ interface Props {
 
 /** The mark of a connector on a rounded tile: its maker's logo, a terminal for a coding agent without one. */
 export function ConnectorLogo({ id, name, size, status = 'ready' }: Props) {
-  const gradientId = useId()
-  const mark = isMarked(id) ? MARKS[id](gradientId) : null
   return (
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
       className="relative grid shrink-0 place-items-center rounded-md bg-bubble text-sm font-semibold text-ink"
     >
-      {mark ? (
-        <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="currentColor" fillRule="evenodd">
-          {mark}
-        </svg>
+      {isMarked(id) ? (
+        <ConnectorMark id={id} size={size * 0.58} />
       ) : CODING_AGENTS_WITHOUT_LOGO.includes(id) ? (
         <Icon name="terminal" size={size / 2} />
       ) : (
@@ -46,6 +42,15 @@ const CODING_AGENTS_WITHOUT_LOGO = ['pi', 'omp']
 
 type Marked = Exclude<ConnectorId, 'pi' | 'omp'>
 const isMarked = (id: string): id is Marked => Object.hasOwn(MARKS, id)
+
+export function ConnectorMark({ id, size }: { id: Marked; size: number }) {
+  const gradientId = useId()
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="currentColor" fillRule="evenodd">
+      {MARKS[id](gradientId)}
+    </svg>
+  )
+}
 
 // LobeHub Icons (MIT) for the coding agents and Figma, ego lite's from its site, CC GUI's redrawn from its app icon, Simple Icons (CC0) for the rest, see THIRD_PARTY_NOTICES.md; each is its maker's trademark
 const MARKS: Record<Marked, (gradientId: string) => ReactNode> = {

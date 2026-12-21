@@ -57,6 +57,8 @@ const PATHS = {
   ),
   pencil: <path d="M15.5 5.5l3 3L8 19H5v-3zM13.5 7.5l3 3" />,
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
+  arrowUpRight: <path d="M6 18 18 6M7 6h11v11" />,
+  expand: <path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" />,
   arrowDown: <path d="M12 5v14M6 13l6 6 6-6" />,
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   back: <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />,

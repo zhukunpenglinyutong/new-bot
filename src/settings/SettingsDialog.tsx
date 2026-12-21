@@ -4,6 +4,7 @@ import { DevicesSettings } from '../devices/DevicesSettings'
 import { Dialog } from '../ui/Dialog'
 import { Icon, type IconName } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { CommunitySettings } from './CommunitySettings'
 import { DataSettings } from './DataSettings'
 import { DismissedSettings } from './DismissedSettings'
 import { GeneralSettings } from './GeneralSettings'
@@ -26,6 +27,7 @@ export type SettingsPage =
   | 'data'
   | 'dismissed'
   | 'usage'
+  | 'community'
   | 'hostedKey'
   | 'limits'
   | 'releases'
@@ -38,6 +40,7 @@ const PAGES: { page: Exclude<SettingsPage, 'releases'>; label: string; icon: Ico
   { page: 'data', label: strings().settings.dialog.pages.data, icon: 'folder' },
   { page: 'dismissed', label: strings().settings.dialog.pages.dismissed, icon: 'trash' },
   { page: 'usage', label: strings().settings.dialog.pages.usage, icon: 'chart' },
+  { page: 'community', label: strings().settings.dialog.pages.community, icon: 'chat' },
   { page: 'limits', label: strings().settings.dialog.pages.limits, icon: 'sliders', isDebugOnly: true },
 ]
 
@@ -143,6 +146,7 @@ export function SettingsDialog({
         {page === 'data' && <DataSettings bridge={bridge} />}
         {page === 'dismissed' && <DismissedSettings dismissed={dismissed} onRestore={onRestore} onDelete={onDelete} />}
         {page === 'usage' && <UsageSettings bridge={bridge} bots={bots} />}
+        {page === 'community' && <CommunitySettings />}
         {page === 'hostedKey' && <HostedKeySettings />}
         {page === 'limits' && <LimitsSettings limits={limits} onLimitsChange={onLimitsChange} />}
         {page === 'releases' && <ReleaseNotes {...updateProps} />}
