@@ -2014,6 +2014,30 @@ describe('background tasks', () => {
       expect(names).not.toContain(name)
   })
 
+  it('sends chat and task tool patterns that compile under strict character class rules', async () => {
+    const installed = [{ id: 'codex', name: 'Codex', canSetEffort: true }]
+    const agents: CodingAgents = { installed: () => installed, found: async () => installed, run: vi.fn() }
+    const model = scriptedModel({ chat: [now(undefined, [startTask('调研')]), now('开了。')], task: [now('好了')] })
+    const { store, harness } = setup(model, undefined, twoServers().mcp, choicesOf(), agents)
+    await harness.send('chief', '调研一下')
+    await reported(store)
+    const task = taskCalls(model)[0]
+    expect(toolNames(task)).toContain('run_coding_agent')
+    for (const call of [chatCalls(model)[0], task]) {
+      for (const tool of call.tools ?? []) {
+        if (tool.type === 'function') checkPatterns(tool.inputSchema, tool.name)
+      }
+    }
+  })
+
+  function checkPatterns(schema: unknown, path: string) {
+    if (!schema || typeof schema !== 'object') return
+    for (const [key, value] of Object.entries(schema)) {
+      if (key === 'pattern' && typeof value === 'string') expect.soft(() => new RegExp(value, 'v'), path).not.toThrow()
+      else checkPatterns(value, `${path}.${key}`)
+    }
+  }
+
   it('hands code work to a coding agent on this computer and shows what it does as the progress of the task', async () => {
     const run = vi.fn(async ({ onEvent }: CodingAgentRun) => {
       onEvent({ kind: 'action', text: 'Edit login.ts' })

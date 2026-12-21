@@ -15,7 +15,7 @@ const CONCLUSION_MARGIN_MS = 2 * 60_000 // left to the task once the agent is st
 const MIN_RUN_MS = 60_000
 const ACTION_CHARS = 30
 // an alias (opus), a full name (claude-opus-5-5), a provider's (anthropic/claude-opus-5-5), a window (opus[1m])
-const MODEL = /^\w[\w.:/@[\]-]{0,99}$/
+const MODEL = /^\w[\w.:\/@\[\]\-]{0,99}$/
 
 /** What a task learns of the coding agent it runs, as it goes, for its live view. */
 export interface AgentProgress {
@@ -68,7 +68,7 @@ export function codingAgentTools({
           .describe('它在哪个目录里干活：仓库或项目的绝对路径（~ 是用户主目录）；不填是本地资料库'),
         sessionId: z
           .string()
-          .regex(/^\w[\w.:-]{0,199}$/)
+          .regex(/^\w[\w.:\-]{0,199}$/)
           .optional()
           .describe('接着之前的会话做：填上次返回的 sessionId，dir 也填上次的；不填开新会话'),
         model: z

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { asSchema } from 'ai'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_LIMITS } from '../shared/limits'
 import type { CodingAgentRun } from './runCodingAgent'
@@ -39,8 +40,20 @@ function setup(
   if (!execute) throw new Error('run_coding_agent has no execute')
   const call = (input: object) =>
     execute({ agent: 'claude', prompt: 'fix it', dir: '.', ...input }, { toolCallId: 't', messages: [], context: {} })
-  return { run, onStatus, progress, call }
+  return { run, onStatus, progress, call, inputSchema: tools.run_coding_agent.inputSchema }
 }
+
+it('accepts provider paths and context windows in model names and rejects flags and overlong names', async () => {
+  const { inputSchema } = setup(10 * MINUTE_MS)
+  const { validate } = asSchema(inputSchema)
+  if (!validate) throw new Error('run_coding_agent has no input validator')
+  const accepts = async (model: string) => (await validate({ agent: 'claude', prompt: 'fix it', model })).success
+  expect(await accepts('codex/gpt-6.3-astra')).toBe(true)
+  expect(await accepts('opus[1m]')).toBe(true)
+  expect(await accepts('a'.repeat(100))).toBe(true)
+  expect(await accepts('a'.repeat(101))).toBe(false)
+  expect(await accepts('--help')).toBe(false)
+})
 
 it('offers no tool when no coding agent is installed', () => {
   const tools = codingAgentTools({
