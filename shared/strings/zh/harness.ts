@@ -41,6 +41,18 @@ export const harness = {
     httpError: (status: number) => `接口返回错误（HTTP ${status}）`,
     webPage: '接口地址返回的是网页，不是接口。OpenAI 兼容接口的地址一般以 /v1 结尾',
   },
+  webSearch: {
+    invalidKey: '搜索服务的 API Key 无效，请检查 Key 和接口地址是否匹配',
+    noBalance: '搜索服务账户余额不足，请充值后重试',
+    noAccess: 'API Key 没有搜索权限，请检查账号设置',
+    notFound: '找不到搜索接口，请检查完整的接口地址',
+    tooManyRequests: '搜索太频繁，请稍后再试',
+    quotaExceeded: '搜索额度已用完，请检查账号的用量上限',
+    httpError: (status: number) => `搜索服务返回错误（HTTP ${status}）`,
+    unreachable: '连不上搜索服务，请检查网络和接口地址',
+    timeout: '搜索服务响应超时，请稍后再试',
+    invalidResponse: '搜索服务返回的数据格式异常，请检查接口地址',
+  },
   brokenFinish: {
     interrupted:
       '模型的回复没有正常结束：接口返回的不是模型的回复，或连接中断了。请检查接口地址，OpenAI 兼容接口一般以 /v1 结尾',

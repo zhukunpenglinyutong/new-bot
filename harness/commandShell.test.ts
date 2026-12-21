@@ -42,7 +42,7 @@ it('uses the same Git Bash for the model and the command even if PATH changes mi
     workspace: createWorkspace(dir),
     limits: DEFAULT_LIMITS,
     codingAgents: [],
-    searchKey: () => null,
+    searchConfig: () => null,
     onStatus: () => {},
   }).run_command
   vi.stubEnv('PATH', '')

@@ -40,6 +40,7 @@ import { streamingThrottle } from './streamingThrottle'
 import { runTurn } from './turn'
 import type { BotBrain, EntryInput } from './types'
 import { usageOf } from './usage'
+import type { SearchConfig } from './webSearch'
 import type { Workspace } from './workspace'
 
 const QUOTE_CHARS = 200 // of a quoted message: enough to tell which one it is; its ref opens the rest
@@ -49,7 +50,7 @@ interface HarnessOptions {
   workspace: Workspace
   getModel: () => ModelObject | null // the main model; null = none chosen yet
   models: ModelChoices
-  searchKey: () => string | null
+  searchConfig: () => SearchConfig | null
   windowTokensOf: (model: string) => number
   mcp: Mcp
   codingAgents: CodingAgents

@@ -1,0 +1,111 @@
+import { useState } from 'react'
+import type { AppBridge } from '../../shared/bridge'
+import { type ModelServicesView, TAVILY_ENDPOINT, TavilyInput } from '../../shared/modelServices'
+import { strings } from '../../shared/strings'
+import { Dialog } from '../ui/Dialog'
+import { Icon } from '../ui/Icon'
+import { IconButton } from '../ui/IconButton'
+import { ApiKeyField } from './ApiKeyField'
+import { ConnectionForm } from './ConnectionForm'
+import { FormField } from './FormField'
+
+interface Props {
+  bridge: Pick<AppBridge, 'saveTavily' | 'removeTavily'>
+  tavily: ModelServicesView['tavily']
+  isActive: boolean
+  onDone: (services: ModelServicesView) => void
+  onClose: () => void
+}
+
+const KEY_PAGE = 'https://app.tavily.com/'
+
+export function TavilyDialog({ bridge, tavily, isActive, onDone, onClose }: Props) {
+  const { account, page, tavily: words, useNames } = strings().models
+  const [endpoint, setEndpoint] = useState(tavily?.endpoint ?? TAVILY_ENDPOINT)
+  const [isAddressShown, setIsAddressShown] = useState(endpoint !== TAVILY_ENDPOINT)
+  const [apiKey, setApiKey] = useState('')
+  const [isPending, setIsPending] = useState(false)
+  const usedFor = isActive ? [useNames.search] : []
+  const canonicalEndpoint = TavilyInput.shape.endpoint.safeParse(endpoint).data
+  const isOfficial = canonicalEndpoint === TAVILY_ENDPOINT
+  const keyPlaceholder = !tavily
+    ? account.pasteKey
+    : canonicalEndpoint === tavily.endpoint
+      ? words.keySaved(tavily.keyHint)
+      : account.keyAgain
+
+  const save = () => {
+    const result = TavilyInput.safeParse({ endpoint, apiKey })
+    if (!result.success) throw new Error(result.error.issues[0].message)
+    return bridge.saveTavily(result.data)
+  }
+  const close = () => {
+    if (!isPending) onClose()
+  }
+
+  return (
+    <Dialog labelledBy="tavily-title" onClose={close} className="w-[420px] rounded-2xl bg-canvas">
+      <ConnectionForm
+        submitLabel={tavily ? account.save : account.connect}
+        canSubmit={apiKey.trim() !== '' && endpoint.trim() !== ''}
+        isPending={isPending}
+        onPendingChange={setIsPending}
+        onSave={save}
+        onDone={onDone}
+        onClose={onClose}
+        connection={tavily && { name: words.name, usedFor, onDisconnect: () => bridge.removeTavily() }}
+      >
+        <header className="flex items-center gap-2.5 pt-4 pr-3 pl-5">
+          <Icon name="search" size={24} />
+          <h2 id="tavily-title" className="flex-1 text-lg font-semibold">
+            {tavily ? words.name : account.connectService(words.name)}
+          </h2>
+          <IconButton icon="close" label={account.close} onClick={onClose} />
+        </header>
+        <div className="flex flex-col gap-3.5 px-5 pt-3">
+          {tavily && <p className="text-sm text-muted">{page.usedFor(usedFor)}</p>}
+          {isAddressShown && (
+            <>
+              <FormField
+                id="tavily-address"
+                label={account.address}
+                inputMode="url"
+                autoComplete="off"
+                value={endpoint}
+                onChange={(event) => {
+                  setEndpoint(event.target.value)
+                  setApiKey('')
+                }}
+                placeholder={TAVILY_ENDPOINT}
+              />
+              <p className="-mt-1.5 text-xs text-muted">{words.addressHint}</p>
+            </>
+          )}
+          <ApiKeyField
+            key={endpoint}
+            id="tavily-key"
+            autoFocus={!isAddressShown}
+            value={apiKey}
+            onChange={setApiKey}
+            placeholder={keyPlaceholder}
+          />
+          {isOfficial && (
+            <div className="-mt-1.5 flex justify-between text-xs text-muted">
+              <a href={KEY_PAGE} target="_blank" rel="noreferrer" className="text-accent">
+                {account.getKeyAt(new URL(KEY_PAGE).host)}
+              </a>
+              {!isAddressShown && (
+                <button type="button" onClick={() => setIsAddressShown(true)} className="rounded-sm px-1 text-soft">
+                  {account.customAddress}
+                </button>
+              )}
+            </div>
+          )}
+          {canonicalEndpoint && !isOfficial && (
+            <p className="rounded-md bg-bubble px-3 py-2.5 text-xs leading-relaxed text-soft">{words.checkHint}</p>
+          )}
+        </div>
+      </ConnectionForm>
+    </Dialog>
+  )
+}

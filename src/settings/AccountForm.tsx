@@ -1,5 +1,4 @@
-import { AnimatePresence } from 'motion/react'
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import type { AppBridge } from '../../shared/bridge'
 import {
   ACCOUNT_NAME_MAX,
@@ -8,11 +7,9 @@ import {
   type ModelServicesView,
   type Service,
 } from '../../shared/modelServices'
-import { ipcErrorMessage } from '../ipcErrorMessage'
-import { Button, PrimaryButton } from '../ui/Button'
-import { ConfirmDialog } from '../ui/ConfirmDialog'
-import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
+import { ApiKeyField } from './ApiKeyField'
+import { ConnectionForm } from './ConnectionForm'
 import { FormField } from './FormField'
 import { ServiceLogo } from './ModelLogo'
 import { usesOf } from './usesOf'
@@ -25,65 +22,45 @@ interface Props {
   use: AccountUse | null // what it is being connected for
   bridge: Pick<AppBridge, 'saveAccount' | 'removeAccount'>
   onBack: (() => void) | null // back to the list it was picked from
+  isPending: boolean
+  onPendingChange: (pending: boolean) => void
   onDone: (services: ModelServicesView) => void
   onClose: () => void
 }
 
 /** Connecting or changing one account. Saving checks the address and key first and keeps nothing that does not work. */
-export function AccountForm({ service, account, services, use, bridge, onBack, onDone, onClose }: Props) {
+export function AccountForm({
+  service,
+  account,
+  services,
+  use,
+  bridge,
+  onBack,
+  isPending,
+  onPendingChange,
+  onDone,
+  onClose,
+}: Props) {
   const words = strings().models.account
   const [apiKey, setApiKey] = useState('')
   const [baseURL, setBaseURL] = useState(account?.baseURL ?? service.baseURL)
   const [name, setName] = useState(account?.name ?? '')
-  const [isKeyShown, setIsKeyShown] = useState(false)
   const [isAddressShown, setIsAddressShown] = useState(service.kind !== 'key' || baseURL !== service.baseURL)
-  const [isConfirmingRemove, setIsConfirmingRemove] = useState(false)
-  const [isPending, setIsPending] = useState(false)
-  const [error, setError] = useState('')
-
-  const usedFor = account ? usesOf(services, account.id) : []
+  const usedFor = account ? usesOf(services, account) : []
   const isChanged = !account || apiKey.trim() !== '' || baseURL !== account.baseURL || name !== account.name
   const keepsKey = account !== null && baseURL === account.baseURL
   const isComplete =
     (service.kind !== 'key' || keepsKey || apiKey.trim() !== '') &&
     (service.kind !== 'custom' || (name.trim() !== '' && baseURL.trim() !== ''))
 
-  const run = async (request: () => Promise<ModelServicesView>) => {
-    setIsPending(true)
-    setError('')
-    try {
-      onDone(await request())
-    } catch (failure) {
-      setError(ipcErrorMessage(failure))
-      setIsPending(false)
-    }
-  }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!isChanged || !isComplete || isPending) return
-    void run(() => bridge.saveAccount({ id: account?.id ?? null, service: service.id, name, baseURL, apiKey }, use))
-  }
-
   const keyField = (
-    <FormField
+    <ApiKeyField
       id="account-key"
-      label={words.apiKey}
-      type={isKeyShown ? 'text' : 'password'}
       autoFocus
-      autoComplete="off"
       value={apiKey}
-      onChange={(event) => setApiKey(event.target.value)}
+      onChange={setApiKey}
       placeholder={keyPlaceholder(service, account, keepsKey)}
-    >
-      <button
-        type="button"
-        onClick={() => setIsKeyShown((isShown) => !isShown)}
-        aria-label={isKeyShown ? words.hideKey : words.showKey}
-        className="absolute inset-y-0 right-1 my-auto grid size-7 place-items-center rounded-sm text-muted"
-      >
-        <Icon name={isKeyShown ? 'eyeOff' : 'eye'} size={16} />
-      </button>
-    </FormField>
+    />
   )
   const addressField = (
     <FormField
@@ -96,7 +73,16 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
   )
 
   return (
-    <form onSubmit={submit} className="flex flex-col">
+    <ConnectionForm
+      submitLabel={verbOf(service, account)}
+      canSubmit={isChanged && isComplete}
+      isPending={isPending}
+      onPendingChange={onPendingChange}
+      onSave={() => bridge.saveAccount({ id: account?.id ?? null, service: service.id, name, baseURL, apiKey }, use)}
+      onDone={onDone}
+      onClose={onClose}
+      connection={account && { name: account.name, usedFor, onDisconnect: () => bridge.removeAccount(account.id) }}
+    >
       <header className="flex items-center gap-2.5 pt-4 pr-3 pl-5">
         {onBack && <IconButton icon="arrowLeft" label={words.back} onClick={onBack} className="-ml-2.5" />}
         <ServiceLogo service={service.id} name={account?.name ?? service.name} size={28} />
@@ -129,7 +115,7 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
                 {words.getKeyAt(new URL(service.keyPage).host)}
               </a>
             )}
-            {!isAddressShown && (
+            {use !== 'search' && !isAddressShown && (
               <button type="button" onClick={() => setIsAddressShown(true)} className="rounded-sm px-1 text-soft">
                 {words.customAddress}
               </button>
@@ -137,36 +123,7 @@ export function AccountForm({ service, account, services, use, bridge, onBack, o
           </div>
         )}
       </div>
-      <footer className="flex flex-wrap items-center justify-end gap-2 px-5 py-4">
-        <p role="alert" className="basis-full text-sm text-danger empty:hidden">
-          {error}
-        </p>
-        {account && (
-          <button
-            type="button"
-            onClick={() => setIsConfirmingRemove(true)}
-            className="mr-auto -ml-2.5 h-8 rounded-md px-2.5 text-sm text-danger"
-          >
-            {words.disconnect}
-          </button>
-        )}
-        <Button onClick={onClose}>{words.cancel}</Button>
-        <PrimaryButton type="submit" disabled={!isChanged || !isComplete || isPending}>
-          {isPending ? words.checking : verbOf(service, account)}
-        </PrimaryButton>
-      </footer>
-      <AnimatePresence>
-        {isConfirmingRemove && account && (
-          <ConfirmDialog
-            title={words.disconnectTitle(account.name)}
-            body={words.disconnectWarning(usedFor)}
-            confirmLabel={words.disconnect}
-            onConfirm={() => void run(() => bridge.removeAccount(account.id))}
-            onClose={() => setIsConfirmingRemove(false)}
-          />
-        )}
-      </AnimatePresence>
-    </form>
+    </ConnectionForm>
   )
 }
 

@@ -47,6 +47,18 @@ export const harness: Strings['harness'] = {
     httpError: (status) => `The API returned an error (HTTP ${status})`,
     webPage: 'The address returned a web page, not an API. An OpenAI-compatible address usually ends in /v1',
   },
+  webSearch: {
+    invalidKey: 'The search API key is invalid. Check that the key matches the endpoint.',
+    noBalance: 'Your search account balance is too low. Add funds and try again.',
+    noAccess: 'This API key does not have search access. Check your account settings.',
+    notFound: 'Search endpoint not found. Check the full endpoint URL.',
+    tooManyRequests: 'Too many searches. Please try again later.',
+    quotaExceeded: 'Search quota reached. Check your account usage limits.',
+    httpError: (status) => `The search service returned an error (HTTP ${status}).`,
+    unreachable: 'Cannot reach the search service. Check your network and endpoint URL.',
+    timeout: 'The search service timed out. Please try again later.',
+    invalidResponse: 'The search service returned unexpected data. Check the endpoint URL.',
+  },
   brokenFinish: {
     interrupted:
       "The model's reply did not end normally: the API did not return a model reply, or the connection broke. Check the API address; an OpenAI-compatible one usually ends in /v1",

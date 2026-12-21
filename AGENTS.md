@@ -137,7 +137,8 @@ src/        渲染进程（React）。只 import shared。
   | timezone | 应用的时区：固定北京时间（`shared/timezone.ts` 的 `TIMEZONE`，即 `Asia/Shanghai`），不看本机时区。Bot 眼里的现在、例行任务的默认时区、界面上的时间都按它算；设置「通用 · 地区」里显示 |
   | model | 大模型。侧边栏的编排数据叫 `SidebarState` |
   | service | 服务商：账号能接的模型服务（`shared/modelServices.ts` 的 `SERVICES`）：DeepSeek、OpenAI、通义千问……，本机的 Ollama、LM Studio、Bionic、oMLX，以及用户自己填地址的兼容接口。都走 OpenAI 兼容接口，在 `/models` 列出模型，连接时就靠它检测地址和 Key |
-  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，兼容接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 用哪个账号的哪个模型、网络搜索用哪个 DeepSeek 账号，选了就生效 |
+  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，兼容接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
+  | search provider | 网络搜索服务（`SearchProvider`）。设置「模型服务 → 网络搜索」可以选 DeepSeek 内置搜索、Tavily 或关闭。DeepSeek 复用官方地址的模型账号。Tavily 独立保存完整搜索地址和 Key，不列入模型账号。官方地址用 `/usage` 验证，兼容地址用一次基础搜索验证，改地址须重填 Key。搜索选择和凭据加密保存在 `model.bin`。后台任务调用 `web_search` 时读取当前选择，失败不切换服务。关闭保留连接，断开当前服务会关闭搜索 |
   | New Bot Key | New Bot 自己的模型服务的 Key，计划免注册、买了填进来就能用。还没上线，「添加账号」列表最上面有它一行（`ServiceList`），点了只在原地提示筹备中。说明页（`HostedKeySettings`）暂未在设置里开放 |
   | main model | 主模型：设置「模型服务 · 用什么」选的那个账号的模型（`ModelServicesView` 的 `chat`）。没有 model choice 的聊天、任务、例行任务、流程都用它，压缩旧聊天记录只用它 |
   | custom prompt | 自定义提示词（`BotBrain.customPrompt`）：只由用户在电脑端面板「自定义」里手动编辑，侧边栏右键 Bot 也可直达。保存后从下一轮起追加在这个 Bot 的聊天系统提示词末尾，清空即移除。不会写入记忆，不用于 Task 或 Routine。通过 `getCustomPrompt` 和 `setCustomPrompt` 访问，不放进设备可读的 `PanelData`，不给 Bot 编辑工具 |

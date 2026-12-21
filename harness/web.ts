@@ -1,12 +1,10 @@
 import dns from 'node:dns/promises'
 import net from 'node:net'
-import { z } from 'zod'
 import { APP_SLUG } from '../shared/appIdentity'
 import { BYTES_PER_MB, type Limits } from '../shared/limits'
-import { clip, textWindow } from './textWindow'
+import { textWindow } from './textWindow'
 
 const MAX_REDIRECTS = 5
-const SEARCH_TIMEOUT_MS = 15_000
 
 // Loopback, private, link-local (cloud metadata 169.254.169.254), CGNAT and unique-local ranges: a bot must not reach your LAN.
 const BLOCKED = new net.BlockList()
@@ -75,34 +73,6 @@ async function readCapped(res: Response, maxBytes: number): Promise<{ text: stri
     }
     chunks.push(value)
   }
-}
-
-const SEARCH_ERRORS: Record<number, string> = {
-  401: 'DeepSeek API Key 无效',
-  402: 'DeepSeek 账户余额不足，无法搜索',
-  429: '搜索太频繁，稍等再试',
-}
-
-const SearchResponse = z.object({ results: z.array(z.record(z.string(), z.unknown())).default([]) })
-
-/** The bots' WebSearch, backed by DeepSeek's search API (same key as the model, billed per successful search). */
-export async function webSearch(query: string, apiKey: string) {
-  const res = await fetch('https://api.deepseek.com/v1/tools/search', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, count: 8 }),
-    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
-  })
-  if (!res.ok) throw new Error(SEARCH_ERRORS[res.status] ?? `搜索失败（HTTP ${res.status}）`)
-  const { results } = SearchResponse.parse(await res.json())
-  return results.map((r) => ({
-    title: r.title,
-    url: r.url,
-    site: r.site_name,
-    date: r.date,
-    score: typeof r.rerank_score === 'number' ? Math.round(r.rerank_score * 10) / 10 : undefined, // 0-3, >=1.5 is a good match
-    summary: clip(String(r.summary || r.snippet || ''), 800),
-  }))
 }
 
 /** The bots' WebFetch: GET a public URL and return it as text. Every redirect hop is checked again. */

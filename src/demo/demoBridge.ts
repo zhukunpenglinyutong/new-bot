@@ -438,7 +438,9 @@ export function createDemoBridge(): AppBridge {
     saveAccount: webOnly,
     removeAccount: webOnly,
     setChatModel: webOnly,
-    setSearchAccount: webOnly,
+    setSearchProvider: webOnly,
+    saveTavily: webOnly,
+    removeTavily: webOnly,
     ...demoConnectors(),
     getLimits: async () => DEFAULT_LIMITS,
     setLimits: async (limits) => limits, // kept by the settings page only: the demo replies are scripted

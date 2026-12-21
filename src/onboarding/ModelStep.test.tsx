@@ -14,7 +14,7 @@ const RELAY = {
   baseURL: 'https://relay.example.org/v1',
   keyHint: '••••1234',
 }
-const EMPTY: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
+const EMPTY: ModelServicesView = { accounts: [], chat: null, searchProvider: null, tavily: null }
 const SAVED: ModelServicesView = { ...EMPTY, accounts: [RELAY] }
 const ACTIVE: ModelServicesView = { ...SAVED, chat: { accountId: RELAY.id, model: 'pro' } }
 

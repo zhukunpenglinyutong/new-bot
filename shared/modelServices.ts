@@ -189,11 +189,7 @@ export const ACCOUNT_NAME_MAX = 40
 
 /** Whether web_search can go through the account: DeepSeek's search API only takes keys of DeepSeek itself. */
 export function canSearch(account: { service: ServiceId; baseURL: string }): boolean {
-  return (
-    account.service === 'deepseek' &&
-    URL.canParse(account.baseURL) &&
-    new URL(account.baseURL).hostname === 'api.deepseek.com'
-  )
+  return account.service === 'deepseek' && URL.parse(account.baseURL)?.origin === SERVICES.deepseek.baseURL
 }
 
 /** A model of one of the user's accounts: the main model, or the one a bot, routine, flow or task is set to. */
@@ -207,7 +203,7 @@ export type BotModelTarget = z.infer<typeof BotModelTarget>
 export const AccountUse = z.enum(['chat', 'search'])
 export type AccountUse = z.infer<typeof AccountUse>
 
-export const ModelBaseURL = z
+const ApiAddress = z
   .string()
   .trim()
   .regex(/^https?:\/\/[^/]/i, { error: () => strings().common.account.addressScheme })
@@ -218,7 +214,41 @@ export const ModelBaseURL = z
     },
     { error: () => strings().common.account.invalidAddress },
   )
-  .transform((url) => url.replace(/\/+$/, ''))
+
+export const ModelBaseURL = ApiAddress.transform((url) => url.replace(/\/+$/, ''))
+
+const ApiKey = z
+  .string()
+  .trim()
+  .max(400, { error: () => strings().common.account.keyTooLong })
+  .regex(/^\S*$/, { error: () => strings().common.account.keyHasSpaces })
+
+export const SearchProvider = z.enum(['deepseek', 'tavily'], {
+  error: () => strings().common.account.invalidSearchProvider,
+})
+export type SearchProvider = z.infer<typeof SearchProvider>
+
+export const TAVILY_ENDPOINT = 'https://api.tavily.com/search'
+
+export function containsApiKey(text: string, apiKey: string) {
+  if (!text.includes(apiKey)) return false
+  return apiKey.length >= 8 || text.includes('Bearer ' + apiKey) || text.split(/[/?&=#]/).includes(apiKey)
+}
+
+export const TavilyInput = z
+  .object({
+    endpoint: ApiAddress.transform((address) => new URL(address))
+      .refine((url) => url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), {
+        abort: true,
+        error: () => strings().common.account.searchNeedsHttps,
+      })
+      .transform((url) => (url.href === TAVILY_ENDPOINT + '/' ? TAVILY_ENDPOINT : url.href)),
+    apiKey: ApiKey.min(1, { error: () => strings().main.accounts.needKey }),
+  })
+  .refine(({ endpoint, apiKey }) => !containsApiKey(endpoint, apiKey), {
+    error: () => strings().common.account.keyInAddress,
+  })
+export type TavilyInput = z.input<typeof TavilyInput>
 
 /** An account to connect or change, as the renderer sends it. */
 export const AccountInput = z.object({
@@ -233,11 +263,7 @@ export const AccountInput = z.object({
     }),
   baseURL: ModelBaseURL,
   // '' = keep the saved one when the address stays, or none
-  apiKey: z
-    .string()
-    .trim()
-    .max(400, { error: () => strings().common.account.keyTooLong })
-    .regex(/^\S*$/, { error: () => strings().common.account.keyHasSpaces }),
+  apiKey: ApiKey,
 })
 export type AccountInput = z.input<typeof AccountInput>
 
@@ -254,5 +280,6 @@ export interface AccountView {
 export interface ModelServicesView {
   accounts: AccountView[]
   chat: ModelChoice | null // the main model; null: the bots cannot reply until one is chosen
-  searchAccountId: string | null // the DeepSeek account web_search goes through; null: web search is off
+  searchProvider: SearchProvider | null
+  tavily: { endpoint: string; keyHint: string } | null
 }

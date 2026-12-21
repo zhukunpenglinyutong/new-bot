@@ -28,9 +28,13 @@ interface Props {
 /** Adding an account (pick a service, then fill in its key) or changing one, over the settings. */
 export function AccountDialog({ start, use, services, bridge, onDone, onClose }: Props) {
   const [step, setStep] = useState(start)
+  const [isPending, setIsPending] = useState(false)
+  const close = () => {
+    if (!isPending) onClose()
+  }
 
   return (
-    <Dialog labelledBy="account-title" onClose={onClose} className="w-[420px] rounded-2xl bg-canvas">
+    <Dialog labelledBy="account-title" onClose={close} className="w-[420px] rounded-2xl bg-canvas">
       <DialogPages page={step.kind} side={step.kind === 'list' ? 'left' : 'right'}>
         {step.kind === 'list' ? (
           <ServiceList
@@ -47,6 +51,8 @@ export function AccountDialog({ start, use, services, bridge, onDone, onClose }:
             use={use}
             bridge={bridge}
             onBack={step.isFromList ? () => setStep({ kind: 'list' }) : null}
+            isPending={isPending}
+            onPendingChange={setIsPending}
             onDone={onDone}
             onClose={onClose}
           />

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { AccountInput } from './modelServices'
+import { AccountInput, TavilyInput, TAVILY_ENDPOINT } from './modelServices'
 
 const account = { id: null, service: 'custom', name: 'Relay', apiKey: 'sk-test' }
 
@@ -25,4 +25,31 @@ it.each([
   'https://example.org/v1#',
 ])('rejects %s as a base for model requests', (baseURL) => {
   expect(AccountInput.safeParse({ ...account, baseURL }).success).toBe(false)
+})
+
+it.each(['https://relay.example.net/v2/search/', 'http://127.0.0.1:8077/search', 'http://[::1]:8080/search'])(
+  'keeps the complete Tavily endpoint %s',
+  (endpoint) => {
+    expect(TavilyInput.parse({ endpoint, apiKey: ' test-key ' })).toEqual({ endpoint, apiKey: 'test-key' })
+  },
+)
+
+it('recognizes the official Tavily endpoint with a trailing slash', () => {
+  expect(TavilyInput.parse({ endpoint: TAVILY_ENDPOINT + '/', apiKey: 'test-key' }).endpoint).toBe(TAVILY_ENDPOINT)
+})
+
+it.each([
+  'http://search.example.org/search',
+  'http://localhost.example.org/search',
+  'https://name:password@relay.example.net/search',
+  'https://relay.example.net/search?key=secret',
+  'https://relay.example.net/search#secret',
+  'not an address',
+])('refuses the unsafe Tavily endpoint %s', (endpoint) => {
+  expect(TavilyInput.safeParse({ endpoint, apiKey: 'test-key' }).success).toBe(false)
+})
+
+it('rejects a short key used as a path segment in the Tavily endpoint', () => {
+  const endpoint = 'https://relay.example.net/demo/search'
+  expect(TavilyInput.safeParse({ endpoint, apiKey: 'demo' }).success).toBe(false)
 })

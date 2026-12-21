@@ -22,6 +22,7 @@ import type { Store } from './store'
 import { clip } from './textWindow'
 import { runTurn } from './turn'
 import type { EntryInput, Task } from './types'
+import type { SearchConfig } from './webSearch'
 import { workTools } from './workTools'
 import type { Workspace } from './workspace'
 
@@ -35,7 +36,7 @@ interface TaskRunnerOptions {
   workspace: Workspace
   getModel: () => ModelObject | null // the main model
   models: ModelChoices
-  searchKey: () => string | null
+  searchConfig: () => SearchConfig | null
   mcp: Mcp
   codingAgents: CodingAgents
   cliTools: CliTools
@@ -52,7 +53,7 @@ type NewTask = Pick<Task, 'botId' | 'requestedBy' | 'source' | 'title' | 'flowId
 
 /** Runs tasks in the background, a few at a time; each hands its conclusion to the chat that started it. */
 export function createTaskRunner(options: TaskRunnerOptions) {
-  const { store, workspace, getModel, searchKey, emit, deliver, limits } = options
+  const { store, workspace, getModel, searchConfig, emit, deliver, limits } = options
   const running = new Map<
     string,
     { controller: AbortController; steering: Experimental_Steering; processes: Set<Promise<unknown>> }
@@ -246,7 +247,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
         running.get(task.id)?.processes,
         {
           ...mcp.tools,
-          ...workTools({ workspace, searchKey, limits: current, onStatus, codingAgents }),
+          ...workTools({ workspace, searchConfig, limits: current, onStatus, codingAgents }),
           ...codingAgentTools({
             installed: codingAgents,
             run: options.codingAgents.run,

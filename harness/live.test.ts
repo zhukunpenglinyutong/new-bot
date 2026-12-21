@@ -31,7 +31,7 @@ describe.skipIf(!key)('live DeepSeek', () => {
       skills: createSkills({ dir: path.join(dir, 'skills'), store, emit: (e) => events.push(e) }),
       getModel: () => model,
       models: { accounts: () => [], listModels: async () => [], modelOf: () => null },
-      searchKey: () => key ?? null,
+      searchConfig: () => (key ? { kind: 'deepseek', apiKey: key } : null),
       windowTokensOf: createModelCatalog().windowTokensOf,
       mcp: { configured: () => [], toolbox: async () => ({ servers: [], tools: {} }) },
       codingAgents: { installed: () => [], found: async () => [], run: async () => ({ text: '', sessionId: null }) },

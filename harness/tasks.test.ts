@@ -38,7 +38,7 @@ it('saves a task before appending to its transcript so task runs stay out of cha
     workspace: createWorkspace(path.join(dir, 'library')),
     getModel: () => null,
     models: { accounts: () => [], listModels: async () => [], modelOf: () => null },
-    searchKey: () => null,
+    searchConfig: () => null,
     mcp: { configured: () => [], toolbox: async () => ({ servers: [], tools: {} }) },
     codingAgents: { installed: () => [], found: async () => [], run: async () => ({ text: '', sessionId: null }) },
     cliTools: { rules: async () => [] },

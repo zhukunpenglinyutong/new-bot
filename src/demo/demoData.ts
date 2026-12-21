@@ -396,7 +396,8 @@ export const DEMO_MODEL_SERVICES: ModelServicesView = {
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', keyHint: '••••demo' },
   ],
   chat: { accountId: 'deepseek', model: DEEPSEEK_MODEL },
-  searchAccountId: 'deepseek',
+  searchProvider: 'deepseek',
+  tavily: null,
 }
 
 export const DEMO_MODELS = [DEEPSEEK_MODEL, 'deepseek-pro']

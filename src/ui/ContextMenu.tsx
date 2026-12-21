@@ -118,6 +118,7 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
     },
     role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
     'aria-checked': item.checked,
+    'aria-description': item.detail,
     'aria-disabled': item.disabled || undefined,
     'data-danger': item.danger || undefined,
     'data-copied': copiedAt(i),

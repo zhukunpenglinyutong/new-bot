@@ -151,9 +151,10 @@ const CONNECTED: ModelServicesView = {
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', keyHint: '••••7890' },
   ],
   chat: { accountId: 'deepseek', model: 'deepseek-flash' },
-  searchAccountId: 'deepseek',
+  searchProvider: 'deepseek',
+  tavily: null,
 }
-const NOTHING_CONNECTED: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
+const NOTHING_CONNECTED: ModelServicesView = { accounts: [], chat: null, searchProvider: null, tavily: null }
 const NO_MODELS = { main: null, chat: null, tasks: null }
 
 function fakeBridge(hasModel = true): AppBridge {
@@ -247,7 +248,9 @@ function fakeBridge(hasModel = true): AppBridge {
     saveAccount: vi.fn(async () => CONNECTED),
     removeAccount: vi.fn(async () => NOTHING_CONNECTED),
     setChatModel: vi.fn(async () => CONNECTED),
-    setSearchAccount: vi.fn(async () => CONNECTED),
+    setSearchProvider: vi.fn(async () => CONNECTED),
+    saveTavily: vi.fn(async () => CONNECTED),
+    removeTavily: vi.fn(async () => CONNECTED),
     getCodingAgents: vi.fn(async () => []),
     setCodingAgentAdded: vi.fn(async () => []),
     getCliTools: vi.fn(async () => []),

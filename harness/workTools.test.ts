@@ -2,11 +2,14 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_LIMITS } from '../shared/limits'
 import type { CodingAgentName } from './codingAgents'
+import type { SearchConfig } from './webSearch'
 import { workTools } from './workTools'
 import { createWorkspace } from './workspace'
+
+afterEach(() => vi.unstubAllGlobals())
 
 const CLAUDE = { id: 'claude', name: 'Claude Code', canSetEffort: true }
 const CODEX = { id: 'codex', name: 'Codex', canSetEffort: true }
@@ -17,7 +20,7 @@ function runCommand(codingAgents: CodingAgentName[]) {
   const workspace = createWorkspace(fs.mkdtempSync(path.join(os.tmpdir(), 'work-tools-')))
   const tools = workTools({
     workspace,
-    searchKey: () => null,
+    searchConfig: () => null,
     limits: DEFAULT_LIMITS,
     onStatus: () => {},
     codingAgents,
@@ -35,4 +38,27 @@ it('refuses to run an installed coding agent, and tells how to hand it the work 
 
 it('runs a command by the name of an agent that is not installed here like any other', async () => {
   expect(await runCommand([CLAUDE])(FAKE_CODEX)).toContain('ran')
+})
+
+it('reads the selected web search service on each call and makes no request while off', async () => {
+  const request = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ results: [] }))
+  vi.stubGlobal('fetch', request)
+  let config: SearchConfig | null = null
+  const { execute } = workTools({
+    workspace: createWorkspace(fs.mkdtempSync(path.join(os.tmpdir(), 'work-tools-'))),
+    searchConfig: () => config,
+    limits: DEFAULT_LIMITS,
+    onStatus: () => {},
+    codingAgents: [],
+  }).web_search
+  if (!execute) throw new Error('web_search has no execute')
+  const search = () => execute({ query: 'web' }, { toolCallId: 't', messages: [], context: {} })
+  await expect(search()).rejects.toThrow('网络搜索已关闭')
+  expect(request).not.toHaveBeenCalled()
+
+  config = { kind: 'deepseek', apiKey: 'sk-test' }
+  await search()
+  config = { kind: 'tavily', apiKey: 'tvly-test', endpoint: 'https://example.com/web' }
+  await search()
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['https://api.deepseek.com/v1/tools/search', config.endpoint])
 })

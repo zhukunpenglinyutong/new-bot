@@ -8,13 +8,14 @@ import { Onboarding } from './Onboarding'
 
 afterEach(cleanup)
 
-const noAccounts: ModelServicesView = { accounts: [], chat: null, searchAccountId: null }
+const noAccounts: ModelServicesView = { accounts: [], chat: null, searchProvider: null, tavily: null }
 const connected: ModelServicesView = {
   accounts: [
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: SERVICES.deepseek.baseURL, keyHint: '••••1234' },
   ],
   chat: { accountId: 'deepseek', model: DEEPSEEK_MODEL },
-  searchAccountId: 'deepseek',
+  searchProvider: 'deepseek',
+  tavily: null,
 }
 const hired = (choices: OnboardingChoices): Bot[] => [
   secretary(),

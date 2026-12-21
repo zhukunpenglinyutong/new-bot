@@ -4,7 +4,7 @@ import { DEFAULT_LIMITS } from '../shared/limits'
 
 const lookup = vi.fn()
 vi.mock('node:dns/promises', () => ({ default: { lookup: (...a: unknown[]) => lookup(...a) } }))
-const { fetchUrl, webSearch } = await import('./web')
+const { fetchUrl } = await import('./web')
 
 const reply = (body: string, init: ResponseInit & { headers?: Record<string, string> } = {}) =>
   new Response(body, { status: 200, ...init, headers: { 'content-type': 'text/plain', ...init.headers } })
@@ -94,50 +94,5 @@ describe('fetchUrl', () => {
     fetchMock.mockResolvedValue(reply('z'.repeat(1_500_000)))
     const out = await fetchUrl('https://example.com/big.txt', { ...DEFAULT_LIMITS, webMegabytes: 1 })
     expect(out).toContain('内容超过 1MB，只取了前面这部分')
-  })
-})
-
-describe('webSearch', () => {
-  it('posts to the DeepSeek search API with the key and returns compact results', async () => {
-    fetchMock.mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          results: [
-            {
-              title: 'AI SDK 7',
-              url: 'https://vercel.com/blog/ai-sdk-7',
-              site_name: 'Vercel',
-              date: '2026-06-24T16:00:00+00:00',
-              rerank_score: 2.539,
-              summary: 's'.repeat(2000),
-              content: 'ignored',
-            },
-          ],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-    const hits = await webSearch('AI SDK 7', 'sk-test')
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://api.deepseek.com/v1/tools/search')
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer sk-test')
-    expect(JSON.parse(String(init?.body))).toEqual({ query: 'AI SDK 7', count: 8 })
-    expect(hits).toEqual([
-      {
-        title: 'AI SDK 7',
-        url: 'https://vercel.com/blog/ai-sdk-7',
-        site: 'Vercel',
-        date: '2026-06-24T16:00:00+00:00',
-        score: 2.5,
-        summary: 's'.repeat(800),
-      },
-    ])
-  })
-
-  it('explains billing and rate-limit failures in plain words', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 402 }))
-    await expect(webSearch('x', 'sk-test')).rejects.toThrow('余额不足')
-    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }))
-    await expect(webSearch('x', 'sk-test')).rejects.toThrow('太频繁')
   })
 })

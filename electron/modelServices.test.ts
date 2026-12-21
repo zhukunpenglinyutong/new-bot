@@ -4,12 +4,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { safeStorage } from 'electron'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { TAVILY_ENDPOINT } from '../shared/modelServices'
 import { setLanguage } from '../shared/language'
 import { createModelServices } from './modelServices'
 
 const listModels = vi.hoisted(() =>
   vi.fn(async (_endpoint: { service: string; apiKey: string; baseURL: string }) => ['deepseek-flash']),
 )
+const checkTavily = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../harness/webSearch', () => ({ checkTavily }))
 vi.mock('../harness/modelList', () => ({ listModels }))
 vi.mock('electron', () => ({
   safeStorage: {
@@ -20,18 +23,20 @@ vi.mock('electron', () => ({
 }))
 
 const DEEPSEEK = { id: null, service: 'deepseek', name: '', baseURL: 'https://api.deepseek.com', apiKey: 'sk-deep1234' }
+const TAVILY = { endpoint: TAVILY_ENDPOINT, apiKey: 'test-tavily-9876' }
 const OPENAI = { id: null, service: 'openai', name: '', baseURL: 'https://api.openai.com/v1', apiKey: 'sk-open5678' }
 
 let dir = ''
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'))
+  checkTavily.mockReset()
   listModels.mockReset()
   listModels.mockResolvedValue(['deepseek-flash', 'deepseek-pro'])
 })
 
 it('starts with no accounts and no model to chat with', () => {
   const services = createModelServices(dir)
-  expect(services.view()).toEqual({ accounts: [], chat: null, searchAccountId: null })
+  expect(services.view()).toEqual({ accounts: [], chat: null, searchProvider: null, tavily: null })
   expect(services.model()).toBeNull()
 })
 
@@ -39,8 +44,8 @@ it('starts chat on the default model and turns web search on when the first acco
   const services = createModelServices(dir)
   const view = await services.saveAccount(DEEPSEEK, null)
   expect(view.chat).toEqual({ accountId: 'deepseek', model: 'deepseek-flash' })
-  expect(view.searchAccountId).toBe('deepseek')
-  expect(services.searchKey()).toBe('sk-deep1234')
+  expect(view.searchProvider).toBe('deepseek')
+  expect(services.searchConfig()).toEqual({ kind: 'deepseek', apiKey: DEEPSEEK.apiKey })
 })
 
 it('keeps chat where it is when another account is added for nothing in particular', async () => {
@@ -119,7 +124,7 @@ it('turns off what an account was used for when it is disconnected', async () =>
   const services = createModelServices(dir)
   await services.saveAccount(DEEPSEEK, null)
   const view = services.removeAccount('deepseek')
-  expect(view).toEqual({ accounts: [], chat: null, searchAccountId: null })
+  expect(view).toEqual({ accounts: [], chat: null, searchProvider: null, tavily: null })
   expect(services.model()).toBeNull()
 })
 
@@ -143,7 +148,7 @@ it('reads accounts saved while there was an assistant model, leaving it out', ()
   const chat = { accountId: 'deepseek', model: 'deepseek-flash' }
   const saved = { accounts: [account], chat, assistant: chat, searchAccountId: null }
   fs.writeFileSync(path.join(dir, 'model.bin'), `sealed:${JSON.stringify(saved)}`)
-  expect(createModelServices(dir).view()).toMatchObject({ chat, searchAccountId: null })
+  expect(createModelServices(dir).view()).toMatchObject({ chat, searchProvider: null, tavily: null })
   expect(createModelServices(dir).view()).not.toHaveProperty('assistant')
 })
 
@@ -167,7 +172,7 @@ it('reads the single connection older versions saved as a DeepSeek account', () 
   const view = createModelServices(dir).view()
   expect(view.accounts.map((account) => account.service)).toEqual(['deepseek'])
   expect(view.chat).toEqual({ accountId: 'deepseek', model: 'deepseek-pro' })
-  expect(view.searchAccountId).toBe('deepseek')
+  expect(view.searchProvider).toBe('deepseek')
 })
 
 it('reads an older connection to another service as a custom account without web search', () => {
@@ -177,21 +182,21 @@ it('reads an older connection to another service as a custom account without web
   expect(view.accounts.map(({ service, name }) => ({ service, name }))).toEqual([
     { service: 'custom', name: 'relay.example.com' },
   ])
-  expect(view.searchAccountId).toBeNull()
+  expect(view.searchProvider).toBeNull()
 })
 
-it('lets web search use only a DeepSeek account', async () => {
+it('refuses a model provider with no built-in search', async () => {
   const services = createModelServices(dir)
   listModels.mockResolvedValue(['gpt-5'])
   await services.saveAccount(OPENAI, null)
-  expect(() => services.setSearchAccount('openai')).toThrow('网络搜索只能用 DeepSeek 官方地址的账号')
+  expect(() => services.setSearchProvider('openai')).toThrow()
 })
 
 it('keeps web search off for a DeepSeek account on another address, whose key DeepSeek would not take', async () => {
   const services = createModelServices(dir)
   const view = await services.saveAccount({ ...DEEPSEEK, baseURL: 'https://relay.example.com' }, null)
-  expect(view.searchAccountId).toBeNull()
-  expect(() => services.setSearchAccount('deepseek')).toThrow('网络搜索只能用 DeepSeek 官方地址的账号')
+  expect(view.searchProvider).toBeNull()
+  expect(() => services.setSearchProvider('deepseek')).toThrow('DeepSeek 官方地址')
 })
 
 it('reads the models of a local service afresh each time, as new ones may have been downloaded', async () => {
@@ -271,4 +276,141 @@ it('does not restore a main model missing from the replacement key after a resta
   listModels.mockResolvedValue(['deepseek-pro'])
   await services.saveAccount({ ...DEEPSEEK, apiKey: 'sk-new' }, 'chat')
   expect(createModelServices(dir).view().chat).toBeNull()
+})
+
+it('clears DeepSeek search when its model account moves to a relay', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, null)
+  const view = await services.saveAccount({ ...DEEPSEEK, baseURL: 'https://relay.example.com' }, null)
+  expect(view.searchProvider).toBeNull()
+  expect(createModelServices(dir).searchConfig()).toBeNull()
+})
+
+it('preserves the previous search choice across the model.bin upgrade', () => {
+  const account = { ...DEEPSEEK, id: 'deepseek' }
+  const file = path.join(dir, 'model.bin')
+  for (const searchAccountId of [null, 'deepseek', 'removed']) {
+    const saved = { accounts: [account], chat: null, searchAccountId }
+    fs.writeFileSync(file, `sealed:${JSON.stringify(saved)}`)
+    const services = createModelServices(dir)
+    expect(services.view().searchProvider).toBe(searchAccountId === 'deepseek' ? 'deepseek' : null)
+  }
+})
+
+it('connects Tavily independently of the main model and keeps its key out of the renderer', async () => {
+  const services = createModelServices(dir)
+  const previous = await services.saveAccount(DEEPSEEK, 'chat')
+  listModels.mockClear()
+  const view = await services.saveTavily(TAVILY)
+  expect(checkTavily).toHaveBeenCalledWith(TAVILY)
+  expect(listModels).not.toHaveBeenCalled()
+  expect(view).toEqual({
+    ...previous,
+    searchProvider: 'tavily',
+    tavily: { endpoint: TAVILY_ENDPOINT, keyHint: '••••9876' },
+  })
+  expect(createModelServices(dir).searchConfig()).toEqual({ kind: 'tavily', ...TAVILY })
+})
+
+it('lets a user switch and turn off search without forgetting the Tavily connection', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  await services.saveTavily(TAVILY)
+  services.setSearchProvider('deepseek')
+  expect(services.searchConfig()).toEqual({ kind: 'deepseek', apiKey: DEEPSEEK.apiKey })
+  services.setSearchProvider(null)
+  const reopened = createModelServices(dir)
+  expect(reopened.searchConfig()).toBeNull()
+  reopened.setSearchProvider('tavily')
+  expect(reopened.searchConfig()).toEqual({ kind: 'tavily', ...TAVILY })
+})
+
+it('never sends the saved Tavily key to a changed endpoint', async () => {
+  const services = createModelServices(dir)
+  await services.saveTavily(TAVILY)
+  checkTavily.mockClear()
+  await expect(services.saveTavily({ endpoint: 'https://relay.example.com/search', apiKey: '' })).rejects.toThrow(
+    '请填写 API Key',
+  )
+  expect(checkTavily).not.toHaveBeenCalled()
+})
+
+it('leaves the previous search connection intact after a failed Tavily check', async () => {
+  const services = createModelServices(dir)
+  await services.saveTavily(TAVILY)
+  checkTavily.mockRejectedValueOnce(new Error('API Key 无效'))
+  await expect(services.saveTavily({ ...TAVILY, apiKey: 'invalid' })).rejects.toThrow('无效')
+  expect(createModelServices(dir).searchConfig()).toEqual({ kind: 'tavily', ...TAVILY })
+})
+
+it('keeps search off when updating the key of an inactive Tavily connection', async () => {
+  const services = createModelServices(dir)
+  await services.saveTavily(TAVILY)
+  services.setSearchProvider(null)
+  const updated = { endpoint: 'https://relay.example.com/search', apiKey: 'updated-key' }
+  expect((await services.saveTavily(updated)).searchProvider).toBeNull()
+  services.setSearchProvider('tavily')
+  expect(services.searchConfig()).toEqual({ kind: 'tavily', ...updated })
+})
+
+it('does not switch search when the first model is connected or removed after Tavily', async () => {
+  const services = createModelServices(dir)
+  await services.saveTavily(TAVILY)
+  expect((await services.saveAccount(DEEPSEEK, 'chat')).searchProvider).toBe('tavily')
+  expect(services.removeAccount('deepseek').searchProvider).toBe('tavily')
+})
+
+it('disconnects Tavily without falling back to another provider', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  await services.saveTavily(TAVILY)
+  expect(services.removeTavily()).toMatchObject({ searchProvider: null, tavily: null })
+  expect(() => createModelServices(dir).setSearchProvider('tavily')).toThrow('Tavily')
+})
+
+it('leaves DeepSeek search on when removing an inactive Tavily connection', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  await services.saveTavily(TAVILY)
+  services.setSearchProvider('deepseek')
+  expect(services.removeTavily()).toMatchObject({ searchProvider: 'deepseek', tavily: null })
+})
+
+it.each(['http://api.deepseek.com', 'https://api.deepseek.com:9000', 'https://relay.example.net'])(
+  'rejects a nonofficial DeepSeek search origin before sending credentials to %s',
+  async (baseURL) => {
+    const services = createModelServices(dir)
+    await expect(services.saveAccount({ ...DEEPSEEK, baseURL }, 'search')).rejects.toThrow('DeepSeek 官方地址')
+    expect(listModels).not.toHaveBeenCalled()
+  },
+)
+
+it('keeps the main model unset when connecting DeepSeek only for search', async () => {
+  const services = createModelServices(dir)
+  expect(await services.saveAccount(DEEPSEEK, 'search')).toMatchObject({ chat: null, searchProvider: 'deepseek' })
+})
+
+it('keeps search off if it was turned off while Tavily was connecting', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  const pending = services.saveTavily(TAVILY)
+  services.setSearchProvider(null)
+  await expect(pending).rejects.toThrow('未生效')
+  expect(createModelServices(dir).view()).toMatchObject({ searchProvider: null, tavily: null })
+})
+
+it('does not restore a removed account when its earlier check finishes', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(DEEPSEEK, 'chat')
+  const pending = services.saveAccount({ ...DEEPSEEK, apiKey: 'test-replacement' }, 'search')
+  services.removeAccount('deepseek')
+  await expect(pending).rejects.toThrow('未生效')
+  expect(createModelServices(dir).view()).toMatchObject({ accounts: [], searchProvider: null })
+})
+
+it('asks for a Tavily URL free of the API key before making a test request', async () => {
+  const services = createModelServices(dir)
+  const endpoint = 'https://relay.example.com/' + TAVILY.apiKey + '/search'
+  await expect(services.saveTavily({ ...TAVILY, endpoint })).rejects.toThrow('API Key')
+  expect(checkTavily).not.toHaveBeenCalled()
 })

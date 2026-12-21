@@ -10,7 +10,15 @@ import type { Flow } from './flow'
 import type { Limits } from './limits'
 import type { Language } from './language'
 import type { MiniApp } from './miniApp'
-import type { AccountInput, AccountUse, BotModelTarget, ModelChoice, ModelServicesView } from './modelServices'
+import type {
+  AccountInput,
+  AccountUse,
+  BotModelTarget,
+  ModelChoice,
+  ModelServicesView,
+  SearchProvider,
+  TavilyInput,
+} from './modelServices'
 import type { SidebarState } from './sidebar'
 import type { SkillFileView, SkillOffer, SkillRef, SkillUploadKind, SkillView } from './skill'
 import type { TaskAgent, TaskProcess } from './taskProcess'
@@ -112,7 +120,9 @@ export interface AppBridge {
   saveAccount: (input: AccountInput, use: AccountUse | null) => Promise<ModelServicesView>
   removeAccount: (accountId: string) => Promise<ModelServicesView> // whatever used it is turned off
   setChatModel: (choice: ModelChoice) => Promise<ModelServicesView>
-  setSearchAccount: (accountId: string | null) => Promise<ModelServicesView> // null turns web search off
+  setSearchProvider: (provider: SearchProvider | null) => Promise<ModelServicesView>
+  saveTavily: (input: TavilyInput) => Promise<ModelServicesView>
+  removeTavily: () => Promise<ModelServicesView>
   getCodingAgents: () => Promise<CodingAgentView[]> // looks on this computer again on every call
   setCodingAgentAdded: (id: string, isAdded: boolean) => Promise<CodingAgentView[]> // only added ones are offered to tasks
   getCliTools: () => Promise<CliToolView[]> // looks on this computer again on every call

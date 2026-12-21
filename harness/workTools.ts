@@ -6,19 +6,20 @@ import type { CodingAgentName } from './codingAgents'
 import { runCommand } from './command'
 import { commandShell } from './commandShell'
 import { Offset } from './textWindow'
-import { fetchUrl, webSearch } from './web'
+import { fetchUrl } from './web'
+import { type SearchConfig, webSearch } from './webSearch'
 import type { Workspace } from './workspace'
 
 interface WorkContext {
   workspace: Workspace
-  searchKey: () => string | null // the key of the DeepSeek account web_search goes through; null: web search is off
+  searchConfig: () => SearchConfig | null
   limits: Limits
   onStatus: (text: string) => void // set_status: what the task is doing now, shown to the user
   codingAgents: CodingAgentName[] // the ones run_coding_agent drives, which run_command refuses to run
 }
 
 /** Files, the web and progress: the tools that do the work itself. */
-export function workTools({ workspace, searchKey, limits, onStatus, codingAgents }: WorkContext) {
+export function workTools({ workspace, searchConfig, limits, onStatus, codingAgents }: WorkContext) {
   const shell = commandShell()
   return {
     set_status: tool({
@@ -31,13 +32,12 @@ export function workTools({ workspace, searchKey, limits, onStatus, codingAgents
       },
     }),
     web_search: tool({
-      description:
-        '搜索网页，返回标题、链接、来源、日期和摘要。支持 site:、"精确词"、-排除词、after:2026-01-01 等写法。要看全文再用 fetch_url 打开链接。',
+      description: '用关键词搜索网页，返回标题、链接和摘要。要看全文再用 fetch_url 打开链接。',
       inputSchema: z.object({ query: z.string().min(1).max(128) }),
       execute: async ({ query }) => {
-        const key = searchKey()
-        if (!key) throw new Error('网络搜索没有打开：请用户在设置「模型服务」里打开，它要用 DeepSeek 账号')
-        return webSearch(query, key)
+        const config = searchConfig()
+        if (!config) throw new Error('网络搜索已关闭，请用户在设置「模型服务」里选择网络搜索服务')
+        return webSearch(query, config)
       },
     }),
     fetch_url: tool({

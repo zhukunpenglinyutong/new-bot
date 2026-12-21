@@ -52,7 +52,8 @@ function renderDesktop(models: BotModels = { main, chat: null, tasks: null }, en
     getModelServices: vi.fn(async () => ({
       accounts: [account, second],
       chat: { accountId: 'one', model: main },
-      searchAccountId: null,
+      searchProvider: null,
+      tavily: null,
     })),
     listModels: vi.fn(async (id: string) => (id === 'one' ? [main, 'kimi'] : ['kimi'])),
     setBotModel: vi.fn(async () => {}),
@@ -99,7 +100,8 @@ it('allows resetting an unavailable account even when there are no accounts left
   bridge.getModelServices.mockResolvedValue({
     accounts: [],
     chat: { accountId: 'one', model: main },
-    searchAccountId: null,
+    searchProvider: null,
+    tavily: null,
   })
   expect(rowOf('后台任务').getByText(/账号已断开/)).toBeInTheDocument()
   await user.click(rowOf('后台任务').getByRole('button'))
