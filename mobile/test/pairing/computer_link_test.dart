@@ -12,7 +12,11 @@ class TestTransport implements PhoneTransport {
   Problem? error;
   StreamController<String>? pending;
   @override
-  Future<Pairing?> read() async => saved;
+  Future<Pairing?> read() async {
+    if (error == Problem.storage) throw Problem.storage;
+    return saved;
+  }
+
   @override
   Future<void> save(Pairing pairing) async {
     saved = pairing;
@@ -58,6 +62,49 @@ void main() {
     link = ComputerLink(host);
   });
   tearDown(() => link.dispose());
+  for (final error in [Problem.identity, Problem.upgrade]) {
+    test('Resuming after ${error.name} keeps the connection blocked', () async {
+      await link.pair(invite);
+      host.feeds.single.addError(error);
+      await Future<void>.delayed(Duration.zero);
+      link.pause();
+      link.resume();
+      expect(link.problem, error);
+      expect(link.canReconnect, isFalse);
+      expect(host.feeds, hasLength(1));
+    });
+  }
+  test(
+    'Unlocking retries an unreadable keychain before allowing a new invitation',
+    () async {
+      host.saved = Pairing(invite.host, invite.pin, token);
+      host.error = Problem.storage;
+      await link.restore();
+      expect(link.problem, Problem.storage);
+      await link.pair(invite);
+      expect(link.problem, Problem.storage);
+      expect(link.computer, isNull);
+
+      link.pause();
+      host.error = null;
+      link.resume();
+      await Future<void>.delayed(Duration.zero);
+      expect(link.computer?.id, invite.pin);
+      expect(host.feeds, hasLength(1));
+    },
+  );
+  test('A delayed grant received while paused does not start a stream until resume', () async {
+    final pending = StreamController<String>();
+    host.pending = pending;
+    final waiting = link.pair(invite);
+    link.pause();
+    pending.add(token);
+    await waiting;
+    expect(host.feeds, isEmpty);
+    link.resume();
+    expect(host.feeds, hasLength(1));
+    await pending.close();
+  });
   test('Cancelling a pending request releases the connection without storing a later grant', () async {
     final pending = StreamController<String>();
     host.pending = pending;

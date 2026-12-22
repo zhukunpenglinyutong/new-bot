@@ -8,6 +8,20 @@ import 'computer_link_test.dart' show TestTransport, invite;
 
 void main() {
   testWidgets(
+    'A locked keychain keeps local bots available and offers a retry',
+    (tester) async {
+      final transport = TestTransport()..error = Problem.storage;
+      await tester.pumpWidget(NewBot(home: PhoneHome(transport: transport)));
+      await tester.pumpAndSettle();
+      expect(find.text('Main bot'), findsOneWidget);
+      expect(find.bySemanticsLabel('Connect a computer'), findsNothing);
+      transport.error = null;
+      await tester.tap(find.text('Reconnect'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Connect a computer'), findsOneWidget);
+    },
+  );
+  testWidgets(
     'Confirming the Mac shows only the approved names and never opens local chat for a remote bot',
     (tester) async {
       final transport = TestTransport();

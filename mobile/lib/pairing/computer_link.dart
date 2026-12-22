@@ -51,8 +51,10 @@ final class ComputerLink extends ChangeNotifier {
     }
   }
 
+  bool get needsUnlock => _computer == null && _problem == Problem.storage;
+
   Future<void> pair(Invitation invite) async {
-    if (_busy || _computer != null) return;
+    if (_busy || _computer != null || needsUnlock) return;
     _busy = true;
     _problem = null;
     final digits = Random.secure().nextInt(1000000).toString().padLeft(6, '0');
@@ -196,13 +198,18 @@ final class ComputerLink extends ChangeNotifier {
   void pause() {
     _paused = true;
     _stop();
-    if (_pairing != null) _problem = Problem.offline;
+    if (_pairing != null) _problem ??= Problem.offline;
     notifyListeners();
   }
 
   void resume() {
     _paused = false;
-    if (!_busy && _pairing != null) reconnect();
+    if (_busy) return;
+    if (needsUnlock) {
+      unawaited(restore());
+      return;
+    }
+    reconnect();
   }
 
   @override

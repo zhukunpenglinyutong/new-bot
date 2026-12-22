@@ -86,7 +86,14 @@ class _BotListState extends State<BotList> {
                       ),
                     ),
                     ?widget.action,
-                    if (widget.link case final link? when link.computer == null)
+                    if (widget.link case final link? when link.needsUnlock)
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: link.busy ? null : link.restore,
+                        child: Text(strings.retry),
+                      )
+                    else if (widget.link case final link?
+                        when link.computer == null)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
                         onPressed: link.busy ? null : () => _connect(link),
@@ -98,6 +105,8 @@ class _BotListState extends State<BotList> {
                   ],
                 ),
               ),
+              if (widget.link?.needsUnlock == true)
+                Text(strings.storage, style: Font.preview),
               DeviceMenu(
                 devices: devices,
                 current: current,
