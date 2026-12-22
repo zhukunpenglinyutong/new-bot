@@ -50,9 +50,11 @@ export const common = {
     glm: '智谱',
     doubao: '豆包',
     siliconflow: '硅基流动',
-    custom: '其他兼容 OpenAI 的接口',
+    custom: '自定义接口',
   },
   account: {
+    invalidProtocol: '请选择有效的接口协议',
+    invalidModelId: '模型 ID 须为 1 到 200 个字符，不能包含空格',
     nameTooLong: (max: number) => `名称最多 ${max} 个字`,
     addressScheme: '接口地址需以 http:// 或 https:// 开头，后面加上域名或 IP',
     invalidAddress: '请填写有效的接口地址，去掉登录信息、查询参数和片段',

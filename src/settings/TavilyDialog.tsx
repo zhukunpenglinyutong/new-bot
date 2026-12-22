@@ -6,7 +6,7 @@ import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { ApiKeyField } from './ApiKeyField'
-import { ConnectionForm } from './ConnectionForm'
+import { ConnectionForm, useConnection } from './ConnectionForm'
 import { FormField } from './FormField'
 
 export interface TavilyDraft extends TavilyInput {
@@ -34,6 +34,14 @@ export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, o
   }
   const { endpoint, isAddressShown, apiKey } = fields
   const [isPending, setIsPending] = useState(false)
+  const { run, error } = useConnection({
+    isPending,
+    onPendingChange: setIsPending,
+    onDone: (next) => {
+      onDraftChange(undefined)
+      onDone(next)
+    },
+  })
   const canonicalEndpoint = TavilyInput.shape.endpoint.safeParse(endpoint).data
   const isOfficial = canonicalEndpoint === TAVILY_ENDPOINT
   const keyPlaceholder = !tavily
@@ -60,19 +68,15 @@ export function TavilyDialog({ bridge, tavily, draft, onDraftChange, isActive, o
       <ConnectionForm
         submitLabel={tavily ? account.save : account.connect}
         canSubmit={apiKey.trim() !== '' && endpoint.trim() !== ''}
+        error={error}
         isPending={isPending}
-        onPendingChange={setIsPending}
-        onSave={save}
-        onDone={(next) => {
-          onDraftChange(undefined)
-          onDone(next)
-        }}
+        onSave={() => void run(save)}
         onClose={cancel}
         connection={
           tavily && {
             name: words.name,
             warning: words.disconnectWarning(isActive),
-            onDisconnect: () => bridge.removeTavily(),
+            onDisconnect: () => void run(() => bridge.removeTavily()),
           }
         }
       >

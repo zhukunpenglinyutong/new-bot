@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { ModelServicesView } from '../../shared/modelServices'
+import type { AccountSaveResult, ModelProtocol, ModelServicesView } from '../../shared/modelServices'
 import { ModelSettings } from './ModelSettings'
 
 afterEach(cleanup)
@@ -28,6 +28,7 @@ const CONNECTED: ModelServicesView = {
   searchProvider: 'deepseek',
   tavily: null,
 }
+const CUSTOM = { ...OPENAI, id: 'relay', name: '公司', service: 'custom' as const, baseURL: 'https://relay.example/v1' }
 const TAVILY = { endpoint: 'https://api.tavily.com/search', keyHint: '••••9012' }
 const WITH_TAVILY: ModelServicesView = { ...CONNECTED, searchProvider: 'tavily', tavily: TAVILY }
 
@@ -40,7 +41,9 @@ function renderPage(services = CONNECTED) {
     setSearchProvider: vi.fn(async () => services),
     saveTavily: vi.fn(async () => services),
     removeTavily: vi.fn(async () => services),
-    saveAccount: vi.fn(async () => services),
+    saveAccount: vi.fn(async (): Promise<AccountSaveResult> => services),
+    previewAccount: vi.fn(async () => ['one', 'two']),
+    testAccount: vi.fn(async (): Promise<ModelProtocol | null> => null),
     removeAccount: vi.fn(async () => services),
   }
   const onServicesChange = vi.fn()
@@ -62,6 +65,206 @@ function renderPage(services = CONNECTED) {
   render(<Page />)
   return { bridge, onServicesChange, user: userEvent.setup() }
 }
+
+it('splits a pasted endpoint and saves only the base URL and selected protocol', async () => {
+  const { user, bridge } = renderPage()
+  await user.click(screen.getByRole('button', { name: '添加账号' }))
+  await user.click(await screen.findByRole('button', { name: /^自定义接口/ }))
+  expect(screen.getByRole('dialog', { name: '添加自定义接口' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '接口协议 Chat Completions' })).toBeInTheDocument()
+  await user.type(screen.getByLabelText('名称'), '公司')
+  const address = screen.getByLabelText('接口地址')
+  await user.click(address)
+  await user.paste('https://relay.example/v1/messages')
+  expect(address).toHaveValue(CUSTOM.baseURL)
+  await user.click(screen.getByRole('button', { name: '接口协议 Messages' }))
+  const responses = await screen.findByRole('menuitemcheckbox', { name: 'Responses' })
+  expect(responses).toHaveTextContent('/responses')
+  await user.click(responses)
+  await user.click(screen.getByRole('button', { name: '添加' }))
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    { id: null, service: 'custom', name: '公司', baseURL: CUSTOM.baseURL, apiKey: '', protocol: 'responses' },
+    null,
+  )
+  expect(bridge.testAccount).not.toHaveBeenCalled()
+})
+
+it('clears and hides the current key when the address changes and requires a new key for a saved secret', async () => {
+  const { user } = renderPage({ ...CONNECTED, accounts: [CUSTOM] })
+  await user.click(screen.getByRole('button', { name: /^公司.*Chat Completions/ }))
+  const key = screen.getByLabelText('API Key')
+  await user.type(key, 'sk-private')
+  await user.click(screen.getByRole('button', { name: '显示 Key' }))
+  await user.type(screen.getByLabelText('接口地址'), '/other')
+  expect(screen.getByLabelText('API Key')).toHaveValue('')
+  expect(screen.getByLabelText('API Key')).toHaveAttribute('type', 'password')
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '测试连接' })).toBeDisabled()
+})
+
+it('keeps a path starting with an endpoint name intact while it is still being typed', async () => {
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [{ ...CUSTOM, keyHint: '' }] })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  const address = screen.getByLabelText('接口地址')
+  await user.type(address, '/messages-proxy/v1/responses{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ baseURL: CUSTOM.baseURL + '/messages-proxy/v1', protocol: 'responses' }),
+    null,
+  )
+})
+
+it('treats an existing account address as a base URL even when it ends with a protocol path', async () => {
+  const baseURL = CUSTOM.baseURL + '/messages'
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [{ ...CUSTOM, baseURL }] })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  expect(bridge.previewAccount).toHaveBeenCalledWith(expect.objectContaining({ baseURL, protocol: 'chat' }))
+  expect(await screen.findByRole('dialog', { name: '测试连接' })).toHaveTextContent(baseURL + '/chat/completions')
+})
+
+it('splits only the final endpoint from a pasted URL with a protocol path in its prefix', async () => {
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [{ ...CUSTOM, keyHint: '' }] })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  const address = screen.getByLabelText('接口地址')
+  await user.clear(address)
+  await user.paste(CUSTOM.baseURL + '/messages/responses')
+  await user.tab()
+  expect(address).toHaveValue(CUSTOM.baseURL + '/messages')
+  await user.click(screen.getByRole('button', { name: '保存' }))
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ baseURL: CUSTOM.baseURL + '/messages', protocol: 'responses' }),
+    null,
+  )
+})
+
+it('offers a manual ID only when the endpoint lists no models and asks before clearing the main model', async () => {
+  const { user, bridge, onServicesChange } = renderPage({
+    ...CONNECTED,
+    accounts: [{ ...CUSTOM, protocol: 'messages' }],
+    chat: { accountId: CUSTOM.id, model: 'legacy' },
+  })
+  bridge.saveAccount
+    .mockResolvedValueOnce({ kind: 'manual' })
+    .mockResolvedValueOnce({ kind: 'confirm', model: 'legacy' })
+    .mockResolvedValueOnce({
+      ...CONNECTED,
+      chat: null,
+      accounts: [{ ...CUSTOM, protocol: 'responses', manualModel: 'new-model' }],
+    })
+  bridge.listModels.mockResolvedValue(['new-model'])
+  await user.click(screen.getByRole('button', { name: /^公司.*Messages/ }))
+  await user.click(screen.getByRole('button', { name: '接口协议 Messages' }))
+  await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Responses' }))
+  expect(screen.queryByLabelText('模型 ID')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '保存' }))
+  expect(await screen.findByText('接口未提供模型列表，请手动填写。')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  await user.type(screen.getByLabelText('模型 ID'), 'new-model{enter}')
+  const confirm = await screen.findByRole('dialog', { name: '主模型需要重新选择' })
+  expect(confirm).toHaveTextContent('legacy')
+  expect(onServicesChange).not.toHaveBeenCalled()
+  expect(bridge.saveAccount).toHaveBeenCalledTimes(2)
+  await user.click(within(confirm).getByRole('button', { name: '保存并选择' }))
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      id: 'relay',
+      protocol: 'responses',
+      manualModel: 'new-model',
+      replaceModel: 'legacy',
+    }),
+    null,
+  )
+  expect(bridge.testAccount).not.toHaveBeenCalled()
+  expect(await screen.findByRole('option', { name: 'new-model' })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: '搜索模型或服务商' })).toHaveFocus()
+})
+
+it('preserves the saved manual ID until the user switches back to automatic discovery', async () => {
+  const { user, bridge } = renderPage({
+    ...CONNECTED,
+    accounts: [{ ...CUSTOM, protocol: 'messages', manualModel: 'custom-model' }],
+  })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  expect(screen.getByLabelText('模型 ID')).toHaveValue('custom-model')
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '自动获取' }))
+  expect(screen.queryByLabelText('模型 ID')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '保存' }))
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.not.objectContaining({ manualModel: expect.any(String) }),
+    null,
+  )
+})
+
+it('shows the new OpenAI protocol in the test confirmation without sending on cancel', async () => {
+  const { user, bridge } = renderPage()
+  await user.click(screen.getByRole('button', { name: '添加账号' }))
+  await user.click(await screen.findByRole('button', { name: /^OpenAI/ }))
+  await user.type(screen.getByLabelText('API Key'), 'sk-test')
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  const confirm = await screen.findByRole('dialog', { name: '测试连接' })
+  expect(confirm).toHaveTextContent('https://api.openai.com/v1/responses')
+  await user.click(within(confirm).getByRole('button', { name: '取消' }))
+  expect(bridge.testAccount).not.toHaveBeenCalled()
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('API Key')).toHaveValue('sk-test')
+})
+
+it('requires explicit confirmation before testing the chosen model and never saves it', async () => {
+  const { user, bridge, onServicesChange } = renderPage()
+  await user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))
+  expect(screen.queryByText('接口协议')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  const confirm = await screen.findByRole('dialog', { name: '测试连接' })
+  expect(confirm).toHaveTextContent('https://api.deepseek.com/chat/completions')
+  expect(confirm).toHaveTextContent('可能产生少量费用')
+  expect(bridge.testAccount).not.toHaveBeenCalled()
+  await user.selectOptions(within(confirm).getByLabelText('测试模型'), 'two')
+  await user.click(within(confirm).getByRole('button', { name: '发送测试' }))
+  expect(bridge.testAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'deepseek', apiKey: '' }), 'two')
+  expect(await screen.findByText('two 已回复测试消息')).toBeInTheDocument()
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+  expect(onServicesChange).not.toHaveBeenCalled()
+})
+
+it('offers a protocol suggested by the service only after a test without silently switching or retrying', async () => {
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [CUSTOM] })
+  bridge.previewAccount.mockResolvedValueOnce([]).mockResolvedValueOnce(['new-model'])
+  bridge.testAccount.mockResolvedValueOnce('responses')
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  await user.type(await screen.findByLabelText('模型 ID'), 'new-model')
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  expect(bridge.previewAccount).toHaveBeenLastCalledWith(expect.objectContaining({ manualModel: 'new-model' }))
+  await user.click(await screen.findByRole('button', { name: '发送测试' }))
+  expect(bridge.testAccount).toHaveBeenCalledWith(expect.objectContaining({ manualModel: 'new-model' }), 'new-model')
+  const suggestion = await screen.findByRole('button', { name: '改用 Responses' })
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '接口协议 Chat Completions' })).toBeInTheDocument()
+  await user.click(suggestion)
+  expect(screen.getByRole('button', { name: '接口协议 Responses' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
+  expect(bridge.testAccount).toHaveBeenCalledTimes(1)
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+})
+
+it('keeps the account unchanged when the user cancels clearing a missing main model', async () => {
+  const { user, bridge, onServicesChange } = renderPage({
+    ...CONNECTED,
+    accounts: [{ ...CUSTOM, manualModel: 'legacy' }],
+    chat: { accountId: CUSTOM.id, model: 'legacy' },
+  })
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'confirm', model: 'legacy' })
+  await user.click(screen.getByRole('button', { name: /^公司/ }))
+  await user.type(screen.getByLabelText('模型 ID'), '-new{enter}')
+  const confirm = await screen.findByRole('dialog', { name: '主模型需要重新选择' })
+  await user.click(within(confirm).getByRole('button', { name: '取消' }))
+  expect(screen.getByLabelText('模型 ID')).toHaveValue('legacy-new')
+  expect(bridge.saveAccount).toHaveBeenCalledTimes(1)
+  expect(onServicesChange).not.toHaveBeenCalled()
+  expect(bridge.listModels).not.toHaveBeenCalled()
+})
 
 async function clickBackdrop(user: ReturnType<typeof userEvent.setup>) {
   const dialog = screen.getByRole('dialog')
@@ -310,6 +513,7 @@ it('connects DeepSeek for search only at the official address when the main mode
   await user.click(screen.getByRole('button', { name: '未开启' }))
   await user.click(await screen.findByRole('menuitemcheckbox', { name: 'DeepSeek 内置搜索' }))
   const dialog = await screen.findByRole('dialog', { name: '连接 DeepSeek' })
+  expect(within(dialog).queryByRole('button', { name: '测试连接' })).not.toBeInTheDocument()
   expect(within(dialog).queryByRole('button', { name: '自定义接口地址' })).not.toBeInTheDocument()
   expect(within(dialog).queryByLabelText('接口地址')).not.toBeInTheDocument()
   await user.type(within(dialog).getByLabelText('API Key'), 'sk-search{enter}')

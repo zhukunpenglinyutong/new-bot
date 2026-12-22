@@ -30,6 +30,10 @@ export const harness: Strings['harness'] = {
       `Cannot reach the model service ${host}. Check the network; a model on this computer (Ollama, LM Studio…) has to be running first`,
     invalidKey: 'The API key is invalid; set it again',
     noBalance: 'The account balance is too low',
+    protocolMismatch: (name) => `This service requires ${name}. Change the API protocol in Settings → Model services.`,
+    invalidResponse: 'The model service returned an unexpected response. Check the API address and protocol.',
+    checkEndpoint: (status) =>
+      `Check the API address, protocol and model ID in Settings → Model services (HTTP ${status}).`,
     unknown: 'Something went wrong; try again',
   },
   modelList: {

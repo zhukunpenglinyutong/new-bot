@@ -5,6 +5,12 @@ import { ServiceList } from './ServiceList'
 
 afterEach(cleanup)
 
+it.each(['中转', 'Responses', '/messages'])('finds the custom endpoint by %s', async (query) => {
+  render(<ServiceList connected={['custom']} onPick={() => {}} onClose={() => {}} />)
+  await userEvent.type(screen.getByRole('searchbox'), query)
+  expect(screen.getByRole('button', { name: /^自定义接口/ })).toBeInTheDocument()
+})
+
 it('says New Bot Key is coming soon when it is picked, without opening a form', async () => {
   const onPick = vi.fn()
   render(<ServiceList connected={[]} onPick={onPick} onClose={() => {}} />)

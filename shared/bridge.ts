@@ -12,6 +12,8 @@ import type { Language } from './language'
 import type { MiniApp } from './miniApp'
 import type {
   AccountInput,
+  AccountSaveResult,
+  ModelProtocol,
   AccountUse,
   BotModelTarget,
   ModelChoice,
@@ -116,8 +118,9 @@ export interface AppBridge {
   restoreBackup: (source: string, snapshotId: string) => Promise<void> // on success the app restarts
   getModelServices: () => Promise<ModelServicesView>
   listModels: (accountId: string) => Promise<string[]> // its chat models; throws a readable reason when it cannot be reached
-  // checks the address and key first and saves only if they work; use: also set that use to this account
-  saveAccount: (input: AccountInput, use: AccountUse | null) => Promise<ModelServicesView>
+  previewAccount: (input: AccountInput) => Promise<string[]>
+  testAccount: (input: AccountInput, model: string) => Promise<ModelProtocol | null>
+  saveAccount: (input: AccountInput, use: AccountUse | null) => Promise<AccountSaveResult>
   removeAccount: (accountId: string) => Promise<ModelServicesView> // whatever used it is turned off
   setChatModel: (choice: ModelChoice) => Promise<ModelServicesView>
   setSearchProvider: (provider: SearchProvider | null) => Promise<ModelServicesView>

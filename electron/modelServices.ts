@@ -1,5 +1,3 @@
-import { createDeepSeek } from '@ai-sdk/deepseek'
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { z } from 'zod'
 import { listModels } from '../harness/modelList'
 import type { ModelObject } from '../harness/runModel'
@@ -7,6 +5,11 @@ import { checkTavily, type SearchConfig } from '../harness/webSearch'
 import {
   AccountId,
   AccountInput,
+  accountProtocol,
+  type AccountSaveResult,
+  containsApiKey,
+  ManualModel,
+  ModelProtocol,
   AccountUse,
   canSearch,
   DEEPSEEK_MODEL,
@@ -19,6 +22,7 @@ import {
 } from '../shared/modelServices'
 import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
+import { accountModel, testModel } from './accountModel'
 import { credentialFile } from './credentialFile'
 
 const CUSTOM_PREFIX = 'custom-'
@@ -29,6 +33,8 @@ const Account = z.object({
   name: z.string(),
   baseURL: z.string(),
   apiKey: z.string(),
+  protocol: ModelProtocol.optional(),
+  manualModel: ManualModel.optional(),
 })
 type Account = z.infer<typeof Account>
 
@@ -107,20 +113,41 @@ export function createModelServices(dir: string) {
       const isLocal = SERVICES[account.service].kind === 'local'
       const cached = isLocal ? undefined : modelsByAccount.get(account.id)
       if (cached) return cached
-      const listed = await listModels(account)
+      const listed = await modelsFor(account)
       if (accountOf(account.id) !== account) throw new Error(strings().models.menu.accountChanged)
       modelsByAccount.set(account.id, listed)
       return listed
     },
-    async saveAccount(input: unknown, use: unknown) {
+    async previewAccount(input: unknown) {
+      const before = saved
+      const models = await modelsFor(prepareAccount(before, parse(AccountInput, input)))
+      if (saved !== before) throw new Error(strings().main.accounts.superseded)
+      return models
+    },
+    async testAccount(input: unknown, model: unknown) {
+      const before = saved
+      const account = prepareAccount(before, parse(AccountInput, input))
+      const result = await testModel(account, parse(ModelChoice.shape.model, model))
+      if (saved !== before) throw new Error(strings().main.accounts.superseded)
+      return result
+    },
+    async saveAccount(input: unknown, use: unknown): Promise<AccountSaveResult> {
       credentials.ensureWritable()
       const forUse = parse(AccountUse.nullable(), use)
       const parsed = parse(AccountInput, input)
       if (forUse === 'search' && !canSearch(parsed)) throw new Error(strings().main.accounts.searchNeedsDeepSeek)
       const before = saved
-      const { account, models } = await connect(before, parsed)
+      const account = prepareAccount(before, parsed)
+      const models = await modelsFor(account)
       if (saved !== before) throw new Error(strings().main.accounts.superseded)
-      const view = write(withAccount(saved, account, models, forUse))
+      if (!models.length) {
+        if (account.service === 'custom') return { kind: 'manual' }
+        throw new Error(strings().main.accounts.noChatModels)
+      }
+      const next = withAccount(saved, account, models, forUse)
+      if (account.service === 'custom' && saved.chat && !next.chat && parsed.replaceModel !== saved.chat.model)
+        return { kind: 'confirm', model: saved.chat.model }
+      const view = write(next)
       modelsByAccount.set(account.id, models)
       return view
     },
@@ -164,23 +191,35 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   return parsed.data
 }
 
-/**
- * The account the input describes, once its address and key have been shown to work, and the models it lists.
- * A saved key only ever goes back to the address it was saved for: a new address needs the key typed again.
- */
-async function connect(saved: Saved, input: z.output<typeof AccountInput>) {
+function prepareAccount(saved: Saved, input: z.output<typeof AccountInput>): Account {
   const service = SERVICES[input.service]
   const id = service.kind === 'custom' ? (input.id ?? newId(CUSTOM_PREFIX)) : service.id
-  if (service.kind === 'custom' && !id.startsWith(CUSTOM_PREFIX))
-    throw new Error(strings().main.accounts.serviceMismatch)
+  const words = strings().main.accounts
+  if ((service.kind === 'custom' && !id.startsWith(CUSTOM_PREFIX)) || (input.id && input.id !== id))
+    throw new Error(words.serviceMismatch)
   const existing = saved.accounts.find((account) => account.id === id)
+  if (service.kind === 'custom' && input.id && !existing) throw new Error(disconnected())
   const apiKey = input.apiKey || (existing?.baseURL === input.baseURL ? existing.apiKey : '')
-  if (service.kind === 'key' && !apiKey) throw new Error(strings().main.accounts.needKey)
-  if (service.kind === 'custom' && !input.name) throw new Error(strings().main.accounts.needName)
-  const models = await listModels({ service: service.id, apiKey, baseURL: input.baseURL })
-  if (models.length === 0) throw new Error(strings().main.accounts.noChatModels)
+  if ((service.kind === 'key' || existing?.apiKey) && !apiKey) throw new Error(words.needKey)
+  if (service.kind === 'custom' && !input.name) throw new Error(words.needName)
   const name = service.kind === 'custom' ? input.name : service.name
-  return { account: { id, service: service.id, name, baseURL: input.baseURL, apiKey }, models }
+  const protocol = service.kind !== 'custom' && existing ? existing.protocol : accountProtocol(input)
+  const { baseURL, manualModel } = input
+  if (apiKey && (containsApiKey(name, apiKey) || (manualModel && containsApiKey(manualModel, apiKey))))
+    throw new Error(words.keyInField)
+  return {
+    id,
+    service: service.id,
+    name,
+    baseURL,
+    apiKey,
+    ...(protocol && protocol !== 'chat' && { protocol }),
+    ...(manualModel && { manualModel }),
+  }
+}
+
+function modelsFor({ manualModel, service, baseURL, apiKey, protocol }: Account) {
+  return manualModel ? [manualModel] : listModels({ service, baseURL, apiKey, protocol })
 }
 
 /**
@@ -248,15 +287,9 @@ function viewOf({ accounts, chat, searchProvider, tavily }: Saved): ModelService
   }
 }
 
-// DeepSeek's own provider adds fields only DeepSeek accepts (reasoning_content on every past reply), so the rest get the plain one
 function modelOf(accounts: Account[], choice: ModelChoice | null): ModelObject | null {
   const account = accounts.find((candidate) => candidate.id === choice?.accountId)
-  if (!account || !choice) return null
-  const { apiKey, baseURL } = account
-  if (account.service === 'deepseek') return createDeepSeek({ apiKey, baseURL })(choice.model)
-  return createOpenAICompatible({ name: account.service, apiKey: apiKey || undefined, baseURL, includeUsage: true })(
-    choice.model,
-  )
+  return account && choice ? accountModel(account, choice.model) : null
 }
 
 /** The single connection of older versions as accounts: a DeepSeek one when it pointed at DeepSeek, a custom one otherwise. */

@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { simulateReadableStream, tool } from 'ai'
+import { APICallError, simulateReadableStream, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { createStore } from './store'
 import { runTurn } from './turn'
@@ -24,6 +24,33 @@ function setup(model: MockLanguageModelV4) {
     onTrace: () => {},
   }
 }
+
+it('keeps the raw service error out of the debug trace and logs', async () => {
+  const error = new APICallError({
+    url: 'https://relay.example.com/v1/chat/completions',
+    message: 'Invalid endpoint for sk-test-secret. Use /v1/responses',
+    requestBodyValues: {},
+    statusCode: 400,
+  })
+  const options = setup(
+    new MockLanguageModelV4({
+      doStream: async () => {
+        throw error
+      },
+    }),
+  )
+  const onTrace = vi.fn()
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await expect(runTurn({ ...options, onTrace })).rejects.toBe(error)
+    expect(onTrace).toHaveBeenLastCalledWith(expect.objectContaining({ error: expect.stringContaining('Responses') }))
+    expect(JSON.stringify(onTrace.mock.calls)).not.toContain('sk-test-secret')
+    expect(log).not.toHaveBeenCalled()
+  } finally {
+    log.mockRestore()
+    options.store.close()
+  }
+})
 
 it('does not recreate a deleted chat when stopping a partially streamed reply', async () => {
   const options = setup(

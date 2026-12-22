@@ -276,7 +276,12 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     deleteBot: (botId) => harness.deleteBot(BotId.parse(botId)),
     getModelServices: () => modelServices.view(),
     listModels: (accountId) => modelServices.listModels(accountId),
-    saveAccount: async (input, use) => withModelsShown(await modelServices.saveAccount(input, use)),
+    previewAccount: (input) => modelServices.previewAccount(input),
+    testAccount: (input, model) => modelServices.testAccount(input, model),
+    saveAccount: async (input, use) => {
+      const result = await modelServices.saveAccount(input, use)
+      return 'kind' in result ? result : withModelsShown(result)
+    },
     removeAccount: (accountId) => withModelsShown(modelServices.removeAccount(accountId)),
     setChatModel: (choice) => withModelsShown(modelServices.setChatModel(choice)),
     setSearchProvider: (provider) => modelServices.setSearchProvider(provider),

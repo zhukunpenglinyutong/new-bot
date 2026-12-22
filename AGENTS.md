@@ -28,7 +28,7 @@ NEW_BOT_HOME=/tmp/new-bot-dev npm run app  # 换一个应用目录，开发数�
 | 构建 | Vite：渲染进程 `vite.config.ts`，主进程 `vite.electron.config.ts` |
 | 样式 | Tailwind CSS，token 在 `src/index.css` 的 `@theme` |
 | 动画 | motion |
-| 模型 | Vercel AI SDK（`ai`）：DeepSeek 用 `@ai-sdk/deepseek`，其余 OpenAI 兼容接口用 `@ai-sdk/openai-compatible`（DeepSeek 的 provider 会给每条历史回复加只有 DeepSeek 认的 `reasoning_content`） |
+| 模型 | Vercel AI SDK（`ai`）：Chat Completions 用 `@ai-sdk/openai-compatible`，DeepSeek 单独用 `@ai-sdk/deepseek` 回传 `reasoning_content`。Responses 用 `@ai-sdk/openai`，Messages 用 `@ai-sdk/anthropic`，各自处理流式事件和多步工具调用 |
 | MCP | `@ai-sdk/mcp`：连本机（stdio）与远程（HTTP）的 MCP 服务，工具直接交给 AI SDK |
 | 存储 | SQLite：Node 内置的 `node:sqlite`，不加原生依赖 |
 | 边界解析 | zod |
@@ -136,13 +136,14 @@ src/        渲染进程（React）。只 import shared。
   | language | 应用的语言：简体中文或英文（`shared/language.ts` 的 `Language`）。设置「通用 · 地区」里选，存在 `home/language.json`，没选过就跟系统；设备跟着电脑，演示和没配对的页面跟着浏览器。换了窗口重新加载。界面上的字在 `shared/strings/`，见「语言」 |
   | timezone | 应用的时区：固定北京时间（`shared/timezone.ts` 的 `TIMEZONE`，即 `Asia/Shanghai`），不看本机时区。Bot 眼里的现在、例行任务的默认时区、界面上的时间都按它算；设置「通用 · 地区」里显示 |
   | model | 大模型。侧边栏的编排数据叫 `SidebarState` |
-  | service | 服务商：账号能接的模型服务（`shared/modelServices.ts` 的 `SERVICES`）：DeepSeek、OpenAI、通义千问……，本机的 Ollama、LM Studio、Bionic、oMLX，以及用户自己填地址的兼容接口。都走 OpenAI 兼容接口，在 `/models` 列出模型，连接时就靠它检测地址和 Key |
-  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，兼容接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
+  | service | 服务商：账号能接的模型服务（`shared/modelServices.ts` 的 `SERVICES`）：DeepSeek、OpenAI、通义千问……，本机的 Ollama、LM Studio、Bionic、oMLX，以及用户自己填地址的自定义接口。自动获取模型列表走 `/models`，自定义接口未提供列表时可以手填一个模型 ID（`manualModel`）。「测试连接」经确认后只向指定模型发一次示例消息，不带历史和工具，不重试、不回退 |
+  | model protocol | 接口协议（`shared/modelServices.ts` 的 `ModelProtocol`）。自定义接口按账号选择 Chat Completions、Responses 或 Messages，聊天和任务共用。无协议字段的旧账号沿用 Chat Completions。新建的 OpenAI 和 Anthropic 官方地址账号分别用 Responses 和 Messages。由 `electron/accountModel.ts` 创建模型，Responses 关闭服务端存储 |
+  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，自定义接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
   | search provider | 网络搜索服务（`SearchProvider`）。设置「模型服务 → 网络搜索」可以选 DeepSeek 内置搜索、Tavily 或关闭。DeepSeek 复用官方地址的模型账号。Tavily 独立保存完整搜索地址和 Key，不列入模型账号。官方地址用 `/usage` 验证，兼容地址用一次基础搜索验证，改地址须重填 Key。搜索选择和凭据加密保存在 `model.bin`。后台任务调用 `web_search` 时读取当前选择，失败不切换服务。关闭保留连接，断开当前服务会关闭搜索 |
   | New Bot Key | New Bot 自己的模型服务的 Key，计划免注册、买了填进来就能用。还没上线，「添加账号」列表最上面有它一行（`ServiceList`），点了只在原地提示筹备中。说明页（`HostedKeySettings`）暂未在设置里开放 |
   | main model | 主模型：设置「模型服务 · 用什么」选的那个账号的模型（`ModelServicesView` 的 `chat`）。没有 model choice 的聊天、任务、例行任务、流程都用它，压缩旧聊天记录只用它 |
   | custom prompt | 自定义提示词（`BotBrain.customPrompt`）：只由用户在电脑端面板「自定义」里手动编辑，侧边栏右键 Bot 也可直达。保存后从下一轮起追加在这个 Bot 的聊天系统提示词末尾，清空即移除。不会写入记忆，不用于 Task 或 Routine。通过 `getCustomPrompt` 和 `setCustomPrompt` 访问，不放进设备可读的 `PanelData`，不给 Bot 编辑工具 |
-  | model choice | 单独指定的模型：Bot 的聊天、Bot 的后台任务（`taskModel`）、Task、Routine、flow 可以记一个「哪个账号的哪个模型」（`ModelChoice`），Task 用自己的，没有就用它按的 flow 的，再没有就用它那个 Bot 后台任务的，开始时就定下来。用户可以在电脑端面板「自定义」分别指定这个 Bot 的聊天、后台任务模型或恢复跟随主模型（`setBotModel`，手动指定的带 `isManual`）。也可在聊天里要求 Bot 用 set_model 或 start_task、create_routine 的 model 设（每个 Bot 换自己的，主 Bot 还能换别的 Bot 的）。设备在「近况」只读展示模型。连不上、服务那边没有这个模型（404）或账号断开时，那次运行改用 main model（`harness/runModel.ts`），Entry 的 `fallbackFrom` 记下原来的模型 |
+  | model choice | 单独指定的模型：Bot 的聊天、Bot 的后台任务（`taskModel`）、Task、Routine、flow 可以记一个「哪个账号的哪个模型」（`ModelChoice`），Task 用自己的，没有就用它按的 flow 的，再没有就用它那个 Bot 后台任务的，开始时就定下来。用户可以在电脑端面板「自定义」分别指定这个 Bot 的聊天、后台任务模型或恢复跟随主模型（`setBotModel`，手动指定的带 `isManual`）。也可在聊天里要求 Bot 用 set_model 或 start_task、create_routine 的 model 设（每个 Bot 换自己的，主 Bot 还能换别的 Bot 的）。设备在「近况」只读展示模型。连不上、服务明确表示没有这个模型（404）或账号断开时，那次运行改用 main model（`harness/runModel.ts`），Entry 的 `fallbackFrom` 记下原来的模型 |
   | model catalog | 模型目录：LiteLLM 维护的模型容量与价格表，`harness/modelCatalog.json` 内置一份（更新就重新下载覆盖）；内置的查不到某个模型时，每次启动最多下载一次最新的。用来查上下文容量（`windowTokens`，都查不到按 128k 估）和 price |
   | price | 模型单价：美元 / 百万 token，分输入、命中缓存的输入、输出（`shared/usage.ts` 的 `Price`）。先用用户在用量页填的（存在 `home/prices.json`），没有再查 model catalog，都没有就只记 token |
   | usage | 用量：每调一次模型记一行（`usage` 表：Bot、属于哪次运行、模型、输入 / 命中缓存 / 输出 token）。聊天的一轮连同它的压缩摘要算一次运行，记在实际调用的模型上，一个 Task 算一次运行；设置「用量」页按天（选「今天」时按小时）、Bot、来源（聊天 / 例行任务 / Bot 委托）和模型汇总最近 30 天，看的时候才按 price 估算成钱，不存钱数 |

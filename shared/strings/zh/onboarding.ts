@@ -41,7 +41,7 @@ export const onboarding = {
   model: {
     connectFailed: (reason: string) => `连接失败：${reason}`,
     title: '接上大模型',
-    lede: '用 DeepSeek 只需填 API Key。其他 OpenAI 兼容服务请修改 Base URL。',
+    lede: '用 DeepSeek 只需填 API Key。其他服务请修改 Base URL。',
     baseURL: 'Base URL',
     reset: '恢复默认',
     pickModel: '选择一个对话模型',

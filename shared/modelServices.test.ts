@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { AccountInput, TavilyInput, TAVILY_ENDPOINT } from './modelServices'
+import {
+  AccountInput,
+  accountProtocol,
+  SERVICES,
+  splitModelAddress,
+  TavilyInput,
+  TAVILY_ENDPOINT,
+} from './modelServices'
 
 const account = { id: null, service: 'custom', name: 'Relay', apiKey: 'sk-test' }
 
@@ -52,4 +59,51 @@ it.each([
 it('rejects a short key used as a path segment in the Tavily endpoint', () => {
   const endpoint = 'https://relay.example.net/demo/search'
   expect(TavilyInput.safeParse({ endpoint, apiKey: 'demo' }).success).toBe(false)
+})
+
+it.each([
+  ['chat', '/chat/completions'],
+  ['messages', '/messages'],
+  ['responses', '/responses'],
+])('recognizes a complete %s URL and keeps the proxy path', (protocol, path) => {
+  const baseURL = 'https://proxy.example.org/my/api/v1'
+  expect(splitModelAddress(` ${baseURL}${path}/ `)).toEqual({ baseURL, protocol })
+})
+
+it.each(['https://proxy/v1', 'https://proxy/messages-v2', 'https://proxy/responses?secret', 'http://messages'])(
+  'never infers a protocol from %s',
+  (url) => expect(splitModelAddress(url)).toBeNull(),
+)
+
+it('allows only custom endpoints to specify a model ID or select a protocol', () => {
+  const input = { ...account, baseURL: 'https://relay/v1' }
+  for (const invalid of [
+    { protocol: 'invalid' },
+    { manualModel: 'one two' },
+    { service: 'deepseek', protocol: 'responses' },
+    { service: 'openai', manualModel: 'gpt-4' },
+  ])
+    expect(AccountInput.safeParse({ ...input, ...invalid }).success).toBe(false)
+})
+
+it('chooses native protocols for new official accounts and keeps previous or proxied accounts on Chat', () => {
+  for (const service of ['openai', 'anthropic'] as const) {
+    const input = { service, baseURL: SERVICES[service].baseURL, id: null }
+    expect(accountProtocol(input)).toBe(service === 'openai' ? 'responses' : 'messages')
+    expect(accountProtocol({ ...input, id: service })).toBe('chat')
+    expect(accountProtocol({ ...input, baseURL: 'https://proxy/v1' })).toBe('chat')
+  }
+})
+
+it('matches official hosts regardless of case and the explicit default port', () => {
+  expect(accountProtocol({ id: null, service: 'openai', baseURL: 'https://API.OPENAI.com:443/v1/' })).toBe('responses')
+})
+
+it('uses the canonical Messages base address for the official root without changing relay paths', () => {
+  const input = { ...account, protocol: 'messages' }
+  for (const root of ['https://api.anthropic.com', 'https://API.ANTHROPIC.COM:443/']) {
+    expect(AccountInput.parse({ ...input, baseURL: root }).baseURL).toBe(SERVICES.anthropic.baseURL)
+  }
+  const baseURL = 'https://proxy.test'
+  expect(AccountInput.parse({ ...input, baseURL }).baseURL).toBe(baseURL)
 })

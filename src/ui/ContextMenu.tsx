@@ -47,7 +47,9 @@ interface PanelProps {
   items: MenuEntry[]
   label: string
   /** Where to open: a point (right-click) or the item a submenu hangs off. */
-  at: { kind: 'point'; x: number; y: number; aboveY?: number } | { kind: 'anchor'; rect: DOMRect }
+  at:
+    | { kind: 'point'; x: number; y: number; aboveY?: number; triggerWidth?: number }
+    | { kind: 'anchor'; rect: DOMRect }
   onCloseAll: () => void
   onBack?: () => void
   header?: ReactNode
@@ -67,9 +69,11 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
   const enabled = entries.flatMap((item, i) => (isItem(item) && !item.disabled ? [i] : []))
 
   const pos = placeOf(at, useElementSize(ref))
+  const hasDetails = items.some((item) => isItem(item) && item.detail && !item.icon && item.checked !== undefined)
+  const minWidth = hasDetails && at.kind === 'point' ? at.triggerWidth : undefined
 
-  const firstEnabled = enabled[0]
-  useEffect(() => itemRefs.current[firstEnabled]?.focus(), [firstEnabled])
+  const initialFocus = enabled.find((i) => hasDetails && isItem(entries[i]) && entries[i].checked) ?? enabled[0]
+  useEffect(() => itemRefs.current[initialFocus]?.focus(), [initialFocus])
 
   const openSub = (i: number) => {
     const item = entries[i]
@@ -153,7 +157,7 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
         data-menu=""
         {...POP}
         inert={isClosing}
-        style={{ ...pos, transformOrigin: 'top left' }}
+        style={{ ...pos, minWidth, transformOrigin: 'top left' }}
         className="fixed z-50 max-h-[calc(100vh-16px)] min-w-[180px] overflow-y-auto rounded-xl bg-surface p-1.5 shadow-pop"
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -185,12 +189,16 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
                 ))}
               </div>
             )
+          const checkOnLeft = hasDetails && !item.icon && item.checked !== undefined
+          const check = item.checked && <Icon name="check" size={16} />
           return (
             <button
               key={`${index}:${item.label}`}
               {...itemProps(item, tiles.length + index)}
-              className="group flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-md whitespace-nowrap text-ink outline-none aria-disabled:opacity-35 aria-expanded:bg-bubble data-danger:text-danger data-[copied=done]:text-accent data-[copied=failed]:text-danger"
+              data-choice={checkOnLeft || undefined}
+              className="group flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-md whitespace-nowrap text-ink outline-none aria-disabled:opacity-35 aria-expanded:bg-bubble data-choice:h-10 data-danger:text-danger data-[copied=done]:text-accent data-[copied=failed]:text-danger"
             >
+              {checkOnLeft && <span className="size-4 shrink-0">{check}</span>}
               {iconOf(item, tiles.length + index) && (
                 <span className="text-soft group-data-danger:text-danger group-data-[copied=done]:text-accent group-data-[copied=failed]:text-danger">
                   <MenuIcon icon={iconOf(item, tiles.length + index)} />
@@ -198,11 +206,14 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
               )}
               <span className="flex-1">{labelOf(item, tiles.length + index)}</span>
               {item.detail && (
-                <span aria-hidden="true" className="max-w-28 truncate text-sm text-muted">
+                <span
+                  aria-hidden="true"
+                  className="max-w-28 truncate text-sm text-muted group-data-choice:max-w-none group-data-choice:text-xs"
+                >
                   {item.detail}
                 </span>
               )}
-              {item.checked && <Icon name="check" size={16} />}
+              {!checkOnLeft && check}
               {item.submenu && (
                 <span className="text-muted">
                   <Icon name="chevron" size={16} />
@@ -249,6 +260,7 @@ interface Props {
   x: number
   y: number
   aboveY?: number // where its bottom goes when there is no room under y, as for a button low in the window: its top
+  triggerWidth?: number
   items: MenuEntry[]
   label: string
   header?: ReactNode
@@ -260,9 +272,9 @@ interface Props {
  * Right-click menu: closes on outside press, scroll, resize or window blur, and hands focus back to its trigger.
  * Its owner renders it inside an AnimatePresence, keyed by where it opens, so it fades out while a new one opens.
  */
-export function ContextMenu({ x, y, aboveY, items, label, header, tiles, onClose }: Props) {
+export function ContextMenu({ x, y, aboveY, triggerWidth, items, label, header, tiles, onClose }: Props) {
   const opener = useRef<Element | null>(document.activeElement)
-  const [at] = useState({ kind: 'point' as const, x, y, aboveY })
+  const [at] = useState({ kind: 'point' as const, x, y, aboveY, triggerWidth })
   const closeLatest = useEffectEvent(onClose)
   const isPresent = useIsPresent()
 

@@ -5,6 +5,7 @@ import {
   type AccountUse,
   type AccountView,
   canSearch,
+  MODEL_PROTOCOLS,
   type ModelServicesView,
   type SearchProvider,
 } from '../../shared/modelServices'
@@ -12,6 +13,7 @@ import { ipcErrorMessage } from '../ipcErrorMessage'
 import { type MenuEntry, MenuIcon } from '../ui/ContextMenu'
 import { Icon } from '../ui/Icon'
 import { useFlash } from '../ui/useFlash'
+import { type ModelRequest, readModelLists } from '../useModelLists'
 import { AccountDialog, type AccountDrafts, type AccountStep } from './AccountDialog'
 import { ModelMark, ServiceLogo } from './ModelLogo'
 import { MainModelPicker } from './MainModelPicker'
@@ -30,6 +32,8 @@ interface Props {
     | 'saveTavily'
     | 'removeTavily'
     | 'saveAccount'
+    | 'previewAccount'
+    | 'testAccount'
     | 'removeAccount'
   >
   services: ModelServicesView
@@ -45,6 +49,8 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
     services.accounts.length === 0 && !services.tavily ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
   )
   const [isManagingTavily, setIsManagingTavily] = useState(false)
+  const [picker, setPicker] = useState<ModelRequest | 'after-save'>()
+  const openPicker = () => setPicker({ key: performance.now(), accounts: readModelLists(bridge, services.accounts) })
   const [accountDrafts, setAccountDrafts] = useState<AccountDrafts>({})
   const [tavilyDraft, setTavilyDraft] = useState<TavilyDraft>()
   const [said, say] = useFlash<{ use: AccountUse; text: string }>()
@@ -111,7 +117,9 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
       <SettingsSection title={words.inUse}>
         <SettingsRow label={words.mainModel} hint={hintOf('chat', chatHintOf(services))}>
           <MainModelPicker
-            bridge={bridge}
+            request={picker === 'after-save' ? undefined : picker}
+            onOpen={openPicker}
+            onClose={() => setPicker(undefined)}
             services={services}
             onPick={(choice) => change('chat', () => bridge.setChatModel(choice), words.saved)}
             onAdd={() => setEditing({ start: { kind: 'list' }, use: 'chat' })}
@@ -156,7 +164,11 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
         </div>
       </SettingsSection>
 
-      <AnimatePresence>
+      <AnimatePresence
+        onExitComplete={() => {
+          if (picker === 'after-save') openPicker()
+        }}
+      >
         {editing && (
           <AccountDialog
             start={editing.start}
@@ -169,6 +181,12 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
               onServicesChange(next)
               setEditing(null)
               setFailure(null)
+              if (
+                services.chat &&
+                !next.chat &&
+                next.accounts.some((account) => account.id === services.chat?.accountId)
+              )
+                setPicker('after-save')
               if (editing.use) say({ use: editing.use, text: connectedText(editing.use, services, next) })
             }}
             onClose={() => setEditing(null)}
@@ -213,7 +231,10 @@ function AccountRow({ account, usedFor, onOpen }: { account: AccountView; usedFo
         <ServiceLogo service={account.service} name={account.name} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-md">{account.name}</span>
-          <span className="block text-xs text-muted">{strings().models.page.usedFor(usedFor)}</span>
+          <span className="block text-xs text-muted">
+            {account.service === 'custom' && `${MODEL_PROTOCOLS[account.protocol ?? 'chat'].name} · `}
+            {strings().models.page.usedFor(usedFor)}
+          </span>
         </span>
         <span className="font-mono text-xs text-muted">{account.keyHint}</span>
         <span className="text-muted">

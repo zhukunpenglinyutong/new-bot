@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { safeStorage } from 'electron'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { assert, beforeEach, expect, it, vi } from 'vitest'
 import { TAVILY_ENDPOINT } from '../shared/modelServices'
 import { setLanguage } from '../shared/language'
 import { createModelServices, modelCredentials } from './modelServices'
@@ -43,6 +43,7 @@ it('starts with no accounts and no model to chat with', () => {
 it('starts chat on the default model and turns web search on when the first account is DeepSeek', async () => {
   const services = createModelServices(dir)
   const view = await services.saveAccount(DEEPSEEK, null)
+  assert(!('kind' in view))
   expect(view.chat).toEqual({ accountId: 'deepseek', model: 'deepseek-flash' })
   expect(view.searchProvider).toBe('deepseek')
   expect(services.searchConfig()).toEqual({ kind: 'deepseek', apiKey: DEEPSEEK.apiKey })
@@ -53,6 +54,7 @@ it('keeps chat where it is when another account is added for nothing in particul
   await services.saveAccount(DEEPSEEK, null)
   listModels.mockResolvedValue(['gpt-5', 'gpt-5-mini'])
   const view = await services.saveAccount(OPENAI, null)
+  assert(!('kind' in view))
   expect(view.chat).toEqual({ accountId: 'deepseek', model: 'deepseek-flash' })
 })
 
@@ -60,6 +62,7 @@ it('leaves chat for the user to pick when the service names no model to start on
   const services = createModelServices(dir)
   listModels.mockResolvedValue(['babbage-002', 'gpt-5'])
   const view = await services.saveAccount(OPENAI, 'chat')
+  assert(!('kind' in view))
   expect(view.chat).toBeNull()
 })
 
@@ -70,6 +73,7 @@ it('moves chat to the default model of DeepSeek when it is connected for chat', 
   services.setChatModel({ accountId: 'openai', model: 'gpt-5' })
   listModels.mockResolvedValue(['deepseek-flash'])
   const view = await services.saveAccount(DEEPSEEK, 'chat')
+  assert(!('kind' in view))
   expect(view.chat).toEqual({ accountId: 'deepseek', model: 'deepseek-flash' })
 })
 
@@ -155,6 +159,7 @@ it('reads accounts saved while there was an assistant model, leaving it out', ()
 it('shows the renderer only the last four characters of a key', async () => {
   const services = createModelServices(dir)
   const view = await services.saveAccount(DEEPSEEK, null)
+  assert(!('kind' in view))
   expect(view.accounts).toEqual([
     { id: 'deepseek', service: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', keyHint: '••••1234' },
   ])
@@ -195,6 +200,7 @@ it('refuses a model provider with no built-in search', async () => {
 it('keeps web search off for a DeepSeek account on another address, whose key DeepSeek would not take', async () => {
   const services = createModelServices(dir)
   const view = await services.saveAccount({ ...DEEPSEEK, baseURL: 'https://relay.example.com' }, null)
+  assert(!('kind' in view))
   expect(view.searchProvider).toBeNull()
   expect(() => services.setSearchProvider('deepseek')).toThrow('DeepSeek 官方地址')
 })
@@ -309,6 +315,7 @@ it('clears DeepSeek search when its model account moves to a relay', async () =>
   const services = createModelServices(dir)
   await services.saveAccount(DEEPSEEK, null)
   const view = await services.saveAccount({ ...DEEPSEEK, baseURL: 'https://relay.example.com' }, null)
+  assert(!('kind' in view))
   expect(view.searchProvider).toBeNull()
   expect(createModelServices(dir).searchConfig()).toBeNull()
 })
@@ -409,7 +416,7 @@ it('keeps search off when updating the key of an inactive Tavily connection', as
 it('does not switch search when the first model is connected or removed after Tavily', async () => {
   const services = createModelServices(dir)
   await services.saveTavily(TAVILY)
-  expect((await services.saveAccount(DEEPSEEK, 'chat')).searchProvider).toBe('tavily')
+  expect(await services.saveAccount(DEEPSEEK, 'chat')).toMatchObject({ searchProvider: 'tavily' })
   expect(services.removeAccount('deepseek').searchProvider).toBe('tavily')
 })
 
@@ -466,4 +473,82 @@ it('asks for a Tavily URL free of the API key before making a test request', asy
   const endpoint = 'https://relay.example.com/' + TAVILY.apiKey + '/search'
   await expect(services.saveTavily({ ...TAVILY, endpoint })).rejects.toThrow('API Key')
   expect(checkTavily).not.toHaveBeenCalled()
+})
+
+const relay = {
+  id: null,
+  service: 'custom',
+  name: 'Relay',
+  baseURL: 'https://relay.example.com/v1',
+  apiKey: 'example-key',
+  protocol: 'messages',
+}
+
+it('previews without saving and lets an endpoint with no list use a persistent manual model', async () => {
+  const services = createModelServices(dir)
+  listModels.mockResolvedValue([])
+  expect(await services.previewAccount(relay)).toEqual([])
+  expect(await services.saveAccount(relay, null)).toEqual({ kind: 'manual' })
+  expect(services.view().accounts).toEqual([])
+  listModels.mockClear()
+  await services.saveAccount({ ...relay, manualModel: ' relay-model ' }, null)
+  const [account] = services.view().accounts
+  expect(account).toMatchObject({ protocol: 'messages', manualModel: 'relay-model' })
+  expect(JSON.stringify(account)).not.toContain(relay.apiKey)
+  services.setChatModel({ accountId: account.id, model: 'relay-model' })
+  const restored = createModelServices(dir)
+  expect(await restored.listModels(account.id)).toEqual(['relay-model'])
+  expect(restored.model()?.provider).toBe('anthropic.messages')
+  expect(listModels).not.toHaveBeenCalled()
+})
+
+it('keeps same-address protocols separate and confirms the exact main model before clearing it', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(relay, null)
+  await services.saveAccount({ ...relay, protocol: 'responses' }, null)
+  const [one, two] = services.view().accounts
+  const chat = { accountId: one.id, model: 'first' }
+  services.setChatModel(chat)
+  const change = { ...relay, id: one.id, apiKey: '', manualModel: 'second', protocol: 'chat' }
+  expect(await services.saveAccount({ ...change, replaceModel: 'stale' }, null)).toEqual({
+    kind: 'confirm',
+    model: 'first',
+  })
+  expect(services.view().chat).toEqual(chat)
+  expect(services.model()?.provider).toBe('anthropic.messages')
+  expect(services.modelOf({ ...chat, accountId: two.id })?.provider).toBe('openai.responses')
+  await services.saveAccount({ ...change, replaceModel: 'first' }, null)
+  expect(services.view().chat).toBeNull()
+  expect(services.modelOf(chat)?.provider).toBe('custom.chat')
+  expect(await services.listModels(one.id)).toEqual(['second'])
+})
+
+it('never sends the saved custom key to another address on preview, test or save', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(relay, null)
+  listModels.mockClear()
+  const input = { ...relay, id: services.view().accounts[0].id, apiKey: '', baseURL: 'https://different.example.com' }
+  await expect(services.previewAccount(input)).rejects.toThrow('请填写 API Key')
+  await expect(services.testAccount(input, 'model')).rejects.toThrow('请填写 API Key')
+  await expect(services.saveAccount({ ...input, manualModel: 'model' }, null)).rejects.toThrow('请填写 API Key')
+  expect(listModels).not.toHaveBeenCalled()
+})
+
+it('keeps an older official account on Chat even after editing but gives new official accounts their native protocol', async () => {
+  const services = createModelServices(dir)
+  await services.saveAccount(OPENAI, null)
+  const choice = { accountId: 'openai', model: 'example' }
+  expect(services.modelOf(choice)?.provider).toBe('openai.responses')
+  const previous = { ...OPENAI, id: 'openai', name: 'OpenAI' }
+  fs.writeFileSync(
+    path.join(dir, 'model.bin'),
+    safeStorage.encryptString(
+      JSON.stringify({ accounts: [previous], chat: choice, searchProvider: null, tavily: null }),
+    ),
+  )
+  const restored = createModelServices(dir)
+  expect(restored.model()?.provider).toBe('openai.chat')
+  listModels.mockResolvedValue(['example'])
+  await restored.saveAccount(previous, null)
+  expect(restored.model()?.provider).toBe('openai.chat')
 })

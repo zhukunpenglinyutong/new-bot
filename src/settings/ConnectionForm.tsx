@@ -6,47 +6,60 @@ import { ipcErrorMessage } from '../ipcErrorMessage'
 import { Button, PrimaryButton } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 
-interface Props {
-  children: ReactNode
-  submitLabel: string
-  canSubmit: boolean
+interface ConnectionProps {
   isPending: boolean
   onPendingChange: (pending: boolean) => void
-  onSave: () => Promise<ModelServicesView>
   onDone: (services: ModelServicesView) => void
+}
+
+type Request = () => Promise<ModelServicesView | void>
+
+export function useConnection({ isPending, onPendingChange, onDone }: ConnectionProps) {
+  const [error, setError] = useState('')
+
+  const run = async (request: Request) => {
+    if (isPending) return
+    onPendingChange(true)
+    setError('')
+    try {
+      const next = await request()
+      if (next) return onDone(next)
+    } catch (failure) {
+      setError(ipcErrorMessage(failure))
+    }
+    onPendingChange(false)
+  }
+  return { error, run, clearError: () => setError('') }
+}
+
+interface Props {
+  children: ReactNode
+  action?: ReactNode
+  submitLabel: string
+  canSubmit: boolean
+  error: string
+  isPending: boolean
+  onSave: () => void
   onClose: () => void
-  connection: { name: string; warning: string; onDisconnect: () => Promise<ModelServicesView> } | null
+  connection: { name: string; warning: string; onDisconnect: () => void } | null
 }
 
 export function ConnectionForm({
   children,
+  action,
   submitLabel,
   canSubmit,
+  error,
   isPending,
-  onPendingChange,
   onSave,
-  onDone,
   onClose,
   connection,
 }: Props) {
   const words = strings().models.account
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false)
-  const [error, setError] = useState('')
-
-  const run = async (request: () => Promise<ModelServicesView>) => {
-    if (isPending) return
-    onPendingChange(true)
-    setError('')
-    try {
-      onDone(await request())
-    } catch (failure) {
-      setError(ipcErrorMessage(failure))
-      onPendingChange(false)
-    }
-  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (canSubmit) void run(onSave)
+    if (canSubmit) onSave()
   }
 
   return (
@@ -61,11 +74,13 @@ export function ConnectionForm({
             <button
               type="button"
               onClick={() => setIsConfirmingRemove(true)}
-              className="mr-auto -ml-2.5 h-8 rounded-md px-2.5 text-sm text-danger"
+              className="-ml-2.5 h-8 rounded-md px-2.5 text-sm text-danger"
             >
               {words.disconnect}
             </button>
           )}
+          {action}
+          <span className="flex-1" />
           <Button onClick={onClose}>{words.cancel}</Button>
           <PrimaryButton type="submit" disabled={!canSubmit || isPending}>
             {isPending ? words.checking : submitLabel}
@@ -78,7 +93,7 @@ export function ConnectionForm({
             title={words.disconnectTitle(connection.name)}
             body={connection.warning}
             confirmLabel={words.disconnect}
-            onConfirm={() => void run(connection.onDisconnect)}
+            onConfirm={connection.onDisconnect}
             onClose={() => setIsConfirmingRemove(false)}
           />
         )}

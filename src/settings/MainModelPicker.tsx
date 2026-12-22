@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { type KeyboardEvent, memo, useId, useMemo, useRef, useState } from 'react'
-import type { AppBridge } from '../../shared/bridge'
 import { searchTokens } from '../../shared/chatSearch'
 import type { ModelChoice, ModelServicesView } from '../../shared/modelServices'
 import { strings } from '../../shared/strings'
@@ -9,18 +8,19 @@ import { Icon } from '../ui/Icon'
 import { POP } from '../ui/motion'
 import { useLightDismiss } from '../ui/useLightDismiss'
 import { useTopLayer } from '../ui/useTopLayer'
-import { type ModelRequest, readModelLists, useModelLists } from '../useModelLists'
+import { type ModelRequest, useModelLists } from '../useModelLists'
 import { ModelMark, ServiceLogo } from './ModelLogo'
 
 interface Props {
-  bridge: Pick<AppBridge, 'listModels'>
+  request: ModelRequest | undefined
+  onOpen: () => void
+  onClose: () => void
   services: ModelServicesView
   onPick: (choice: ModelChoice) => void
   onAdd: () => void
 }
 
-export function MainModelPicker({ bridge, services: { accounts, chat }, onPick, onAdd }: Props) {
-  const [request, setRequest] = useState<ModelRequest>()
+export function MainModelPicker({ request, onOpen, onClose, services: { accounts, chat }, onPick, onAdd }: Props) {
   const row = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
@@ -28,7 +28,7 @@ export function MainModelPicker({ bridge, services: { accounts, chat }, onPick, 
   useLightDismiss(row, !!request, close)
 
   function close() {
-    setRequest(undefined)
+    onClose()
     trigger.current?.focus({ preventScroll: true })
   }
 
@@ -40,7 +40,7 @@ export function MainModelPicker({ bridge, services: { accounts, chat }, onPick, 
       style={{ anchorName: `--${id}` }}
       className="flex max-h-20 min-w-0 max-w-[62%] shrink-0 items-center self-stretch"
       onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setRequest(undefined)
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onClose()
       }}
     >
       <button
@@ -50,10 +50,7 @@ export function MainModelPicker({ bridge, services: { accounts, chat }, onPick, 
         aria-expanded={!!request}
         aria-controls={request ? id : undefined}
         title={account && chat ? `${account.name} · ${chat.model}` : undefined}
-        onClick={(event) => {
-          if (request) return close()
-          setRequest({ key: event.timeStamp, accounts: readModelLists(bridge, accounts) })
-        }}
+        onClick={request ? close : onOpen}
         className="flex h-9 max-w-full items-center gap-2 rounded-md border border-line bg-surface pr-2.5 pl-2 text-sm aria-expanded:bg-bubble"
       >
         {account && chat ? (
