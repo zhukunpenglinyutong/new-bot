@@ -208,6 +208,8 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 依赖只朝一个方向：`shared/` 不依赖任何目录，`harness/` 和 `src/` 只依赖 `shared/`，`electron/` 依赖 `harness/` 和 `shared/`。代码规范、术语表和交付要求见 [AGENTS.md](AGENTS.md)。
 
+独立手机 App 仍在规划中。接手开发请看[手机端实施与交接](docs/mobile.md)，其中说明了现有浏览器设备页、多台电脑之间的数据隔离和各端独立更新的方式。
+
 ## 反馈
 
 - 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/new-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。

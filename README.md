@@ -208,6 +208,8 @@ To release, set `version` in `package.json` and push it, then open Release in th
 
 Dependencies point one way: `shared/` depends on nothing, `harness/` and `src/` depend only on `shared/`, and `electron/` depends on `harness/` and `shared/`. Code conventions, the glossary and the definition of done are in [AGENTS.md](AGENTS.md) (in Chinese).
 
+The standalone mobile app is in planning. The [mobile implementation and handover guide](docs/mobile.md) (in Chinese) covers the existing browser client, data isolation across computers, and independent releases.
+
 ## Feedback
 
 - For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/new-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
