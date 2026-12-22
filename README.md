@@ -93,6 +93,7 @@ The main bot is the chief of staff. Give it a job and it splits the work among t
 - Type `@` in the message box to pick a bot from a menu. It is sent as `@name` and the bots recognize it by name. Bots mentioned in a reply show as avatar plus name; click one to open it.
 - Press `↑` in an empty message box to recall this bot's previous user messages, and `↓` to move forward, back to the empty box. A repeated message comes back once, and multiline history switches only at the start or end of the text. Only text is recalled, ready to edit and send; old attachments and quotes are not restored.
 - Messages you send while a bot is replying are queued. When the turn ends, the bot reads them together and replies once.
+- Ask a bot to show a local image by giving it the path. Library images appear in replies automatically. Click one to enlarge it. For files outside the library, click **Choose a local image** on the desktop and select the file. This temporary preview stays on your computer and doesn’t send the image to the model or save it in the library. Supported formats include PNG, JPEG, GIF and WebP.
 - Hover a message and click Reply to quote it. Press and hold a message to select several, then delete them, copy them or turn them into a share image.
 - The black pill at the top of the chat is the island. It shows the bot and its level, switches to the task while one runs, and changes shape briefly when a task ends, another bot replies, a bot levels up or learns a new flow.
 

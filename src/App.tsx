@@ -278,6 +278,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bubbleColor={accent}
                     sendKey={preferences.sendKey}
                     attachmentUrl={bridge.attachmentUrl}
+                    onPickChatImage={bridge.pickChatImage}
                     onOpenFile={openLibraryFile}
                     onSend={(text, files, quoteSeq) => {
                       const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)

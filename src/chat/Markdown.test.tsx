@@ -65,15 +65,44 @@ it('bolds a phrase that ends in Chinese punctuation and runs straight into more 
   expect(screen.getByText('「没找到」', { selector: 'strong' })).toBeInTheDocument()
 })
 
-it('shows an image from a file:// URL through the library, by its decoded path', () => {
-  renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
-  expect(screen.getByRole('img', { name: '海报' })).toHaveAttribute('src', `attachment:${LIBRARY_IMAGE}`)
+it.each([
+  [LIBRARY_IMAGE_URL, LIBRARY_IMAGE],
+  ['海报/初稿%20%231.PNG', '海报/初稿 #1.PNG'],
+  ['</Users/me/海报 1.webp>', '/Users/me/海报 1.webp'],
+  ['file:///E:/生图专用/图%201.jpg', 'E:/生图专用/图 1.jpg'],
+  ['<E:\\图片\\_草稿\\图 1.jpeg>', 'E:/图片/_草稿/图 1.jpeg'],
+  ['E:/project/海报.gif', 'E:/project/海报.gif'],
+])('loads %s through the attachment service using the decoded local path', (target, path) => {
+  renderReply(`![海报](${target})`)
+  expect(screen.getByRole('img', { name: '海报' })).toHaveAttribute('src', `attachment:${path}`)
 })
 
-it('shows only the description of a remote image', () => {
-  renderReply('![海报](https://example.com/a.png)')
+it.each([
+  'https://example.com/a.png',
+  '//example.com/a.png',
+  'file://host/share/a.png',
+  '%5C%5Chost%5Cshare%5Ca.png',
+  'data:image/png;base64,AAAA',
+  'javascript:alert(1)',
+  'a%00.png',
+  'a%FF.png',
+  'file:///library/report.pdf',
+  'file:///library/%2e%2e/secret.png',
+  'E:\\library\\..\\secret.png',
+  'image.svg',
+])('leaves %s as the description without loading it or offering a preview', (target) => {
+  renderReply(`![海报](${target})`)
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
   expect(screen.getByText('海报')).toBeInTheDocument()
+})
+
+it('removes the broken preview and keeps the description when an image is unavailable on a device', () => {
+  renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
+  fireEvent.error(screen.getByRole('img'))
+  expect(screen.getByText(/海报/)).toBeVisible()
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('img')).toBeNull()
 })
 
 it('opens the file a file:// link points to', () => {
@@ -144,6 +173,13 @@ it('opens a library image at full size when clicked', () => {
   renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
   fireEvent.click(screen.getByRole('button', { name: '查看 海报' }))
   expect(screen.getByRole('dialog', { name: '海报' })).toBeInTheDocument()
+})
+
+it('previews a linked local image without opening the enclosing file link', async () => {
+  const openFile = renderReply('[![海报](图片/海报.png)](说明.md)')
+  fireEvent.click(screen.getByRole('button', { name: '查看 海报' }))
+  expect(openFile).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.getByRole('dialog', { name: '海报' })).toBeVisible())
 })
 
 it("opens a skill named in a reply, the chat's own unless the link says whose", () => {

@@ -14,6 +14,9 @@ export function createWorkspace(root: string, previousLibrary?: string) {
   function resolve(rel: string): string {
     // A Windows file URL's decoded pathname starts with /C:/.
     const abs = currentPath(process.platform === 'win32' && /^\/[a-z]:\//i.test(rel) ? rel.slice(1) : rel)
+    // Even a metadata lookup can contact a network drive referenced by a reply.
+    if (isOutside(path.relative(realRoot, abs)) && isOutside(path.relative(root, abs)))
+      throw new Error(strings().harness.library.outside(rel))
     let probe = abs
     // lstat, not exists: a dangling symlink counts as present, so realpath below fails instead of writing through it
     while (!fs.lstatSync(probe, { throwIfNoEntry: false })) {
@@ -35,7 +38,7 @@ export function createWorkspace(root: string, previousLibrary?: string) {
     const file = path.resolve(realRoot, input)
     if (!previousLibrary || !path.isAbsolute(input)) return file
     const relative = path.relative(previousLibrary, file)
-    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return file
+    if (isOutside(relative)) return file
     return path.join(realRoot, relative)
   }
 
@@ -52,9 +55,8 @@ export function createWorkspace(root: string, previousLibrary?: string) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, content)
     const relative = path.relative(realRoot, file)
-    const isOutside = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
     // paths recorded in the library go to the model, the panel and links: separators stay `/` on every platform
-    return isOutside ? file : relative.split(path.sep).join('/')
+    return isOutside(relative) ? file : relative.split(path.sep).join('/')
   }
 
   return {
@@ -92,3 +94,7 @@ export function createWorkspace(root: string, previousLibrary?: string) {
 }
 
 export type Workspace = ReturnType<typeof createWorkspace>
+
+function isOutside(relative: string) {
+  return relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)
+}

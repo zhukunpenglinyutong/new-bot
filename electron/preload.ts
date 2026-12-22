@@ -10,6 +10,7 @@ const bridge: AppBridge = {
     ipcRenderer.invoke('app:send', botId, text, attachments, quoteSeq, miniAppId),
   // the scheme main.ts serves from the library (ATTACHMENT_SCHEME)
   attachmentUrl: (path) => `new-bot-attachment://library/${path.split('/').map(encodeURIComponent).join('/')}`,
+  pickChatImage: (path) => ipcRenderer.invoke('app:pickChatImage', path),
   // the scheme main.ts serves mini apps' pages from (MINI_APP_SCHEME); dataAt only makes a new URL once the data changes
   miniAppUrl: (botId, miniAppId, version, dataAt) =>
     `new-bot-app://page/${encodeURIComponent(botId)}/${encodeURIComponent(miniAppId)}/${version}?data=${dataAt ?? 0}`,
