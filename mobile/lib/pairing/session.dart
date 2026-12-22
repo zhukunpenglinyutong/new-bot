@@ -18,12 +18,20 @@ typedef SharedThread = ({
 });
 typedef Session = ({
   String grant,
+  String? recipient,
   Set<String> permissions,
   Map<String, SharedThread> threads,
 });
 
 const _invalid = FormatException('Invalid session');
-const _permissions = {'read', 'send', 'stopReply', 'stopTask', 'decide'};
+const _permissions = {
+  'read',
+  'send',
+  'stopReply',
+  'stopTask',
+  'decide',
+  'handoff',
+};
 const _statuses = {
   'waiting',
   'running',
@@ -34,6 +42,11 @@ const _statuses = {
 };
 
 Session decodeSession(Map<String, dynamic> data, Iterable<String> bots) {
+  final modern = data['protocol'] == 3;
+  if (modern != data.containsKey('recipient')) throw _invalid;
+  final recipient = data['recipient'] == null
+      ? null
+      : _text(data['recipient'], 512);
   final grant = _text(data['grant'], 100);
   if (!RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
@@ -48,6 +61,7 @@ Session decodeSession(Map<String, dynamic> data, Iterable<String> bots) {
       throw _invalid;
     }
   }
+  if (permissions.contains('handoff') && data['protocol'] != 3) throw _invalid;
   if (permissions.isNotEmpty && !permissions.contains('read')) throw _invalid;
   final threads = <String, SharedThread>{};
   for (final item in _list(data['threads'], 8)) {
@@ -86,7 +100,12 @@ Session decodeSession(Map<String, dynamic> data, Iterable<String> bots) {
   if (permissions.contains('read') && threads.length != bots.length) {
     throw _invalid;
   }
-  return (grant: grant, permissions: permissions, threads: threads);
+  return (
+    grant: grant,
+    recipient: recipient,
+    permissions: permissions,
+    threads: threads,
+  );
 }
 
 Progress progress(Object? value) {

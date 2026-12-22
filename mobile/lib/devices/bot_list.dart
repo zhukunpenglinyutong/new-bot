@@ -1,3 +1,4 @@
+import 'package:new_bot_mobile/handoff/handoffs.dart';
 import 'package:new_bot_mobile/runtime/phone_scope.dart';
 import 'package:new_bot_mobile/runtime/phone_settings.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -17,11 +18,13 @@ class BotList extends StatefulWidget {
     this.computers = const [],
     this.action,
     this.links = const [],
+    this.handoffs,
   });
 
   final List<Device> computers;
   final Widget? action;
   final List<ComputerLink> links;
+  final Handoffs? handoffs;
 
   @override
   State<BotList> createState() => _BotListState();
@@ -70,6 +73,7 @@ class _BotListState extends State<BotList> {
     final route = _ChatRoute(
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       builder: (context) => ChatPage(
+        handoffs: widget.handoffs,
         devices: devices,
         device: device,
         bot: bot,

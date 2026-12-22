@@ -107,6 +107,7 @@ function Approval({ request, bots, answer }: Props) {
   const words = strings().devices.mobile
   const [permissions, setPermissions] = useState<Permissions>([])
   const choices: Permissions = ['read', 'send', 'stopReply', 'stopTask', 'decide']
+  if (request.canHandoff) choices.push('handoff')
   const [code, setCode] = useState('')
   const [botIds, setBotIds] = useState<string[]>([])
   return (
@@ -131,12 +132,18 @@ function Approval({ request, bots, answer }: Props) {
       </div>
       {request.canChoose && (
         <div className="mb-3 grid gap-1 text-sm">
+          <p className="break-all text-soft">
+            <bdi>{request.recipient ?? words.noModel}</bdi>
+          </p>
           {choices.map((choice) => (
             <label key={choice} className="flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={permissions.includes(choice)}
-                disabled={choice !== 'read' && !permissions.includes('read')}
+                disabled={
+                  (choice !== 'read' && !permissions.includes('read')) ||
+                  ((choice === 'send' || choice === 'handoff') && !request.recipient)
+                }
                 onChange={(event) =>
                   setPermissions(
                     event.target.checked

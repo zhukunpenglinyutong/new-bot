@@ -17,6 +17,8 @@ export const devices: Strings['devices'] = {
     send: 'Send text to the main model',
     stopReply: 'Stop replies',
     stopTask: 'Stop tasks',
+    noModel: 'Select a main model before enabling messages or tasks. Pair again after changing providers.',
+    handoff: 'Accept text-only tasks from this phone',
     decide: 'Handle questions (answers also require send access)',
     approve: 'Allow selected actions',
     request: 'wants to see bot names',

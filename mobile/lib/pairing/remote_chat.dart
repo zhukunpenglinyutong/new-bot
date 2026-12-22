@@ -31,6 +31,7 @@ class _RemoteChatState extends State<RemoteChat> {
   Message? quote;
   bool failed = false;
   bool can(String permission) =>
+      (permission != 'send' || link.session?.recipient != null) &&
       link.session?.permissions.contains(permission) == true;
 
   Future<void> _perform(Future<void> Function() operation) async {
@@ -206,6 +207,14 @@ class _RemoteChatState extends State<RemoteChat> {
                         child: Text(strings.cancel),
                       ),
                     ],
+                  ),
+                if (link.session?.recipient case final String address
+                    when can('send'))
+                  Text(
+                    address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Font.preview,
                   ),
                 if (data != null && can('send'))
                   Row(

@@ -14,6 +14,7 @@ Snapshot update(String grant, String text, [int sequence = 0]) => Snapshot(
   {'chief': 'Main'},
   (
     grant: grant,
+    recipient: 'example.org',
     permissions: {'read', 'send'},
     threads: <String, SharedThread>{
       'chief': (
@@ -44,6 +45,7 @@ void main() {
         {'chief': 'Main'},
         (
           grant: 'one',
+          recipient: null,
           permissions: {'read', 'stopTask'},
           threads: {
             'chief': (

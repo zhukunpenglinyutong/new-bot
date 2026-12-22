@@ -26,9 +26,14 @@ function home() {
   folders.push(folder)
   return folder
 }
-function desktop(directory = home(), listenPort = port) {
+function desktop(
+  directory = home(),
+  listenPort = port,
+  recipient = () => ({ label: 'example.org', id: 'a'.repeat(64) }),
+) {
   const access = createMobileAccess({
     home: directory,
+    recipient,
     host: () => host,
     port: listenPort,
     session: {
@@ -209,6 +214,10 @@ onMac('requires explicit scopes and a current bot for every action and never upg
   expect(await post('/action', { kind: 'stopTask', botId: 'chief', taskId: 'task' }, grant.token)).toMatchObject({
     error: 'denied',
   })
+  expect(await post('/action', { ...request, kind: 'handoff' }, grant.token)).toMatchObject({ error: 'denied' })
+  expect(
+    await post('/action', { kind: 'lookup', operation: request.operation, botId: 'chief' }, grant.token),
+  ).toMatchObject({ error: 'denied' })
   expect(await post('/action', request, grant.token)).toMatchObject({ kind: 'accepted' })
   expect(await post('/bots', read, grant.token)).toEqual({
     kind: 'bots',
@@ -234,4 +243,27 @@ onMac('isolates two live computers with identical bot names across disconnect an
   left.revoke(left.view().phones[0].id)
   expect(await post('/bots', read, first)).toMatchObject({ error: 'revoked' })
   expect(await list(second)).toMatchObject({ bots: [bot] })
+})
+
+onMac('negotiates handoff separately and keeps protocol two clients compatible', async () => {
+  let id = 'a'.repeat(64)
+  const access = desktop(home(), port, () => ({ label: 'example.org', id }))
+  const invite = await start(access)
+  const latest = { ...read, versions: [3, 2, 1] }
+  const pending = post('/pair', { ...latest, invite, code, phone: 'Test' })
+  await vi.waitFor(() => expect(access.view().pending?.canHandoff).toBe(true))
+  access.answer(access.view().pending?.id, { code, botIds: ['chief'], permissions: ['read', 'handoff'] })
+  const grant = MobileFrame.parse(await pending)
+  if (grant.kind !== 'grant') throw new Error('Missing grant')
+  expect(await post('/bots', { ...read, versions: [2, 1] }, grant.token)).toMatchObject({
+    protocol: 2,
+    permissions: ['read'],
+  })
+  expect(await post('/bots', latest, grant.token)).toMatchObject({ protocol: 3, permissions: ['read', 'handoff'] })
+  const request = { kind: 'handoff', botId: 'chief', operation: '0123456789abcdef0123456789abcdef', text: 'Hello' }
+  expect(await post('/action', request, grant.token)).toMatchObject({ kind: 'accepted' })
+  id = 'b'.repeat(64)
+  expect(await post('/action', request, grant.token)).toMatchObject({ error: 'denied' })
+  expect(await post('/bots', latest, grant.token)).toMatchObject({ recipient: null })
+  expect(await post('/action', { ...request, kind: 'send' }, grant.token)).toMatchObject({ error: 'denied' })
 })

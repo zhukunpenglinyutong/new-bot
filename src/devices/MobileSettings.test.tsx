@@ -11,7 +11,7 @@ it('requires a code and a deliberate per-bot choice on the computer', async () =
     read: async () => ({
       isOn: true,
       invitation: null,
-      pending: { id: 'request', phone: 'Phone', canChoose: true },
+      pending: { id: 'request', phone: 'Phone', canChoose: true, canHandoff: true, recipient: 'example.org' },
       phones: [],
       bots: [
         { id: 'chief', name: 'Main' },
@@ -31,10 +31,14 @@ it('requires a code and a deliberate per-bot choice on the computer', async () =
   expect(allow).toBeDisabled()
   await user.click(screen.getByRole('checkbox', { name: 'Main' }))
   const send = screen.getByRole('checkbox', { name: '发送文字给电脑主模型' })
+  const handoff = screen.getByRole('checkbox', { name: '接受手机委托的纯文字任务' })
+  expect(handoff).toBeDisabled()
   expect(send).toBeDisabled()
   const read = screen.getByRole('checkbox', { name: '查看近期对话、任务与问题' })
   await user.click(read)
   await user.click(send)
+  expect(handoff).not.toBeChecked()
+  await user.click(handoff)
   await user.click(read)
   expect(send).not.toBeChecked()
   await user.click(allow)

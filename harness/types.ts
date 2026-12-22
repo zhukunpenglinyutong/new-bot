@@ -64,6 +64,8 @@ export const HarnessState = z.object({
 export type HarnessState = z.infer<typeof HarnessState>
 
 export const Task = z.object({
+  mobileGrant: z.uuid().optional(),
+  mobileRecipient: z.string().optional(),
   id: z.string(),
   botId: z.string(),
   requestedBy: z.string(),

@@ -14,6 +14,8 @@ export const devices = {
     send: '发送文字给电脑主模型',
     stopReply: '停止回复',
     stopTask: '停止任务',
+    noModel: '发送与委托需先选主模型。切换收件方后请重新配对。',
+    handoff: '接受手机委托的纯文字任务',
     decide: '处理问题（回答还需发送权限）',
     approve: '允许所选操作',
     request: '请求查看 Bot 名称',

@@ -1,5 +1,7 @@
+import type { Submission } from '../shared/mobileSession'
+import { guardedTools, type ActiveTask } from './guardedTools'
 import { setTimeout as delay } from 'node:timers/promises'
-import { experimental_createSteering, type Experimental_Steering, type ToolSet } from 'ai'
+import { experimental_createSteering, type Experimental_Steering } from 'ai'
 import { canControlTask, type HarnessEvent, isUnfinished, type TaskResult, type TaskView } from '../shared/bridge'
 import { type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { strings } from '../shared/strings'
@@ -14,7 +16,7 @@ import { type Mcp, serversOf } from './mcp'
 import { miniAppTools } from './miniApps'
 import { isUnchangedReport } from './routineReports'
 import { taskSystem } from './prompt'
-import { ProcessStopError, STOP_TIMEOUT_MS } from './processTree'
+import { STOP_TIMEOUT_MS } from './processTree'
 import { cliChange, partChange } from './taskProcess'
 import { createTaskRecorder } from './taskRecorder'
 import { type ModelChoices, type ModelObject, type RunModel, runModel } from './runModel'
@@ -33,16 +35,10 @@ type Conclusion = Pick<TaskResult, 'text' | 'isClipped' | 'isUnchanged'>
 export const RECENT_TASKS = 20
 const TIMED_OUT = 'timed-out'
 
-interface ActiveTask {
-  controller: AbortController
-  steering: Experimental_Steering
-  processes: Set<Promise<unknown>>
-  unconfirmed: Promise<void>[]
-}
-
 interface TaskRunnerOptions {
   store: Store
   workspace: Workspace
+  recipient?: () => string | undefined
   getModel: () => ModelObject | null // the main model
   models: ModelChoices
   searchConfig: () => SearchConfig | null
@@ -80,15 +76,27 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     if (result) store.append(task.requestedBy, result)
   }
 
-  function start({ brief, ...fields }: NewTask): Task {
+  function start({ brief, ...fields }: NewTask, mobile?: { grant: string; request: Submission }): Task {
     if (isClosing) throw new Error(strings().harness.tasks.quitting)
     const status = running.size < limits().runningTasks ? 'running' : 'waiting'
     const bot = store.get().bots[fields.botId]
     const flow = bot?.flows.find((candidate) => candidate.id === fields.flowId)
-    const model = fields.model ?? flow?.model ?? bot?.taskModel
-    const task: Task = { ...fields, model, id: newId('t'), status, statusText: '', createdAt: Date.now() }
-    store.saveTask(task)
-    store.append(task.id, { kind: 'from-bot', from: task.requestedBy, text: brief })
+    const model = mobile ? undefined : (fields.model ?? flow?.model ?? bot?.taskModel)
+    const task: Task = {
+      ...fields,
+      ...(mobile && { mobileGrant: mobile.grant, mobileRecipient: options.recipient?.() }),
+      model,
+      id: newId('t'),
+      status,
+      statusText: '',
+      createdAt: Date.now(),
+    }
+    function save() {
+      store.saveTask(task)
+      store.append(task.id, { kind: 'from-bot', from: task.requestedBy, text: brief })
+    }
+    if (mobile) store.mobile.accept(mobile.grant, mobile.request, task.id, save)
+    else save()
     publish(task.botId)
     if (status === 'running') launch(task)
     else waiting = [...waiting, task.id]
@@ -169,7 +177,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
 
   async function work(task: Task, active: ActiveTask, deadline: number) {
     const { signal } = active.controller
-    const main = getModel()
+    const main = task.mobileGrant && task.mobileRecipient !== options.recipient?.() ? null : getModel()
     const run = main && runModel(main, task.model, options.models)
     try {
       if (!run) throw new NoKeyError()
@@ -233,6 +241,34 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const state = store.get()
     const bot = state.bots[task.botId]
     if (!bot) throw new Error(strings().harness.unknownBot(task.botId))
+    const [first] = store.range(task.id, 1, 1)
+    const brief = first?.kind === 'from-bot' ? first.text : ''
+    if (task.mobileGrant) {
+      const turn = await runTurn({
+        store,
+        botId: task.botId,
+        transcriptId: task.id,
+        runId: task.id,
+        model,
+        system: '只处理用户确认的文字任务，直接返回文字结果。不能调用工具或执行其他操作。',
+        messages: [{ role: 'user', content: brief }],
+        tools: {},
+        steering,
+        maxSteps: 1,
+        silenceSeconds: current.modelSilenceSeconds,
+        abortSignal,
+        onPart: (part) => {
+          if (part.type === 'steering-message') store.deliverAmendment(task.id, Number(part.id))
+          recorder.record(task.id, partChange(part))
+        },
+        onEntry: (entry) => {
+          if (entry.kind === 'bot') recorder.record(task.id, { kind: 'say', text: entry.text, isAgent: false })
+        },
+        trace: { title: task.title, inputs: [brief], compaction: null },
+        onTrace: (trace) => emit({ kind: 'trace', botId: task.botId, trace }),
+      })
+      return { ...turn, hasToolError: false }
+    }
     const mcp = await options.mcp.toolbox(serversOf(bot, options.mcp.configured()))
     const onStatus = (statusText: string) => {
       const current = store.task(task.id)
@@ -242,8 +278,6 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     }
     const codingAgents = await options.codingAgents.found()
     const cliToolRules = await options.cliTools.rules()
-    const [first] = store.range(task.id, 1, 1)
-    const brief = first?.kind === 'from-bot' ? first.text : ''
     const from =
       task.source.kind === 'routine'
         ? `例行任务「${task.title}」到点了`
@@ -334,7 +368,10 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     if (task?.status !== 'running') return
     const result = saveResult(task, status, conclusion, run)
     publish(task.botId)
-    if (result) deliver(task.requestedBy, result)
+    if (!result) return
+    if (!task.mobileGrant) return deliver(task.requestedBy, result)
+    const entry = store.append(task.requestedBy, result)
+    emit({ kind: 'entry', botId: task.requestedBy, entry })
   }
 
   function saveResult(
@@ -417,39 +454,6 @@ export function createTaskRunner(options: TaskRunnerOptions) {
 
 function steer(steering: Experimental_Steering, text: string, index: number) {
   void steering.steer(`用户更新了任务要求（第 ${index + 1} 次）：\n${text}`, { id: String(index) })
-}
-
-function guardedTools(
-  active: ActiveTask,
-  tools: ToolSet,
-  commandStopFailed: (toolCallId: string) => void,
-  canRun: () => boolean,
-): ToolSet {
-  function guard(name: string, tool: ToolSet[string]): ToolSet[string] {
-    const execute = tool.execute
-    if (!execute) return tool
-    return {
-      ...tool,
-      execute(input, options) {
-        if (!canRun()) throw new Error(strings().harness.tasks.changed)
-        const result = execute(input, options)
-        if ((name === 'run_command' || name === 'run_coding_agent') && result instanceof Promise) {
-          const tracked = result.catch((error: unknown) => {
-            if (error instanceof ProcessStopError) {
-              active.unconfirmed.push(error.exited)
-              if (name === 'run_command') commandStopFailed(options.toolCallId)
-              active.controller.abort(error)
-            }
-            throw error
-          })
-          active.processes.add(tracked)
-          return tracked.finally(() => active.processes.delete(tracked))
-        }
-        return result
-      },
-    }
-  }
-  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, guard(name, tool)]))
 }
 
 export type TaskRunner = ReturnType<typeof createTaskRunner>

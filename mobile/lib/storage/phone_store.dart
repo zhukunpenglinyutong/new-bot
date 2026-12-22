@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'dart:convert';
+
+import 'package:new_bot_mobile/pairing/session.dart';
+
 import 'package:new_bot_mobile/devices/device.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -16,20 +20,21 @@ typedef Profile = ({
 final class PhoneStore {
   PhoneStore._(this._database);
   final Database _database;
+  late final handoffs = HandoffStore(_database);
 
   factory PhoneStore.open(String path) {
     final database = sqlite3.open(path);
     final store = PhoneStore._(database);
     try {
       final version = database.userVersion;
-      if (version > 3) throw NewerDatabase();
+      if (version > 4) throw NewerDatabase();
       if (version == 0 &&
           database
               .select("SELECT name FROM sqlite_master WHERE type='table'")
               .isNotEmpty) {
         throw const FormatException('Unrecognized database');
       }
-      if (version < 3) {
+      if (version < 4) {
         if (version > 0) {
           final target = File('$path.v$version');
           final backup = File(
@@ -56,11 +61,14 @@ final class PhoneStore {
           """);
             if (store.bots.isEmpty) throw const FormatException('Missing bots');
           }
-          database.execute("""
+          if (version < 3) {
+            database.execute("""
             CREATE TABLE remote(identity TEXT,bot TEXT,body TEXT NOT NULL,operation TEXT,request TEXT,PRIMARY KEY(identity,bot));
             CREATE TABLE labels(pin TEXT PRIMARY KEY,name TEXT NOT NULL);
           """);
-          database.userVersion = 3;
+          }
+          store.handoffs.create();
+          database.userVersion = 4;
         });
       }
       database.execute('PRAGMA foreign_keys=ON');
@@ -210,4 +218,115 @@ final class PhoneStore {
   }
 
   void close() => _database.close();
+}
+
+typedef Target = ({String pin, String grant, String bot, String label});
+
+typedef Handoff = ({
+  String operation,
+  String origin,
+  Target target,
+  String text,
+  Progress? task,
+  bool requestedStop,
+});
+
+bool isPending(Handoff item) =>
+    item.task == null ||
+    item.task?.status == 'running' ||
+    item.task?.status == 'waiting';
+
+final class HandoffStore {
+  HandoffStore(this._database);
+  final Database _database;
+
+  void create() => _database.execute('''
+    CREATE TABLE handoffs(
+      operation TEXT PRIMARY KEY, origin TEXT NOT NULL REFERENCES bots(id),
+      pin TEXT NOT NULL, grantId TEXT NOT NULL, bot TEXT NOT NULL, label TEXT NOT NULL,
+      body TEXT NOT NULL, progress TEXT, requestedStop INTEGER NOT NULL DEFAULT 0,
+      pending INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX outstanding ON handoffs(pending);
+    CREATE INDEX by_origin ON handoffs(origin);
+  ''');
+
+  bool insert(String operation, String origin, Target target, String text) {
+    _database.execute(
+      '''
+      INSERT INTO handoffs(operation,origin,pin,grantId,bot,label,body)
+      VALUES(?,?,?,?,?,?,?) ON CONFLICT(operation) DO NOTHING
+    ''',
+      [
+        operation,
+        origin,
+        target.pin,
+        target.grant,
+        target.bot,
+        target.label,
+        text,
+      ],
+    );
+    return _database.updatedRows == 1;
+  }
+
+  void stopping(String operation) => _database.execute(
+    'UPDATE handoffs SET requestedStop=1 WHERE operation=? AND pending=1',
+    [operation],
+  );
+
+  void save(String operation, Progress task) {
+    final data = jsonEncode({
+      'id': task.id,
+      'title': task.title,
+      'status': task.status,
+      'step': task.step,
+      'stopping': task.stopping,
+      'result': task.result,
+    });
+    _database.execute(
+      'UPDATE handoffs SET progress=?,pending=? WHERE operation=? AND pending=1 AND progress IS NOT ?',
+      [
+        data,
+        task.status == 'running' || task.status == 'waiting' ? 1 : 0,
+        operation,
+        data,
+      ],
+    );
+  }
+
+  List<Handoff> pending() => _database
+      .select('SELECT * FROM handoffs WHERE pending=1')
+      .map(_read)
+      .toList();
+  List<Handoff> forBot(String origin) => _database
+      .select('SELECT * FROM handoffs WHERE origin=? ORDER BY rowid DESC', [
+        origin,
+      ])
+      .map(_read)
+      .toList();
+
+  Handoff _read(Row row) {
+    if (row case {
+      'operation': String operation,
+      'origin': String origin,
+      'pin': String pin,
+      'grantId': String grant,
+      'bot': String bot,
+      'label': String label,
+      'body': String text,
+      'progress': final saved,
+      'requestedStop': int stop,
+    }) {
+      return (
+        operation: operation,
+        origin: origin,
+        target: (pin: pin, grant: grant, bot: bot, label: label),
+        text: text,
+        task: saved is String ? progress(jsonDecode(saved)) : null,
+        requestedStop: stop == 1,
+      );
+    }
+    throw const FormatException('Invalid handoff');
+  }
 }

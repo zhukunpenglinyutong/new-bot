@@ -1,3 +1,4 @@
+import type { Task } from './types'
 import type { Entry, HarnessEvent, Quote } from '../shared/bridge'
 import type { MobileAction, SharedThread } from '../shared/mobileSession'
 import type { Limits } from '../shared/limits'
@@ -23,6 +24,18 @@ interface Options {
 export function createMobileSession({ store, emit, getModel, tasks, limits, busy, running, schedule }: Options) {
   const replies = new Map<string, { runId: string; stop: AbortController; text: string }>()
   const rejected = () => new Error(strings().devices.mobile.mismatch)
+  function progressOf(task: Task) {
+    const process = store.process(task.id)
+    const closing = task.status === 'done' ? store.lastEntry(task.id) : undefined
+    return {
+      id: task.id,
+      title: excerpt(task.title),
+      status: task.status,
+      stopping: task.isStopRequested === true,
+      step: process ? process.dropped + process.steps.length : 0,
+      result: closing?.kind === 'bot' ? excerpt(closing.text) : null,
+    }
+  }
   function thread(id: string): SharedThread {
     const reply = replies.get(id) ?? running(id)
     const last = store.lastEntry(id)?.seq ?? 0
@@ -53,18 +66,8 @@ export function createMobileSession({ store, emit, getModel, tasks, limits, busy
     const progress = store
       .tasksOf(id, 6)
       .filter((task) => task.requestedBy === id)
-      .map((task) => {
-        const process = store.process(task.id)
-        const closing = task.status === 'done' ? store.lastEntry(task.id) : undefined
-        return {
-          id: task.id,
-          title: excerpt(task.title),
-          status: task.status,
-          stopping: task.isStopRequested === true,
-          step: process ? process.dropped + process.steps.length : 0,
-          result: closing?.kind === 'bot' ? excerpt(closing.text) : null,
-        }
-      })
+      .filter((task) => !task.mobileGrant)
+      .map(progressOf)
     return {
       id,
       messages,
@@ -81,14 +84,39 @@ export function createMobileSession({ store, emit, getModel, tasks, limits, busy
   function act(grant: string, request: MobileAction) {
     const { botId } = request
     if (!store.get().roster.includes(botId)) throw rejected()
+    if (request.kind === 'lookup') {
+      const receipt = store.mobile.lookup(grant, request.operation)
+      const task = receipt && store.task(receipt.ref)
+      const matches = task && task.mobileGrant === grant && task.botId === botId && task.requestedBy === botId
+      return { kind: 'receipt', operation: request.operation, task: matches ? progressOf(task) : null } as const
+    }
     if ('operation' in request) {
       const saved = store.mobile.find(grant, request)
       if (saved) return accepted(saved)
     }
     switch (request.kind) {
+      case 'handoff': {
+        if (!request.text.trim()) throw rejected()
+        const task = tasks.start(
+          {
+            botId,
+            requestedBy: botId,
+            source: { kind: 'chat' },
+            title: request.text
+              .trim()
+              .split('\n')[0]
+              .slice(0, 60)
+              .replace(/[\uD800-\uDBFF]$/, ''),
+            brief: request.text,
+          },
+          { grant, request },
+        )
+        return accepted(task.id)
+      }
       case 'stopTask': {
         const task = store.task(request.taskId)
-        if (task?.botId !== botId || task.requestedBy !== botId) throw rejected()
+        if (task?.botId !== botId || task.requestedBy !== botId || (task.mobileGrant && task.mobileGrant !== grant))
+          throw rejected()
         tasks.stop(task.id)
         return accepted(task.id)
       }

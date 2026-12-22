@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { app, type BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
@@ -121,7 +122,17 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     onOpen: (botId) => emit({ kind: 'open-bot', botId }),
   })
   const skills = createSkills({ dir: path.join(dataDir, SKILLS_DIR), store, emit })
+  function mobileRecipient() {
+    const { chat, accounts } = modelServices.view()
+    const account = accounts.find((item) => item.id === chat?.accountId)
+    if (!account || !chat) return null
+    const address = URL.parse(account.baseURL)
+    if (!address) return null
+    const data = [chat.accountId, chat.model, account.protocol, account.baseURL]
+    return { id: createHash('sha256').update(JSON.stringify(data)).digest('hex'), label: address.origin }
+  }
   const harness = createHarness({
+    recipient: () => mobileRecipient()?.id,
     store,
     workspace,
     getModel: modelServices.model,
@@ -326,7 +337,7 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     installUpdate: updates.installUpdate,
   } satisfies Partial<Record<keyof AppBridge, Handler>>
 
-  return { handlers, harness, workspace, limits: limits.get }
+  return { handlers, harness, workspace, limits: limits.get, mobileRecipient }
 }
 
 function messageOf({ attachmentsPerMessage, attachmentMegabytes }: Limits) {

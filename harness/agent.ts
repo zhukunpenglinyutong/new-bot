@@ -49,6 +49,7 @@ const QUOTE_CHARS = 200 // of a quoted message: enough to tell which one it is; 
 interface HarnessOptions {
   store: Store
   workspace: Workspace
+  recipient?: () => string | undefined
   getModel: () => ModelObject | null // the main model; null = none chosen yet
   models: ModelChoices
   searchConfig: () => SearchConfig | null

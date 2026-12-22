@@ -3945,6 +3945,75 @@ describe('phone sessions', () => {
     store.close()
   })
 
+  const submission = { ...request, kind: 'handoff' } as const
+  const lookup = { kind: 'lookup', botId: 'chief', operation: request.operation } as const
+  it('persists a single handoff, returns the same receipt after updates and keeps the result on the original grant', async () => {
+    const model = new MockLanguageModelV4({ doStream: async () => step('One conclusion') })
+    const { store, harness } = setup(model)
+    store.append('chief', { kind: 'user', text: 'Unrelated history' })
+    const submit = () => harness.mobile.act(phone, submission)
+    const first = submit()
+    if (first.kind !== 'accepted') throw new Error('Expected a receipt')
+    expect(submit()).toEqual(first)
+    expect(() => harness.mobile.act(phone, { ...submission, text: 'Another' })).toThrow()
+    await vi.waitFor(() => expect(store.task(first.ref)?.status).toBe('done'))
+    expect(submit()).toEqual(first)
+    expect(harness.mobile.act(phone, lookup)).toMatchObject({
+      kind: 'receipt',
+      operation: request.operation,
+      task: { id: first.ref, status: 'done', result: 'One conclusion' },
+    })
+    expect(harness.mobile.act('36ad3f7b-2a22-40be-980d-f65680235348', lookup)).toMatchObject({ task: null })
+    expect(harness.mobile.act(phone, { ...lookup, botId: 'secretary' })).toMatchObject({ task: null })
+    expect(store.tasksOf('chief', 10)).toHaveLength(1)
+    expect(store.history('chief').filter((entry) => entry.kind === 'task-result')).toHaveLength(1)
+    expect(model.doStreamCalls).toHaveLength(1)
+    expect(model.doStreamCalls[0].tools ?? []).toHaveLength(0)
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain('Unrelated history')
+    expect(store.range(first.ref, 1, 1)[0]).toMatchObject({ kind: 'from-bot', text: request.text })
+    store.close()
+  })
+
+  it('rolls back the task and its receipt together when the initial entry fails', () => {
+    const { store, harness } = setup(null)
+    const append = vi.spyOn(store, 'append').mockImplementationOnce(() => {
+      throw new Error('write failed')
+    })
+    expect(() => harness.mobile.act(phone, submission)).toThrow('write failed')
+    append.mockRestore()
+    expect(store.tasksOf('chief', 1)).toHaveLength(0)
+    expect(harness.mobile.act(phone, lookup)).toMatchObject({ task: null })
+    store.close()
+  })
+
+  it('recovers a queued handoff after a restart without running or reporting twice', () => {
+    const first = setup(null, () => ({ runningTasks: 0 }))
+    const saved = first.harness.mobile.act(phone, submission)
+    expect(first.store.tasksOf('chief', 1)[0]?.status).toBe('waiting')
+    first.store.close()
+    for (const attempt of [1, 2]) {
+      const { store, harness } = setup(null)
+      expect(harness.mobile.act(phone, submission), String(attempt)).toEqual(saved)
+      expect(harness.mobile.act(phone, lookup)).toMatchObject({ task: { status: 'interrupted' } })
+      expect(store.tasksOf('chief', 10)).toHaveLength(1)
+      expect(store.history('chief').filter((entry) => entry.kind === 'task-result')).toHaveLength(1)
+      store.close()
+    }
+  })
+  it('reports a stopped handoff without starting it again', async () => {
+    const model = new MockLanguageModelV4({ doStream: async ({ abortSignal }) => stalled(abortSignal) })
+    const { store, harness } = setup(model)
+    const response = harness.mobile.act(phone, submission)
+    if (response.kind !== 'accepted') throw new Error('Missing task')
+    await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(1))
+    harness.mobile.act(phone, { kind: 'stopTask', botId: 'chief', taskId: response.ref })
+    await vi.waitFor(() => expect(harness.mobile.act(phone, lookup)).toMatchObject({ task: { status: 'stopped' } }))
+    expect(harness.mobile.act(phone, submission)).toEqual(response)
+    expect(store.tasksOf('chief', 10)).toHaveLength(1)
+    await new Promise((resolve) => setImmediate(resolve))
+    store.close()
+  })
+
   it('checks the target task owner and the current question before applying a remote action', () => {
     const { store, harness } = setup(null)
     const question = store.append('chief', {

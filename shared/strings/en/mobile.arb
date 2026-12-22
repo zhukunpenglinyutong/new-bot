@@ -85,7 +85,7 @@
   "remoteBots": "Shared bots",
   "remoteHelp": "The computer’s main model processes messages and recent chat. Fees may apply. Text only, with no tools.",
   "remoteFailure": "Unconfirmed. Check access, model and network. Retrying the same message reuses its ID.",
-  "remoteRead": "Sending is disabled by the computer.",
+  "remoteRead": "Check permissions and the main model on the computer. Pair again after changes.",
   "remoteWaiting": "Queued",
   "remoteRunning": "Running",
   "remoteDone": "Completed",
@@ -97,5 +97,18 @@
   "ignore": "Ignore",
   "quote": "Quote",
   "progressStep": "Step {count}",
-  "deviceWork": "Tasks {active} · Questions {pending}"
+  "deviceWork": "Tasks {active} · Questions {pending}",
+  "handoff": "Send task to computer",
+  "handoffHelp": "Only the text below will be sent. The computer saves the task and uses its main model. This may contact an external provider and incur fees. Other messages, memories and tools stay out of this task.",
+  "handoffTarget": "Choose a computer and bot",
+  "handoffSend": "Confirm task",
+  "handoffCheck": "Checking for a receipt",
+  "handoffMissing": "No receipt found. Check the original computer first.",
+  "handoffOffline": "The original connection is unavailable. Check the original computer. Pairing again will not resend this task.",
+  "handoffAgain": "Start a new task",
+  "handoffRetry": "Retry with the same ID",
+  "handoffRetryHelp": "Resend the same text to the original computer after checking?",
+  "handoffNew": "This creates another task. The original may still be running.",
+  "handoffStop": "Checking the stop request",
+  "handoffLast": "Cannot refresh now. Last known status below."
 }

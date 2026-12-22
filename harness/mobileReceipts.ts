@@ -5,15 +5,19 @@ import type { MobileAction } from '../shared/mobileSession'
 import { strings } from '../shared/strings'
 
 const Receipt = z.strictObject({ digest: z.string(), ref: z.string() })
-type Request = Extract<MobileAction, { operation: string }>
+type Request = Extract<MobileAction, { operation: string; text: string }>
 
 export function mobileReceipts(db: DatabaseSync, transaction: <Result>(write: () => Result) => Result) {
   const key = (grant: string, operation: string) => 'mobile:' + grant + ':' + operation
   const digest = (request: Request) => createHash('sha256').update(JSON.stringify(request)).digest('hex')
-  function find(grant: string, request: Request) {
-    const raw = db.prepare('select value from kv where key=?').get(key(grant, request.operation))?.value
+  function lookup(grant: string, operation: string) {
+    const raw = db.prepare('select value from kv where key=?').get(key(grant, operation))?.value
     if (raw === undefined) return
-    const receipt = Receipt.parse(JSON.parse(z.string().parse(raw)))
+    return Receipt.parse(JSON.parse(z.string().parse(raw)))
+  }
+  function find(grant: string, request: Request) {
+    const receipt = lookup(grant, request.operation)
+    if (!receipt) return
     if (receipt.digest !== digest(request)) throw new Error(strings().devices.mobile.mismatch)
     return receipt.ref
   }
@@ -26,5 +30,5 @@ export function mobileReceipts(db: DatabaseSync, transaction: <Result>(write: ()
       write()
     })
   }
-  return { find, accept }
+  return { find, accept, lookup }
 }

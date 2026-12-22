@@ -12,6 +12,7 @@ interface Options {
   host: () => string | undefined
   port: number
   bots: () => MobileView['bots']
+  recipient: () => { label: string; id: string } | null
   session: MobileSession
   changed: (view: MobileView) => void
 }
@@ -20,13 +21,15 @@ interface Pending {
   phone: string
   code: string
   canChoose: boolean
+  canHandoff: boolean
+  recipient: ReturnType<Options['recipient']>
   response: ServerResponse
 }
 const INVITE_MS = 120_000
 const REFRESH_MS = 5000
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export function createMobileAccess({ home, host, port, bots, changed, session }: Options) {
+export function createMobileAccess({ home, host, port, bots, changed, session, recipient }: Options) {
   let stored: ReturnType<typeof mobileIdentity> | undefined
   const identity = () => (stored ??= mobileIdentity(home))
   const streams = new Map<string, ServerResponse>()
@@ -43,7 +46,15 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
     return {
       isOn: Boolean(server?.listening),
       invitation: invite ? 'NB1 ' + address + ' ' + pin + ' ' + invite : null,
-      pending: pending ? { id: pending.id, phone: pending.phone, canChoose: pending.canChoose } : null,
+      pending: pending
+        ? {
+            id: pending.id,
+            phone: pending.phone,
+            canChoose: pending.canChoose,
+            canHandoff: pending.canHandoff,
+            recipient: pending.recipient?.label ?? null,
+          }
+        : null,
       phones: identity()
         .phones()
         .map(({ id, phone, botIds }) => ({ id, phone, botIds, isOnline: streams.has(id) })),
@@ -82,7 +93,15 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
     }
     invite = null
     const id = randomUUID()
-    pending = { id, phone: request.phone, code: request.code, canChoose: request.versions.includes(2), response }
+    pending = {
+      id,
+      phone: request.phone,
+      code: request.code,
+      recipient: recipient(),
+      canChoose: request.versions.includes(2),
+      canHandoff: request.versions.includes(3),
+      response,
+    }
     response.setTimeout(INVITE_MS + 1000)
     response.once('close', () => {
       if (pending?.id === id) {
@@ -102,10 +121,14 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
       throw new Error(strings().devices.mobile.expired)
     }
     const approval = MobileApproval.nullable().parse(value)
+    const sends = approval?.permissions?.some((item) => item === 'send' || item === 'handoff')
+    const destination = sends ? pending.recipient : null
     const current = new Set(bots().map((bot) => bot.id))
     if (
       !approval ||
       (approval.permissions?.length && (!pending.canChoose || approval.botIds.length > 8)) ||
+      (approval.permissions?.includes('handoff') && !pending.canHandoff) ||
+      (sends && (!destination || destination.id !== recipient()?.id)) ||
       approval.code !== code ||
       !approval.botIds.every((id) => current.has(id))
     ) {
@@ -122,6 +145,7 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
         phone,
         botIds: approval.botIds,
         ...(approval.permissions?.length ? { permissions: approval.permissions } : {}),
+        ...(destination && { recipient: destination.id }),
         digest: digest(token),
       },
     ])
@@ -152,6 +176,7 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
     if (
       !permissions.includes('read') ||
       !allows(permissions, request) ||
+      ('text' in request && (!phone.recipient || phone.recipient !== recipient()?.id)) ||
       !phone.botIds.includes(request.botId) ||
       !bots().some((bot) => bot.id === request.botId)
     )
@@ -173,7 +198,9 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
       revoke(phone.id)
       return reply(response, { kind: 'removed' })
     }
-    const { id, botIds, permissions = [] } = phone
+    const { id, botIds, recipient: approved } = phone
+    const protocol = versions.includes(3) ? 3 : 2
+    const permissions = (phone.permissions ?? []).filter((item) => protocol === 3 || item !== 'handoff')
     const modern = versions.includes(2)
     streams.get(id)?.end()
     streams.set(id, response)
@@ -184,14 +211,25 @@ export function createMobileAccess({ home, host, port, bots, changed, session }:
       if (streams.get(id) !== response || response.destroyed) return
       const visible = bots().filter((bot) => botIds.includes(bot.id))
       const threads = modern && permissions.includes('read') ? visible.map((bot) => session.thread(bot.id)) : []
-      const text = JSON.stringify([visible, threads])
+      const current = approved ? recipient() : null
+      const target = current && current.id === approved ? current.label : null
+      const text = JSON.stringify([visible, threads, target])
       if (text === last) {
         response.write(': alive\n\n')
         return
       }
       const frame = MobileFrame.safeParse(
         modern
-          ? { kind: 'session', protocol: 2, seq, grant: id, permissions, bots: visible, threads }
+          ? {
+              kind: 'session',
+              protocol,
+              seq,
+              grant: id,
+              permissions,
+              bots: visible,
+              threads,
+              ...(protocol === 3 && { recipient: target }),
+            }
           : { kind: 'bots', seq, protocol: 1, botNames: 1, bots: visible },
       )
       if (!frame.success) {
@@ -282,6 +320,9 @@ function reply(response: ServerResponse, frame: MobileFrame) {
 
 function allows(permissions: Permissions, action: MobileAction) {
   switch (action.kind) {
+    case 'lookup':
+    case 'handoff':
+      return permissions.includes('handoff')
     case 'ignore':
       return permissions.includes('decide')
     case 'answer':

@@ -7,10 +7,12 @@ const Sequence = z.int().positive()
 const Text = z.string().min(1).max(2000)
 const Ref = z.string().min(1).max(100)
 export const Permissions = z
-  .array(z.enum(['read', 'send', 'stopReply', 'stopTask', 'decide']))
+  .array(z.enum(['read', 'send', 'stopReply', 'stopTask', 'decide', 'handoff']))
   .refine((values) => new Set(values).size === values.length && (!values.length || values.includes('read')))
 export type Permissions = z.infer<typeof Permissions>
 export const MobileAction = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('handoff'), botId: BotId, operation: Operation, text: Text }),
+  z.strictObject({ kind: z.literal('lookup'), botId: BotId, operation: Operation }),
   z.strictObject({
     kind: z.literal('send'),
     botId: BotId,
@@ -41,6 +43,8 @@ const Progress = z.strictObject({
   step: z.int().nonnegative(),
   result: Text.nullable(),
 })
+export const Receipt = z.strictObject({ kind: z.literal('receipt'), operation: Operation, task: Progress.nullable() })
+export type Submission = Extract<MobileAction, { kind: 'handoff' }>
 const Question = z.strictObject({ seq: Sequence, at: Sequence, text: Text, answers: z.array(Text).min(1).max(4) })
 export const SharedThread = z.strictObject({
   id: BotId,
@@ -55,5 +59,5 @@ export const SharedThread = z.strictObject({
 export type SharedThread = z.infer<typeof SharedThread>
 export interface MobileSession {
   thread: (botId: string) => SharedThread
-  act: (grant: string, action: MobileAction) => z.infer<typeof Accepted>
+  act: (grant: string, action: MobileAction) => z.infer<typeof Accepted> | z.infer<typeof Receipt>
 }

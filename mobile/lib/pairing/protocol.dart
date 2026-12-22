@@ -3,7 +3,7 @@ import 'package:new_bot_mobile/pairing/session.dart';
 import 'dart:convert';
 
 const request = {
-  'versions': [2, 1],
+  'versions': [3, 2, 1],
   'capability': 'botNames',
 };
 const _invalid = FormatException('Invalid mobile protocol');
@@ -85,6 +85,12 @@ class Grant extends Frame {
 
 class Removed extends Frame {}
 
+class Receipt extends Frame {
+  Receipt(this.operation, this.task);
+  final String operation;
+  final Progress? task;
+}
+
 class Accepted extends Frame {
   Accepted(this.ref);
   final String ref;
@@ -133,19 +139,22 @@ Frame parseFrame(Object? input) {
         if (known.name == error) return Failure(known);
       }
       throw _invalid;
+    case {'kind': 'receipt', 'operation': String operation, 'task': final task}
+        when input.length == 3 && RegExp(r'^[a-f0-9]{32}$').hasMatch(operation):
+      return Receipt(operation, task == null ? null : progress(task));
     case {'kind': 'accepted', 'ref': String ref}
         when input.length == 2 && ref.isNotEmpty && ref.length <= 100:
       return Accepted(ref);
     case {
           'kind': 'session',
-          'protocol': 2,
+          'protocol': 2 || 3,
           'seq': int sequence,
           'bots': List<Object?> rows,
           'grant': String _,
           'permissions': List<Object?> _,
           'threads': List<Object?> _,
         }
-        when input.length == 7:
+        when input.length == (input['protocol'] == 3 ? 8 : 7):
       final snapshot = parseFrame({
         'kind': 'bots',
         'protocol': 1,

@@ -1,6 +1,50 @@
 [
   {
     "valid": true,
+    "frame": {
+      "kind": "session",
+      "protocol": 3,
+      "recipient": "example.org",
+      "grant": "5a263cba-9702-436e-9841-f1f501c67916",
+      "permissions": ["read", "handoff"],
+      "bots": [],
+      "threads": [],
+      "seq": 0
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "recipient": "example.org",
+      "grant": "5a263cba-9702-436e-9841-f1f501c67916",
+      "permissions": ["read", "handoff"],
+      "bots": [],
+      "threads": [],
+      "seq": 0
+    }
+  },
+  { "valid": true, "frame": { "kind": "receipt", "operation": "0123456789abcdef0123456789abcdef", "task": null } },
+  {
+    "valid": true,
+    "frame": {
+      "kind": "receipt",
+      "operation": "0123456789abcdef0123456789abcdef",
+      "task": { "id": "task", "title": "Write", "status": "done", "stopping": false, "step": 1, "result": "Ready" }
+    }
+  },
+  { "valid": false, "frame": { "kind": "receipt", "operation": "wrong", "task": null } },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "receipt",
+      "operation": "0123456789abcdef0123456789abcdef",
+      "task": { "id": "task", "title": "Write", "status": "unknown", "stopping": false, "step": 0, "result": null }
+    }
+  },
+  {
+    "valid": true,
     "frame": { "kind": "grant", "protocol": 1, "botNames": 1, "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }
   },
   { "valid": true, "frame": { "kind": "removed" } },

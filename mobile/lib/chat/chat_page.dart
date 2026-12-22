@@ -1,3 +1,5 @@
+import 'package:new_bot_mobile/handoff/handoff_page.dart';
+import 'package:new_bot_mobile/handoff/handoffs.dart';
 import 'package:new_bot_mobile/runtime/phone_scope.dart';
 import 'package:new_bot_mobile/runtime/phone_settings.dart';
 import 'package:new_bot_mobile/chat/local_composer.dart';
@@ -16,12 +18,14 @@ class ChatPage extends StatelessWidget {
     required this.device,
     required this.bot,
     required this.action,
+    this.handoffs,
   });
 
   final List<Device> devices;
   final Device device;
   final Bot bot;
   final Widget? action;
+  final Handoffs? handoffs;
 
   @override
   Widget build(BuildContext context) {
@@ -38,11 +42,30 @@ class ChatPage extends StatelessWidget {
               Container(height: 1, color: Palette.line.resolveFrom(context)),
               Expanded(
                 child: ListenableBuilder(
-                  listenable: thread,
-                  builder: (context, child) =>
-                      thread.history.isEmpty && partial.isEmpty
-                      ? _EmptyChat(bot: bot)
-                      : _History(thread: thread, partial: partial),
+                  listenable: Listenable.merge([thread, handoffs]),
+                  builder: (context, child) {
+                    final jobs = device.isLocal
+                        ? handoffs?.forBot(bot.id)
+                        : null;
+                    if (thread.history.isEmpty &&
+                        partial.isEmpty &&
+                        (jobs == null || jobs.isEmpty)) {
+                      return _EmptyChat(bot: bot);
+                    }
+                    return _History(
+                      thread: thread,
+                      partial: partial,
+                      cards: [
+                        if (handoffs case final service? when jobs != null)
+                          for (final item in jobs)
+                            HandoffCard(
+                              key: ValueKey(item.operation),
+                              service: service,
+                              item: item,
+                            ),
+                      ],
+                    );
+                  },
                 ),
               ),
               ConstrainedBox(
@@ -137,6 +160,30 @@ class ChatPage extends StatelessWidget {
               ),
             ),
           ),
+          if (handoffs case final service? when local != null)
+            ListenableBuilder(
+              listenable: service,
+              builder: (context, child) => service.targets.isEmpty
+                  ? const SizedBox.shrink()
+                  : CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        final chat = device.thread(bot);
+                        openHandoff(
+                          context,
+                          service,
+                          bot.id,
+                          chat.draft.isEmpty
+                              ? chat.history.lastOrNull?.text ?? ''
+                              : chat.draft,
+                        );
+                      },
+                      child: Icon(
+                        CupertinoIcons.desktopcomputer,
+                        semanticLabel: strings.handoff,
+                      ),
+                    ),
+            ),
           if (local != null)
             CupertinoButton(
               padding: EdgeInsets.zero,
@@ -190,7 +237,12 @@ class _EmptyChat extends StatelessWidget {
 }
 
 class _History extends StatefulWidget {
-  const _History({required this.thread, required this.partial});
+  const _History({
+    required this.thread,
+    required this.partial,
+    required this.cards,
+  });
+  final List<Widget> cards;
   final String partial;
   final Thread thread;
 
@@ -225,9 +277,11 @@ class _HistoryState extends State<_History> {
       controller: scroll,
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      itemCount: history.length,
+      itemCount: history.length + widget.cards.length,
       itemBuilder: (context, index) {
-        final message = history[history.length - 1 - index];
+        if (index < widget.cards.length) return widget.cards[index];
+        final message =
+            history[history.length - 1 - index + widget.cards.length];
         return Align(
           key: ValueKey(message.id),
           alignment: message.isUser

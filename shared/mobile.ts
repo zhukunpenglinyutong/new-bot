@@ -1,4 +1,4 @@
-import { Accepted, Permissions, SharedThread } from './mobileSession'
+import { Accepted, Receipt, Permissions, SharedThread } from './mobileSession'
 import { z } from 'zod'
 import { BotId, BOT_NAME_MAX } from './bot'
 
@@ -32,17 +32,21 @@ export const MobilePair = MobileRequest.extend({
 const ProtocolOne = { protocol: z.literal(1), botNames: z.literal(1) }
 export const MobileFrame = z.discriminatedUnion('kind', [
   Accepted,
+  Receipt,
   z
     .strictObject({
       kind: z.literal('session'),
-      protocol: z.literal(2),
+      protocol: z.literal([2, 3]),
       seq: z.int().nonnegative(),
       grant: z.uuid(),
+      recipient: z.string().min(1).max(512).nullable().optional(),
       permissions: Permissions,
       bots: z.array(PublicBot).max(256),
       threads: z.array(SharedThread).max(8),
     })
-    .refine(({ bots, threads, permissions }) => {
+    .refine(({ bots, threads, permissions, protocol, recipient }) => {
+      if ((protocol === 3) !== (recipient !== undefined)) return false
+      if (protocol === 2 && permissions.includes('handoff')) return false
       const ids = new Set(bots.map((bot) => bot.id))
       if (ids.size !== bots.length) return false
       if (!permissions.includes('read')) return !threads.length
@@ -81,12 +85,16 @@ export const MobileGrant = z.strictObject({
   phone: PhoneName,
   botIds: BotIds,
   permissions: Permissions.optional(),
+  recipient: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
 })
 export interface MobileView {
   isOn: boolean
   invitation: string | null
-  pending: { id: string; phone: string; canChoose?: boolean } | null
+  pending: { id: string; phone: string; canChoose?: boolean; canHandoff?: boolean; recipient?: string | null } | null
   phones: { id: string; phone: string; botIds: string[]; isOnline: boolean }[]
   bots: PublicBot[]
 }

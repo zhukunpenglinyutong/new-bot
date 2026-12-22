@@ -83,7 +83,7 @@
   "remoteBots": "已授权的 Bot",
   "remoteHelp": "发送后，电脑主模型会处理文字和近期对话，可能产生费用。只发送文字，不调用工具。",
   "remoteFailure": "操作未确认。核对授权、模型和网络后重试，同一条文字仍用原编号。",
-  "remoteRead": "电脑尚未授权发送消息。",
+  "remoteRead": "当前不可发送。请核对电脑授权和主模型，变更后需重新配对。",
   "remoteWaiting": "排队中",
   "remoteRunning": "执行中",
   "remoteDone": "完成",
@@ -95,5 +95,18 @@
   "ignore": "忽略",
   "quote": "引用",
   "progressStep": "第 {count} 步",
-  "deviceWork": "{active} 项任务 · {pending} 个问题"
+  "deviceWork": "{active} 项任务 · {pending} 个问题",
+  "handoff": "交给电脑做",
+  "handoffHelp": "只发送下方文字。电脑会保存任务，用主模型处理，可能发往外部服务并产生费用。不提供本机记忆、其他消息或工具。",
+  "handoffTarget": "选择一台电脑和一个 Bot",
+  "handoffSend": "确认委托",
+  "handoffCheck": "正在确认是否收到",
+  "handoffMissing": "未查到收据，请先在原电脑核对。",
+  "handoffOffline": "原连接不可用。请先在原电脑核对，重新配对不会重发。",
+  "handoffAgain": "重新做",
+  "handoffRetry": "用原编号重试",
+  "handoffRetryHelp": "核对后仍要向原电脑重发相同的文字吗？",
+  "handoffNew": "将新建另一项任务，原任务可能仍在执行。",
+  "handoffStop": "正在核对停止请求",
+  "handoffLast": "暂时无法更新，以下为上次状态。"
 }

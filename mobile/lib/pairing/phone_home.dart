@@ -1,3 +1,5 @@
+import 'package:new_bot_mobile/handoff/handoffs.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -14,6 +16,7 @@ class PhoneHome extends StatefulWidget {
 }
 
 class _PhoneHomeState extends State<PhoneHome> {
+  Handoffs? handoffs;
   final links = <ComputerLink>[];
   late final AppLifecycleListener lifecycle;
   @override
@@ -47,11 +50,13 @@ class _PhoneHomeState extends State<PhoneHome> {
       links.add(link);
       unawaited(link.restore());
     }
+    if (store != null) handoffs = Handoffs(store.handoffs, links);
   }
 
   @override
   void dispose() {
     lifecycle.dispose();
+    handoffs?.dispose();
     for (final link in links) {
       link.dispose();
     }
@@ -64,6 +69,7 @@ class _PhoneHomeState extends State<PhoneHome> {
     builder: (context, child) => BotList(
       computers: [for (final link in links) ?link.computer],
       links: links,
+      handoffs: handoffs,
     ),
   );
 }
