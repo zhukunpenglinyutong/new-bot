@@ -2,6 +2,17 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.2': {
+      title: 'More model APIs and file previews',
+      others: [
+        'With official URLs, new OpenAI accounts default to Responses and new Anthropic accounts default to Messages. Existing accounts keep using Chat Completions',
+        'Choose Test connection in a model account, pick a model and confirm to send one test message. Your provider may charge for it. The test leaves out your chat history and keeps your main model unchanged',
+        'When you edit the custom endpoint your main model uses, the app asks before clearing your selection if the model is missing from the new list. You can then choose a new main model',
+        'If a provider reports an incorrect API path or protocol for a model you picked for a chat or task, the app prompts you to check your settings and no longer switches to the main model',
+        'The Web search menu now has distinct icons for DeepSeek built-in search, Tavily and turning search off',
+        'File links in chat now recognize Windows paths. When you switch files in the library, a save that finishes on the previous file no longer clears your current draft',
+      ],
+    },
     '1.0.1': {
       title: 'Bot settings, archives and Tavily',
       others: [
@@ -116,6 +127,21 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    modelSearch: {
+      title: 'Search for a main model',
+      text: 'Open Settings → Model services → Main model and search by model or provider across all connected accounts. Filter by account on the left. Use ↑ and ↓ to move through the results and press Enter to select.',
+      alt: 'Searching for flash shows six results from DeepSeek and Gemini, with deepseek-flash selected',
+    },
+    modelProtocols: {
+      title: 'Use Responses or Messages',
+      text: 'Under Model services → Add account → Custom endpoint, choose Chat Completions, Responses or Messages. Paste the full request URL to select the matching protocol automatically. If the provider doesn’t list its models, you can enter a model ID manually.',
+      alt: 'The custom endpoint menu shows all three protocols and their request paths, with Responses selected',
+    },
+    chatFiles: {
+      title: 'Open files and images in chat',
+      text: 'On desktop, click a library file link in a reply or task result to open it, or right-click to copy its path. Click an image thumbnail to see it full size. For images outside the library, click “Choose a local image” and select the file. The preview stays on this computer. The image won’t be sent to the bot or saved to the library.',
+      alt: 'A bot reply shows a thumbnail of the desk illustration and a menu with Open file and Copy path for bot-desk.md',
+    },
     botCustomization: {
       title: 'Custom prompts and models',
       text: 'Right-click a bot in the desktop sidebar and choose Customize. Try “When comparing options, recommend one first, then explain why.” Your prompt applies only to chat, starting with the next reply. You can also pick separate models for chat and background tasks or switch either back to the main model.',
