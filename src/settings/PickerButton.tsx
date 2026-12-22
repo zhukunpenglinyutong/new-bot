@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Icon } from '../ui/Icon'
 import { MenuButton } from '../ui/MenuButton'
 
-interface Props extends Pick<ComponentProps<typeof MenuButton>, 'menuLabel' | 'items' | 'onOpen'> {
+interface Props extends Pick<ComponentProps<typeof MenuButton>, 'menuLabel' | 'items'> {
   children: ReactNode // the value it is set to
 }
 

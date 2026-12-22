@@ -2,8 +2,7 @@ import type { Bot } from '../../shared/bot'
 import type { SidebarState } from '../../shared/sidebar'
 import { strings } from '../../shared/strings'
 import { inSidebarOrder } from '../sidebarView'
-import { isItem, type MenuEntry } from '../ui/ContextMenu'
-import type { IconName } from '../ui/Icon'
+import { isItem, type MenuEntry, type MenuItem } from '../ui/ContextMenu'
 
 interface BotCandidate {
   kind: 'bot'
@@ -14,7 +13,7 @@ interface BotCandidate {
 interface ActionCandidate {
   kind: 'action'
   label: string
-  icon?: IconName
+  icon?: MenuItem['icon']
   detail?: string // which of its submenu's items it is
   onSelect?: () => void
 }

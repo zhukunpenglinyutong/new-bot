@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
@@ -184,42 +184,94 @@ it('restores the Tavily key with its endpoint only until the user cancels', asyn
   expect(screen.getByLabelText('API Key')).toHaveValue('')
 })
 
-it('switches the main model to another model of the account from its menu and says it is saved', async () => {
+it('switches the main model to another model of the account and says it is saved', async () => {
   const { bridge, user } = renderPage()
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  await user.click(await screen.findByRole('menuitemcheckbox', { name: 'deepseek-pro' }))
+  await user.click(await screen.findByRole('option', { name: 'deepseek-pro' }))
   expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: 'deepseek', model: 'deepseek-pro' })
   expect(await screen.findByText('已保存')).toBeInTheDocument()
 })
 
-it('puts the models of each account in its own submenu once there are several accounts', async () => {
-  const { user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
-  await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  await user.hover(await screen.findByRole('menuitem', { name: /OpenAI/ }))
-  expect(await screen.findByRole('menuitemcheckbox', { name: 'gpt-5' })).toBeInTheDocument()
-})
-
-it('opens the menu at once, while an account that does not answer is still loading its models', async () => {
-  const { bridge, user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
-  bridge.listModels.mockImplementation((accountId: string) =>
-    accountId === 'openai' ? new Promise<string[]>(() => {}) : Promise.resolve(['deepseek-flash']),
+it('searches across accounts by service and model with mixed case and spaces', async () => {
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
+  bridge.listModels.mockImplementation(async (id) =>
+    id === 'openai' ? ['gpt-5', 'gpt-4.1'] : ['deepseek-flash', 'gpt-5'],
   )
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  expect(screen.getByRole('menuitem', { name: '添加其他服务商…' })).toBeInTheDocument()
-  await user.hover(screen.getByRole('menuitem', { name: /OpenAI/ }))
-  expect(await screen.findByRole('menuitem', { name: '正在读取模型…' })).toHaveAttribute('aria-disabled', 'true')
-  await user.hover(screen.getByRole('menuitem', { name: /DeepSeek/ }))
-  expect(await screen.findByRole('menuitemcheckbox', { name: 'deepseek-flash' })).toBeInTheDocument()
+  const search = screen.getByRole('combobox', { name: '搜索模型或服务商' })
+  expect(search).toHaveFocus()
+  await user.type(search, ' GPT-5  openai ')
+  expect(screen.getByRole('option')).toHaveAccessibleName('gpt-5')
+  expect(screen.getByRole('option')).toHaveAccessibleDescription('OpenAI')
+  await user.keyboard('{Enter}')
+  expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: 'openai', model: 'gpt-5' })
+})
+
+it('keeps the query while filtering two identical model names by account', async () => {
+  const { bridge, user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
+  bridge.listModels.mockResolvedValue(['deepseek-flash', 'deepseek-pro'])
+  await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
+  const search = screen.getByRole('combobox')
+  await user.type(search, 'flash')
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleDescription('DeepSeek')
+  expect(screen.getByRole('option', { selected: false })).toHaveAccessibleDescription('OpenAI')
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }))
+  expect(search).toHaveValue('flash')
+  expect(screen.getByRole('option')).toHaveAccessibleDescription('OpenAI')
+  await user.click(screen.getByRole('button', { name: '全部模型' }))
+  await user.click(screen.getByRole('option', { name: 'deepseek-flash', selected: false }))
+  expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: 'openai', model: 'deepseek-flash' })
+})
+
+it('clears a search without matches before Escape closes the picker and restores focus', async () => {
+  const { user, bridge } = renderPage()
+  const trigger = screen.getByRole('button', { name: /deepseek-flash/ })
+  await user.click(trigger)
+  const search = screen.getByRole('combobox')
+  await user.type(search, 'missing{Enter}')
+  expect(screen.getByText('没有匹配的模型')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(search).toHaveValue('')
+  expect(screen.getByRole('option', { selected: true })).toHaveAccessibleName('deepseek-flash')
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(bridge.setChatModel).not.toHaveBeenCalled()
+})
+
+it('lets the input method handle Enter and Escape before committing a keyboard selection', async () => {
+  const { bridge, user } = renderPage()
+  await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
+  const search = screen.getByRole('combobox')
+  await user.type(search, 'deep{ArrowDown}')
+  fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+  fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+  expect(bridge.setChatModel).not.toHaveBeenCalled()
+  expect(search).toHaveValue('deep')
+  await user.keyboard('{Enter}')
+  expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: 'deepseek', model: 'deepseek-pro' })
+})
+
+it('shows ready accounts immediately and applies the current query to late results', async () => {
+  const { bridge, user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
+  const pending = Promise.withResolvers<string[]>()
+  bridge.listModels.mockImplementation(async (id) => (id === 'openai' ? pending.promise : ['deepseek-flash']))
+  await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
+  expect(screen.getByRole('button', { name: '添加其他服务商…' })).toBeInTheDocument()
+  expect(await screen.findByRole('option', { name: 'deepseek-flash' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }))
+  expect(screen.getByText(/正在读取模型/)).toBeInTheDocument()
+  await user.type(screen.getByRole('combobox'), '5')
+  await act(async () => pending.resolve(['gpt-4', 'gpt-5']))
+  expect(screen.getByRole('option')).toHaveAccessibleName('gpt-5')
 })
 
 it('says why an account could not list its models instead of an empty menu', async () => {
   const { bridge, user } = renderPage()
   bridge.listModels.mockRejectedValue(new Error("Error invoking remote method 'app:listModels': Error: API Key 无效"))
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  expect(await screen.findByRole('menuitem', { name: '读不到模型：API Key 无效' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  )
+  expect(await screen.findByText(/读不到模型：API Key 无效/)).toBeInTheDocument()
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
 
 it('says a bot switches models by being asked in its chat, as the page has no switch per bot', () => {
@@ -235,7 +287,7 @@ it('says why a pick could not be saved, even when the call fails before it is se
     throw new Error('bridge.setChatModel is not a function')
   })
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  await user.click(await screen.findByRole('menuitemcheckbox', { name: 'deepseek-pro' }))
+  await user.click(await screen.findByRole('option', { name: 'deepseek-pro' }))
   expect(await screen.findByText('bridge.setChatModel is not a function')).toBeInTheDocument()
 })
 
@@ -307,8 +359,8 @@ it('connects Tavily with just a key and shows it as the new provider without cha
   expect(await screen.findByRole('button', { name: 'Tavily' })).toBeInTheDocument()
   expect(screen.getByText('在用：主模型')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  expect(await screen.findByRole('menuitemcheckbox', { name: 'deepseek-pro' })).toBeInTheDocument()
-  expect(screen.queryByRole('menuitem', { name: 'Tavily' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('option', { name: 'deepseek-pro' })).toBeInTheDocument()
+  expect(within(screen.getByRole('listbox')).queryByText('Tavily')).not.toBeInTheDocument()
 })
 
 it('switches to an already connected Tavily without asking again for a key', async () => {
@@ -463,7 +515,7 @@ it('connects a service on this machine with the key it was set up with', async (
 it('asks for a model to be picked when the account connected for chat names none to start on', async () => {
   const { user } = renderPage()
   await user.click(screen.getByRole('button', { name: /deepseek-flash/ }))
-  await user.click(await screen.findByRole('menuitem', { name: '添加其他服务商…' }))
+  await user.click(await screen.findByRole('button', { name: '添加其他服务商…' }))
   await user.click(await screen.findByRole('button', { name: /^OpenAI/ }))
   await user.type(screen.getByLabelText('API Key'), 'sk-open5678{enter}')
   expect(await screen.findByText('已连接，点右边选一个模型')).toBeInTheDocument()
@@ -549,4 +601,40 @@ it('keeps the main model unset when Tavily is the only connected service', () =>
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tavily' })).toBeInTheDocument()
   expect(screen.getByText('还没选模型，Bot 回不了话')).toBeInTheDocument()
+})
+
+it('closes on a second click of the trigger without refetching the models', async () => {
+  const { user, bridge } = renderPage()
+  const trigger = screen.getByRole('button', { name: 'deepseek-flash' })
+  await user.click(trigger)
+  expect(screen.getByRole('combobox')).toHaveFocus()
+  await user.click(trigger)
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  expect(bridge.listModels).toHaveBeenCalledTimes(1)
+})
+
+it('keeps a late response from the previous opening out of the new list', async () => {
+  const { user, bridge } = renderPage()
+  const pending = Promise.withResolvers<string[]>()
+  bridge.listModels.mockReturnValueOnce(pending.promise)
+  const trigger = screen.getByRole('button', { name: 'deepseek-flash' })
+  await user.click(trigger)
+  await user.keyboard('{Escape}')
+  await user.click(trigger)
+  await screen.findByRole('option', { name: 'deepseek-pro' })
+  await act(async () => pending.resolve(['stale']))
+  expect(screen.queryByRole('option', { name: 'stale' })).not.toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'deepseek-pro' })).toBeInTheDocument()
+})
+
+it('keeps the highlighted search result when an earlier account responds late', async () => {
+  const { user, bridge } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, OPENAI] })
+  const pending = Promise.withResolvers<string[]>()
+  bridge.listModels.mockImplementation(async (id) => (id === 'deepseek' ? pending.promise : ['shared-model']))
+  await user.click(screen.getByRole('button', { name: 'deepseek-flash' }))
+  await user.type(screen.getByRole('combobox'), 'shared')
+  expect(screen.getByRole('option')).toHaveAccessibleDescription('OpenAI')
+  await act(async () => pending.resolve(['shared-model']))
+  await user.keyboard('{Enter}')
+  expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: 'openai', model: 'shared-model' })
 })

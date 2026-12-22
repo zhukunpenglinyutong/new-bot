@@ -145,7 +145,6 @@ export const bot: Strings['bot'] = {
     chatHint: 'Applies from the next chat turn.',
     tasksHint: 'Applies to new tasks. Tasks already running keep their model.',
     search: 'Search accounts or models',
-    noMatches: 'No matching models',
     switchHint:
       'To switch models, just tell it, like “use Kimi for the checks” or “chat with me on local qwen from now on”',
     followsMain: 'Follows the main model',

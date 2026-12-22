@@ -1,4 +1,5 @@
 import { APP_NAME } from '../../appIdentity'
+import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
 export const models: Strings['models'] = {
@@ -87,6 +88,15 @@ export const models: Strings['models'] = {
     customHint: 'Relays, company intranets and self-hosted services',
   },
   menu: {
+    search: 'Search models or providers',
+    clear: 'Clear search',
+    all: 'All models',
+    providers: 'Providers',
+    results: (count) => plural(count, 'result'),
+    showOthers: (count) => `Show ${plural(count, 'result')} from other providers`,
+    move: 'Move',
+    select: 'Select',
+    noMatches: 'No matching models',
     noAccounts: 'No accounts yet',
     accountChanged: 'This account changed. Choose a model again.',
     loading: 'Loading models…',

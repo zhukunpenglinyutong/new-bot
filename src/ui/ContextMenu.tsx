@@ -1,4 +1,12 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { motion, useIsPresent } from 'motion/react'
 import { Icon, type IconName } from './Icon'
@@ -9,7 +17,7 @@ import { COPIED_LABEL, useCopy } from './useCopy'
 
 export interface MenuItem {
   label: string
-  icon?: IconName // a list of plain choices, such as model names, goes without
+  icon?: IconName | ReactElement
   onSelect?: () => void
   copy?: string // copied instead of onSelect; the item says 已复制 before the menu closes
   disabled?: boolean
@@ -27,6 +35,10 @@ interface MenuNote {
 export type MenuEntry = MenuItem | MenuNote | 'separator'
 
 export const isItem = (entry: MenuEntry): entry is MenuItem => entry !== 'separator' && !('note' in entry)
+
+export function MenuIcon({ icon }: Pick<MenuItem, 'icon'>) {
+  return typeof icon === 'string' ? <Icon name={icon} /> : icon
+}
 
 const EDGE = 8
 const COPIED_LINGER_MS = 700
@@ -106,11 +118,7 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
     const result = copiedAt(i)
     return result ? COPIED_LABEL[result] : item.label
   }
-  const iconOf = (item: MenuItem, i: number) => (copiedAt(i) === 'done' ? 'check' : item.icon)
-  const iconAt = (item: MenuItem, i: number) => {
-    const name = iconOf(item, i)
-    return name && <Icon name={name} />
-  }
+  const iconOf = (item: MenuItem, i: number): MenuItem['icon'] => (copiedAt(i) === 'done' ? 'check' : item.icon)
 
   const itemProps = (item: MenuItem, i: number) => ({
     ref: (el: HTMLButtonElement | null) => {
@@ -158,7 +166,7 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
                 {...itemProps(tile, i)}
                 className="flex h-[58px] flex-col items-center justify-center gap-0.5 rounded-md bg-bubble text-xs text-soft outline-none aria-checked:bg-accent/12 aria-checked:text-accent aria-disabled:opacity-35 data-[copied=done]:text-accent data-[copied=failed]:text-danger"
               >
-                {iconAt(tile, i)}
+                <MenuIcon icon={iconOf(tile, i)} />
                 {labelOf(tile, i)}
               </button>
             ))}
@@ -185,7 +193,7 @@ function MenuPanel({ items, label, at, onCloseAll, onBack, header, tiles = [] }:
             >
               {iconOf(item, tiles.length + index) && (
                 <span className="text-soft group-data-danger:text-danger group-data-[copied=done]:text-accent group-data-[copied=failed]:text-danger">
-                  {iconAt(item, tiles.length + index)}
+                  <MenuIcon icon={iconOf(item, tiles.length + index)} />
                 </span>
               )}
               <span className="flex-1">{labelOf(item, tiles.length + index)}</span>

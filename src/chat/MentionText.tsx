@@ -1,6 +1,6 @@
 import type { Bot } from '../../shared/bot'
 import { highlightTokensFor } from '../../shared/chatSearch'
-import { HighlightText } from './HighlightText'
+import { HighlightText } from '../ui/HighlightText'
 import { MentionChip } from './MentionChip'
 import { mentionSegments } from './mentionSegments'
 

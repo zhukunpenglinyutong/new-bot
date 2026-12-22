@@ -170,6 +170,19 @@ body {
   display: none;
 }
 
+[data-model-scroll] {
+  scrollbar-width: auto;
+}
+[data-model-scroll]::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+}
+[data-model-scroll]::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-muted) 55%, transparent) padding-box;
+}
+
 /* hover reaction for bot avatars: quick hop with squash & stretch */
 @keyframes avatar-hop {
   0% {

@@ -8,16 +8,20 @@ import { type Provider, providerOf } from './modelProvider'
  * coding agent is told by its name the same way: Claude Code, Codex, Gemini CLI.
  */
 export function ModelLogo({ model, size = 32 }: { model: string; size?: number }) {
-  const provider = providerOf(model)
   return (
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
       className="grid shrink-0 place-items-center rounded-full bg-bubble text-ink"
     >
-      {provider ? <Mark brand={provider} size={size / 2} /> : <Icon name="cube" size={size / 2} />}
+      <ModelMark model={model} size={size / 2} />
     </span>
   )
+}
+
+export function ModelMark({ model, size }: { model: string; size: number }) {
+  const provider = providerOf(model)
+  return provider ? <Mark brand={provider} size={size} /> : <Icon name="cube" size={size} />
 }
 
 /** The mark of the service an account is on, in a round badge; one without a mark of its own shows the first character of its name. */

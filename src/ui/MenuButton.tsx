@@ -7,11 +7,10 @@ const MENU_GAP_PX = 4
 interface Props extends Omit<ComponentProps<'button'>, 'onClick'> {
   menuLabel: string
   items: MenuEntry[] // what the open menu lists; it follows them as they change
-  onOpen?: () => void // starts reading what the menu lists, which then fills in as each part arrives
 }
 
 /** A button that opens a menu just under itself. */
-export function MenuButton({ menuLabel, items, onOpen, ...button }: Props) {
+export function MenuButton({ menuLabel, items, ...button }: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; aboveY: number } | null>(null)
   return (
     <>
@@ -22,7 +21,6 @@ export function MenuButton({ menuLabel, items, onOpen, ...button }: Props) {
         {...button}
         onClick={(event) => {
           const { left, top, bottom } = event.currentTarget.getBoundingClientRect()
-          onOpen?.()
           setMenu({ x: left, y: bottom + MENU_GAP_PX, aboveY: top - MENU_GAP_PX })
         }}
       />

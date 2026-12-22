@@ -138,7 +138,6 @@ export const bot = {
     chatHint: '从下一轮聊天开始使用。',
     tasksHint: '下一个新任务开始使用，正在运行的任务不变。',
     search: '搜索账号或模型',
-    noMatches: '没有匹配的模型',
     switchHint: '想换模型，直接跟它说，比如「巡检改用 Kimi」「以后用本地的 qwen 跟我聊」',
     followsMain: '跟随主模型',
     accountGone: (main: string | null) => (main ? `账号已断开，用主模型 ${main}` : '账号已断开，尚未设置主模型'),
