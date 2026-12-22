@@ -2,7 +2,7 @@
 
 写给每一个改这个仓库的人和 Agent。动手前读完，交付前对照最后一节。
 
-涉及独立手机 App、手机与电脑通信、跨设备任务或多端发版时，先读 [手机端实施与交接](docs/mobile.md)。先看交接表，分清已上线的浏览器设备页和规划中的独立 App。改变设备权限、通信格式或兼容范围时，同次更新对应测试和文档。
+涉及独立手机 App、手机与电脑通信、跨设备任务或多端发版时，先读 [手机端实施与交接](docs/mobile.md)。先看交接表，分清已上线的浏览器设备页和开发中的独立 App。改变设备权限、通信格式或兼容范围时，同次更新对应测试和文档。
 
 ## 启动
 
@@ -155,7 +155,7 @@ src/        渲染进程（React）。只 import shared。
   | font size | 字体大小（`Preferences.fontSize`）。桌面端在「设置 → 通用 → 外观」选小、默认、大或特大，聊天和界面文字一起调整。选择保存在本机，设备端沿用默认字号。 |
   | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
-  | mobile app | 独立手机 App（规划中）：默认使用「这台手机」，也可切换到已配对的电脑。每台设备的 Bot、会话、草稿和授权分开管理 |
+  | mobile app | 独立手机 App（`mobile/`，Flutter + Dart）：默认使用「这台手机」，设备和 Bot 分别管理各自的会话、草稿和未读。M1 只在演示入口提供模拟电脑，真实配对从 M2 开始 |
   | handoff | 「交给电脑做」（规划中）：用户在手机确认交给指定电脑的内容，电脑执行 Task，手机把结果关联回原会话。切换设备本身不发送任何内容 |
   | LAN access | 局域网访问：设置「设备」页的开关，默认关。开着时主进程在 4317 端口开 HTTP 服务（`electron/lanServer.ts`）：给设备页面，转发它的 bridge 调用，用 server-sent events 推 `DEVICE_EVENTS` 里的事件。关掉时所有设备立刻断开，配对保留，再开时自己连回来 |
   | pairing | 配对：没连过的浏览器打开局域网地址时请求进来，它的屏幕上显示 4 位配对码，用户在电脑弹出的确认框（`PairingDialog`）里输入这组码，对上了它才拿到设备 Cookie。码只在发请求的那台设备上，别人同时发来的请求放不进来。同一时间只留最新的一个请求，2 分钟没答复就作废 |

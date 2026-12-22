@@ -1,0 +1,16 @@
+{
+  "label": "Demo",
+  "computerA": "Computer A",
+  "computerB": "Computer B",
+  "simulate": "Simulate a duplicate message on A, then take A offline",
+  "delay": "Delay A",
+  "waiting": "Waiting for A",
+  "reconnect": "Reconnect A",
+  "firstNote": "The personal project sketches are ready. Let’s start with the home page.",
+  "delayed": "Personal project update, version {number} is ready.",
+  "stale": "Message from the old connection",
+  "question": "How is item {number} coming along for the weekly report?",
+  "design": "The new home page is ready for a design review on Friday.",
+  "research": "The interview notes are ready. Testing can start next week.",
+  "development": "Export passed testing. The instructions are in progress."
+}

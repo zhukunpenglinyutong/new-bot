@@ -1,0 +1,23 @@
+{
+  "appName": "New Bot",
+  "phone": "This phone",
+  "local": "Local",
+  "independent": "Local · Works independently",
+  "switchDevice": "Switch device",
+  "online": "Online",
+  "offline": "Offline",
+  "onlineCount": "{count, plural, =1{1 computer online} other{{count} computers online}}",
+  "@onlineCount": {"placeholders": {"count": {"type": "int"}}},
+  "lastSynced": "Last synced at {time} Beijing time",
+  "unread": "{count} unread",
+  "@unread": {"placeholders": {"count": {"type": "int"}}},
+  "bots": "My bots",
+  "chief": "Main bot",
+  "secretary": "Secretary bot",
+  "back": "Back",
+  "draftPreview": "Draft · {text}",
+  "draft": "Draft",
+  "placeholder": "Write a draft for {bot}…",
+  "draftHelp": "Drafts stay until you quit the app. Sending is unavailable.",
+  "hideKeyboard": "Hide keyboard"
+}

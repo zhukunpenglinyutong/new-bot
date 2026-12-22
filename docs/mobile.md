@@ -6,14 +6,14 @@
 
 | 项目 | 当前记录 |
 | --- | --- |
-| 最近核对 | 2026-12-22，开发分支 `codex/mobile-app`，本次核对基线 `c9a49d8`。全部阶段沿用这个分支。基线只供对照，接手时按当前工作区继续 |
-| 仓库现状 | 已还原上一版 M1、M2 原型及配套的桌面接入、配置、测试和截图。本轮只更新本文。`mobile/` 尚未创建，Flutter M1–M6 全部未开始 |
-| 已有功能 | Electron 桌面、网页演示、浏览器设备页及其局域网配对可用。下方[交互图](#产品约定)是设计参考 |
-| 还原验证 | `npm run check` 通过，2,294 项通过、3 项跳过。同一目录、同一依赖下，`dist/` 和 `dist-electron/` 与基线逐文件一致。用隔离数据实际走过桌面首次引导、设备设置、网页演示、WebKit 和 Chromium 手机视口下的拒绝与重试、配对、聊天面板、关闭再开启访问、重连和移除设备 |
-| 验证边界 | 浏览器联调使用本机回环地址和临时端口。此前在仓库外试建过 Flutter 空工程，未验收任何 New Bot Flutter 功能。旧模拟器中的安装、配对记录和旧截图都不能作为新工程证据。未验证新 App 真机、跨网、签名、商店或桌面安装包 |
-| 下一步 | **只做 M1**。在 `mobile/` 从零创建 Flutter + Dart 工程，先在这台 Mac 的 iPhone 模拟器上验收本机界面与三设备隔离。M2 再接真实电脑 |
+| 最近核对 | 2026-12-22（北京时间），沿用 `codex/mobile-app`。本轮从 `d3e827e` 的干净工作区开始，后续按实际工作区继续，所有阶段保留同一开发分支 |
+| 已交付 | **M1 启动与隔离**。独立 [Flutter 工程](../mobile/pubspec.yaml) 以 iPhone 为先。正常入口只有「这台手机」、主 Bot、秘书 Bot 和本次运行的草稿。演示入口另有电脑 A、B。应用不发送消息、不接模型、不监听端口 |
+| 手机验证 | iPhone 17e 模拟器，iOS 27.2。完成[三设备演练](#三设备演练)。格式、分析、单元与 Widget 测试、XCUITest、模拟器构建和未签名 Release 检查见 [M1 验证记录](#m1-验证记录) |
+| 电脑和网页 | Electron、网页演示、Chromium 和 WebKit 的浏览器设备页均走查。两份 Vite 构建共 83 个文件与基线逐字节一致。核对了 macOS arm64 DMG 与 ZIP 的内容。桌面版本、依赖、配对协议和发版配置未改 |
+| 验证边界 | 未连接可用的受信任 iPhone。未验收真机、签名、跨网、商店、Windows 或 Linux 安装包。M1 的模拟电脑只在内存中演练，原浏览器配对仍独立运行 |
+| 下一步 | M2–M6 均未开始。下次进入 M2 时先确认真机条件、身份信任方案、授权范围和两端共用的协议样例，再接一台真实电脑。不要重建现有工程 |
 
-[六阶段计划](#实施顺序) · [新对话与 M1](#第一项任务) · [产品约定](#产品约定) · [工程边界](#代码位置) · [设备与数据](#设备与数据) · [连接与权限](#连接与权限) · [任务交接](#任务交接) · [独立更新](#独立更新) · [验收与交接](#验收与交接)
+[六阶段计划](#实施顺序) · [运行与验证](#运行与验证) · [产品约定](#产品约定) · [工程边界](#代码位置) · [设备与数据](#设备与数据) · [连接与权限](#连接与权限) · [任务交接](#任务交接) · [独立更新](#独立更新) · [验收与交接](#验收与交接)
 
 ## 实施顺序
 
@@ -21,7 +21,7 @@
 
 | 阶段 | 要交付的能力 | 通过条件 | 状态 |
 | --- | --- | --- | --- |
-| M1 · 启动与隔离 | iOS 工程、Bot 列表、聊天草稿、顶部设备菜单。独立演示入口提供两台模拟电脑 | iPhone 模拟器完成[三设备演练](#三设备演练)，正常入口没有测试数据，桌面、网页和构建回归通过 | 未开始 |
+| M1 · 启动与隔离 | iOS 工程、Bot 列表、聊天草稿、顶部设备菜单。独立演示入口提供两台模拟电脑 | iPhone 模拟器完成[三设备演练](#三设备演练)，正常入口没有测试数据，桌面、网页和构建回归通过 | 已通过（模拟器） |
 | M2 · 一台真实电脑 | Mac 与 iPhone 双向确认，扫码及手动配对、身份验证、能力协商、按 Bot 只读列出授权范围、断开与撤权 | 真机配对成功并能重连。错误身份、失效或重用的邀请、被撤销的凭据、越权请求及无共同安全协议都被拒绝。原浏览器路径仍可独立开关 | 未开始 |
 | M3 · 手机独立使用 | SQLite 与迁移、Bot、职责、记忆、历史、草稿、模型配置与授权、流式对话、取消和前台短任务 | 关闭电脑，真机独立完成真实对话。断网可查历史和改草稿，重启可恢复。迁移失败可回退，拒绝或撤回授权后摘要与模型回退也不外发 | 未开始 |
 | M4 · 多台真实电脑 | 分别配对、切换、远程聊天、任务进度、待确认、停止、事件补齐、版本差异提示 | 两台真电脑同时在线。让其中一台掉线、撤权或升级，另一台和本机仍可用。验证操作归属、前台恢复、组网和版本组合 | 未开始 |
@@ -30,68 +30,99 @@
 
 M1–M4 覆盖独立使用和多电脑管理。M5 单独验收，首发范围按实际通过项登记。图片理解、文档总结和搜索按模型与授权逐项接入。跨设备共享记忆、多电脑自动分工、手机长期无人值守和系统推送留待另行设计。
 
-## 第一项任务
+## 运行与验证
 
 ### 给下一次开发对话的开场白
 
-> 请先完整阅读根目录 AGENTS.md 和 docs/mobile.md，核对交接表、分支和工作区。沿用 codex/mobile-app，保留未提交的新版计划和其他已有改动。只做 Flutter M1，在同仓独立的 mobile/ 中从零开始，iPhone 优先。先写设备隔离测试，再实现界面，在 iPhone 模拟器中实际完成三设备演练。保护现有电脑端、网页演示和浏览器手机版，完成根检查、移动检查、构建对照和界面回归，更新交接表，附上启动方法、验证证据、未测项和下一步。不要恢复旧原型，不自动提交、推送或发布。
+> 请先完整阅读根目录 AGENTS.md 和 docs/mobile.md，核对交接表、分支和工作区。沿用 codex/mobile-app，保留 M1 和未提交的改动。下一阶段只做 M2，先核实可用的受信任 iPhone 和 Mac，按文档确认加密连接、配对、权限和版本边界，先写两端测试。保护桌面、浏览器设备页和网页演示，完成回归后按实际结果更新交接表。不要自动提交、推送或发布。
 
-### 从空目录开始
+### 开发环境
 
-1. 先核对分支和文件。如果已有 `mobile/` 或有人继续开发，先读实际实现，不能覆盖、清空或按基线回退。记录 `npm run check`、桌面构建产物清单与大小，保留用于对照的构建副本。根项目缺少依赖时按 [AGENTS.md](../AGENTS.md) 安装。
-2. 核对本机 Flutter、Dart、Xcode 和可用模拟器。只在目录不存在时创建 iOS 工程。所用版本、模拟器机型、系统版本和可复现命令回填本节。真机签名缺失不阻塞模拟器验收。
-3. 明确开发用 Bundle ID，与旧原型和正式包分开。保留 Flutter 工程自己的依赖、锁文件和忽略配置。用现有 Git 管理，清掉模板示例。M1 业务代码不申请摄像头、局域网权限。Flutter 调试服务可能触发本地网络提示，单独核对 Release 配置，避免带入调试用途的权限。
+本次在 macOS 27.0.1 arm64 使用 Flutter 3.50.0 stable（Dart 3.14.0）、Xcode 27.2、Node 24.22.0。工程以 `flutter create --empty --platforms=ios --project-name new_bot_mobile --org com.nengyongbot.dev mobile` 起步。开发 Bundle ID 为 `com.nengyongbot.dev.flutterMobile`，手机独立版本 `0.1.0+1`。目标为 iPhone，最低部署配置 15.0，只在 iOS 27.2 模拟器验收。未保存开发团队或签名材料。
 
-从仓库根目录执行以下基线检查。后面两组是 M1 计划使用的命令，工程创建前还不能直接跑移动测试。
+从根目录核对分支并检查现有应用。电脑端命令不需要 Flutter。
 
 ```sh
 git status --short --branch
 npm run check
 npm run build
 npx vite build -c vite.electron.config.ts
+```
+
+以下在根目录进入 `mobile/`。Xcode 27 使用 DeviceHub，打开后选择并启动 iPhone。用 `flutter devices` 显示的 ID 替换占位符。
+
+```sh
+cd mobile
 flutter --version
 flutter doctor -v
 xcodebuild -version
+open -a DeviceHub
 xcrun simctl list devices available
-```
-
-确认当前分支正确且 `mobile/` 不存在后，在根目录创建工程并选择模拟器。
-
-```sh
-test ! -e mobile && flutter create --empty --platforms=ios --project-name new_bot_mobile mobile
-open -a Simulator
 flutter devices
+simulator_id='替换为模拟器设备ID'
+flutter pub get --enforce-lockfile
+dart tool/localize.dart
 ```
 
-### M1 开发与验证
+首次运行和每次修改 ARB 后都执行本地化生成。中英文源文件在 `shared/strings/{zh,en}/mobile.arb` 和 `mobileDemo.arb`。脚本校验键与占位符，在 `.dart_tool/l10n/` 内按语言汇集，再分别生成 `lib/generated/` 和 `lib/demo/generated/`。生成物不入库，两个入口各自引入所需的语言委托。
 
-1. 先写失败测试。给「这台手机」、电脑 A、电脑 B 各一份主 Bot `chief`，故意让 A 的请求比 B 晚返回。覆盖同名、重复、乱序、掉线、过期连接回调、草稿、历史、未读和滚动位置。切换只改变正在查看的设备。
-2. 用 Dart 实现设备和会话状态，按设备身份与 Bot ID 隔离。Widget 只订阅正在展示的内容。正式入口离线启动，显示「这台手机」、本机 Bot 列表、聊天、输入草稿和返回。本次运行保留草稿，重启持久化在 M3 做。
-3. 单独的开发入口显示演示标记，提供可重复触发的延迟、消息和掉线。正常入口不引用模拟电脑和回复。无网络、无电脑或无模型时都保留输入，不显示无法使用的操作，不模拟真实发送。M1 不开新监听、不接模型、不改电脑端配对。
-4. 做单元和 Widget 测试，按用户可见标签验证设备菜单、草稿、返回和中英文。补上手写 Dart 的静态检查与依赖边界检查，用一次错误导入或错误类型确认能拦截，再移除临时错误。检查生成物、调试入口和密钥不会混入正式交付。
-5. 在模拟器用正式和演示两个入口分别走查。核对键盘升降、安全区、窄屏、长列表、深浅色、大字号、读屏标签和减少动态效果。记录未测项。完成下方根项目回归，再更新顶部两张表。
-
-以下在 `mobile/` 执行。若引入本地化生成步骤，补入实际命令并从干净的源码副本验证完整流程。用 `flutter devices` 中的实际 ID 替换占位符。每次先退出上一个运行实例，再启动另一个入口。
+每次按 `q` 退出上一个运行实例。先用正常入口体验本机，再用演示入口演练，最后回到正常入口。
 
 ```sh
-flutter pub get
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-flutter build ios --simulator --debug
-simulator_id='替换为模拟器设备ID'
 flutter run -d "$simulator_id" -t lib/main.dart
 flutter run -d "$simulator_id" -t lib/main_demo.dart
+flutter run -d "$simulator_id" -t lib/main.dart
 ```
 
-若有可用的开发签名和已受信任的 iPhone，选开发团队后用真机 ID 运行，单独记录安装与操作结果。不要把个人签名配置纳入公共变更。真机不具备条件时，写明缺少的条件。M2 的配对验收必须在真机完成。
+### 自动化检查
+
+在 `mobile/` 执行。集成测试使用 Xcode 的 `RunnerUITests` 目标，按指定的 Flutter 入口核对界面，使用模拟器自己的键盘与辅助功能标签。Xcode 27.2 的 XCTest 库要求 iOS 17.0 起，仅测试目标使用该部署配置。用专用模拟器，避免覆盖其他开发数据。
+
+```sh
+dart format --output=none --set-exit-if-changed lib test tool
+flutter analyze
+flutter test --coverage
+flutter build ios --simulator --debug -t lib/main.dart
+for entry in main_demo main; do
+  xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
+    -destination "platform=iOS Simulator,id=$simulator_id" \
+    -parallel-testing-enabled NO FLUTTER_TARGET="lib/$entry.dart" || break
+done
+flutter build ios --release --no-codesign -t lib/main.dart
+sh tool/check_release.sh
+```
+
+Debug 中 Flutter 调试服务会加入本地网络用途说明与 Bonjour 服务。业务代码没有摄像头或局域网请求。Release 检查核对权限、网络安全配置及宿主与 Dart 二进制中的测试插件和演示标记。未签名构建只用于检查。真机需另选开发团队，用已受信任的 iPhone 验证，个人配置不入库。
 
 ### 三设备演练
 
 1. 正常启动，只看到「这台手机」。进入主 Bot 写「周末计划」，返回再进入，草稿保留。
-2. 打开演示入口，在手机、A、B 的主 Bot 分别写「周末计划」「私人项目」「公司周报」，均不发送。通过顶部菜单切换，聊天标题与设备一致。
-3. 停在 B 的历史中段并编辑草稿。让 A 的消息延迟到达、重复到达，随后 A 掉线。只有 A 增加一次未读并显示离线。B 的历史、未读、输入、焦点与滚动位置不变。
-4. 切回 A 和手机，分别核对历史与草稿。让 A 重连后收到旧连接的回调，不能污染新状态。退出演示，重新启动正式入口，确认没有模拟设备或消息。
+2. 打开带「演示」标记的入口。通过顶部设备菜单依次选择本机、电脑 A、电脑 B。分别在同名的主 Bot 中写「周末计划」「私人项目」「公司周报」，均不发送。聊天标题始终显示设备。
+3. 停在 B 的历史中段并保持键盘打开。点「延迟 A 的消息」。两秒后 A 连续收到两次相同消息并掉线。B 的历史、未读、输入、焦点与阅读位置保持不变。展开菜单，只有 A 显示离线、1 条未读和上次同步时间。
+4. 切到 A 核对草稿与新增消息。点「重连 A」时会回放旧连接的消息和断开回调，A 仍在线，旧消息不出现。可重复触发。切回手机和 B 核对各自历史和草稿。退出演示并重启正常入口，确认没有模拟设备、消息或上次运行的草稿。
+
+### M1 验证记录
+
+**手机**（2026-12-22）。[设备状态](../mobile/lib/devices/device.dart) 由设备实例持有，每个 Bot 对应一个独立的 Thread。回调绑定发起它的连接与 Bot，旧连接回调失效。按消息 ID 和序号去重，乱序到达按序号排列。[正式入口](../mobile/lib/main.dart) 与[仅限 Debug 的演示入口](../mobile/lib/main_demo.dart) 分开。草稿与阅读位置仅存于内存。
+
+- 在只含手机工程和两种语言 ARB 的干净目录按锁文件恢复、生成文案，格式与分析通过。10 项 Dart 测试通过，手写 `lib/` 行覆盖 575/576，覆盖同名设备、同名主 Bot、延迟与乱序、重复、重连、逐 Bot 草稿、菜单与返回。临时放入错误类型、从正式代码条件导出演示文件，分析器和边界测试分别拦截。探针已移除。
+- iPhone 17e 模拟器（390 × 844，iOS 27.2）上用系统键盘实际输入三份草稿。B 编辑中对照周报第 12 项和输入框坐标，A 掉线前后均相同。A 只增加一条消息，重连后没有旧消息。核对了收起键盘、左缘滑回、切换 Bot、重启清空和正式入口无演示内容。
+- 模拟器验证了中文浅色和英文深色、辅助功能大字号、安全区、输入框遮挡及按钮与编辑框的辅助功能标签。Widget 测试另覆盖 320 × 568、双倍字号、键盘占位 290 和减少动态效果下的转场与返回手势。未实听 VoiceOver，未在系统设置中实测减少动态效果，未让整台 Mac 物理断网。没有接入模型或配对网络。
+- 两个入口的 XCUITest 通过。iOS Debug 与未签名 Release 均构建通过。Release 应用约 14.8 MB，权限与测试内容检查通过。旧包中检测到测试插件，移除依赖后重新构建，检查通过。Android 工具链缺少命令行工具，未核验许可。Android、鸿蒙和商店分发留到后续阶段。
+- `mobile/` 和 4 份 ARB 共 47 个新增文件，合计 177,193 字节。干净构建后本机 `build/` 约 690 MiB，`.dart_tool/` 约 99 MiB，均不入库。这里不含全局 Flutter SDK、Xcode、模拟器与全局依赖缓存。
+
+**电脑和网页**（同一基线和依赖）。
+
+- 根 `npm run check` 在改动前后均为 2,385 项通过、3 项跳过。使用独立应用目录和 Electron profile 走完首次引导、聊天草稿、设备设置，默认局域网访问关闭。网页演示在 Chromium、WebKit 均完成提示、聊天、输入和打开面板。
+- 浏览器设备页在 Chromium 和 WebKit 手机视口分别完成拒绝、重试、四位码允许、打开聊天面板、关闭访问、重开重连和移除。测试监听限定本机回环地址和临时端口，用完已关闭。没有用浏览器结果代替真机验证。
+- Vitest 保留默认排除项并排除 `mobile/**`。Tailwind 排除手机目录与 ARB。用临时测试文件和样式验证排除生效。两次构建的 `dist/`、`dist-electron/` 文件名、大小与 SHA-256 一致，共 83 个文件，23,241,175 字节。
+- 默认下载 Electron 超时，改用本机同版本 45.3.4。用 `electron-builder --mac dmg zip --arm64 --publish never` 指定本机 `electronDist` 和临时输出目录，关闭开发者签名发现。DMG（127,111,573 字节）和 ZIP（123,448,366 字节）均通过完整性校验。两份包的 `app.asar` 一致，内含基线构建、托盘图标和包信息，另有许可文件，没有手机代码或 Flutter 引擎。未发布或测试在线升级。
+
+### M1 依赖取舍
+
+Flutter 3.50 的空工程使用 Material，SDK 内旧的 Cupertino 入口已标为弃用。iPhone 的返回手势、文本编辑菜单和动态字体用 Flutter 团队维护的 [cupertino_ui](https://pub.dev/packages/cupertino_ui)（BSD-3-Clause）和配套字体 [cupertino_icons](https://pub.dev/packages/cupertino_icons)（MIT），移除 Material 模板。两者也列有 Android 支持，本阶段只测 iOS。系统控件和应用文案的语言委托、复数、日期格式用 SDK 的 flutter_localizations 和 Dart 团队的 [intl](https://pub.dev/packages/intl)（BSD-3-Clause），避免手写两套格式化逻辑。
+
+开发检查沿用 flutter_lints 和 flutter_test。Dart 静态分析没有项目目录规则，测试用 Dart 团队的 [analyzer](https://pub.dev/packages/analyzer) 解析相对路径、导出和条件导入。开发依赖均为 BSD-3-Clause，版本见 [pubspec.lock](../mobile/pubspec.lock)。在本机 Flutter 3.50 上试用 SDK 的 integration_test 时，iOS Release 宿主仍含测试插件。已移除该依赖，用 Xcode 自带的 XCUITest 单独构建和运行集成测试。
 
 ## 产品约定
 
@@ -138,7 +169,7 @@ flutter run -d "$simulator_id" -t lib/main_demo.dart
 | `mobile/lib/devices/`、`mobile/lib/chat/` | 设备列表、连接状态、Bot、会话、草稿与界面。按功能组织。状态独立于 Widget 生命周期，切换设备不重建全局会话 |
 | `mobile/lib/runtime/`、`mobile/lib/storage/` | M3 接入本机 Bot、模型和短任务，管理数据库、迁移、缓存和凭据引用。M2 仅落地配对所需存储 |
 | `mobile/ios/` | iPhone 宿主和系统配置。优先采用已验证的 Flutter 能力。需要原生实现时，用 Swift 和受限的平台通道处理具体系统操作 |
-| `mobile/test/`、`mobile/integration_test/` | 单元与 Widget 测试按 `lib/` 同名目录对应，设备集成测试按场景组织。测试入口和正式入口隔离 |
+| `mobile/test/`、`mobile/integration_test/` | Dart 单元与 Widget 测试在 `test/`，iOS 真正操作界面的 XCUITest 在 `integration_test/RunnerUITests.swift`。测试入口和正式入口隔离 |
 | `mobile/android/`、鸿蒙工程待验证 | 分平台引入，优先复用已验证的 Dart 逻辑。Android 必要时写 Kotlin，鸿蒙工具链和插件可用性单独评估 |
 | 根目录 `src/`、`electron/`、`harness/`、`shared/` | 保持现有依赖方向。M2 起电脑接入在 `electron/`，执行与事务在 `harness/`，TypeScript 契约在 `shared/`。各目录不导入 Flutter 源码 |
 
@@ -259,9 +290,14 @@ Flutter 界面随 App 安装，电脑只返回数据。平台通道按操作限�
 3. 在实际界面完成本阶段演练。用独立的 `NEW_BOT_HOME` 打开桌面，检查引导、聊天和设备设置。用 `npm run dev` 检查网页演示。浏览器设备页至少检查配对拒绝与重试、四位码允许、打开聊天面板、关闭访问、重开重连和移除。多台测试电脑分别隔离数据、应用配置、监听地址及端口。
 4. 对照构建内容，检查 Git 差异和未跟踪文件。按下面的交接规则落表，保留工作区。没有用户明确要求时不提交、不推送、不发布。
 
+### M1 验收清单
+
+- [x] 正常入口核对本机列表、草稿、返回和重启。演示数据与测试插件不进入正常 Release。
+- [x] 模拟器完成三设备演练，桌面、网页和浏览器设备页回归通过，核对了构建对照和 macOS arm64 包内容。
+
 ### 跨阶段验收清单
 
-按各阶段的实际范围逐项勾选。只有完整通过才打勾。
+按各阶段的实际范围逐项勾选。只有完整通过才打勾。M1 的局部验证见上方记录，涉及真机、跨网、升级或后续功能的整项继续保留。
 
 - [ ] 本机独立启动，无电脑、无模型和无网络三种情况分别验证。正式包不含试用凭据、模拟电脑或静默演示回退。
 - [ ] 手机与两台同名主 Bot 的电脑来回切换。覆盖延迟事件、附件、引用、未读、停止和待确认，不串内容、不发错设备。

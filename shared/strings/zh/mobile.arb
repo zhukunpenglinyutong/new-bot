@@ -1,0 +1,21 @@
+{
+  "appName": "New Bot",
+  "phone": "这台手机",
+  "local": "本机",
+  "independent": "本机 · 独立使用",
+  "switchDevice": "切换设备",
+  "online": "在线",
+  "offline": "离线",
+  "onlineCount": "{count} 台电脑在线",
+  "lastSynced": "上次同步于北京时间 {time}",
+  "unread": "{count} 条未读",
+  "bots": "我的 Bot",
+  "chief": "主 Bot",
+  "secretary": "秘书 Bot",
+  "back": "返回",
+  "draftPreview": "草稿 · {text}",
+  "draft": "草稿",
+  "placeholder": "给{bot} 写草稿…",
+  "draftHelp": "草稿只保留到退出应用，暂时无法发送。",
+  "hideKeyboard": "收起键盘"
+}

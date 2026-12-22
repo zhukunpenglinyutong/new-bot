@@ -1,0 +1,16 @@
+{
+  "label": "演示",
+  "computerA": "电脑 A",
+  "computerB": "电脑 B",
+  "simulate": "模拟 A 收到重复消息后离线",
+  "delay": "延迟 A 的消息",
+  "waiting": "等待 A 的消息",
+  "reconnect": "重连 A",
+  "firstNote": "私人项目的草图整理好了，先从首页开始。",
+  "delayed": "私人项目有了新进展，第 {number} 版已整理好。",
+  "stale": "旧连接的消息",
+  "question": "周报第 {number} 项，进展怎么样？",
+  "design": "新版首页的交互稿已经完成，周五一起评审。",
+  "research": "访谈记录整理好了。下周可以开始新一轮测试。",
+  "development": "导出功能已经通过测试，正在整理使用说明。"
+}

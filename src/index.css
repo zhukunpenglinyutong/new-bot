@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./chat/markdown.css";
+@source not "../mobile";
+@source not "../shared/strings/**/*.arb";
 
 /* The whole design budget. Tailwind's own colours, font sizes, radii and shadows are cleared first,
    so a class that is not listed here generates nothing instead of quietly adding a new value. */

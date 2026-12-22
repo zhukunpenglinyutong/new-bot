@@ -1,0 +1,221 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:new_bot_mobile/chat/draft_field.dart';
+import 'package:new_bot_mobile/devices/bot_avatar.dart';
+import 'package:new_bot_mobile/devices/device.dart';
+import 'package:new_bot_mobile/devices/device_menu.dart';
+import 'package:new_bot_mobile/generated/strings.dart';
+import 'package:new_bot_mobile/theme.dart';
+
+class ChatPage extends StatelessWidget {
+  const ChatPage({
+    super.key,
+    required this.devices,
+    required this.device,
+    required this.bot,
+    required this.action,
+  });
+
+  final List<Device> devices;
+  final Device device;
+  final Bot bot;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    final thread = device.thread(bot);
+    return CupertinoPageScaffold(
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            children: [
+              _header(context, strings),
+              Container(height: 1, color: Palette.line.resolveFrom(context)),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: thread,
+                  builder: (context, child) => thread.history.isEmpty
+                      ? _EmptyChat(bot: bot)
+                      : _History(thread: thread),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * .45,
+                ),
+                child: DraftField(thread: thread, botName: bot.label(strings)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Strings strings) {
+    final ink = Palette.ink.resolveFrom(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          CupertinoButton(
+            onPressed: () => Navigator.pop(context),
+            padding: EdgeInsets.zero,
+            child: Icon(
+              CupertinoIcons.chevron_back,
+              color: ink,
+              semanticLabel: strings.back,
+            ),
+          ),
+          Expanded(
+            child: DeviceMenu(
+              devices: devices,
+              current: device,
+              onChanged: (selected) => Navigator.pop(context, selected),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      BotAvatar(bot, size: 28),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          bot.label(strings),
+                          style: Font.name.copyWith(color: ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  ListenableBuilder(
+                    listenable: device,
+                    builder: (context, child) {
+                      final label = device.label(strings);
+                      final soft = Palette.soft.resolveFrom(context);
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(device.icon, size: 14, color: soft),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              device.isLocal || device.isOnline
+                                  ? label
+                                  : '$label · ${strings.offline}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Font.detail.copyWith(color: soft),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            CupertinoIcons.chevron_down,
+                            size: 12,
+                            color: soft,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          action ?? const SizedBox(width: 44),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyChat extends StatelessWidget {
+  const _EmptyChat({required this.bot});
+  final Bot bot;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 18),
+      child: Column(
+        children: [
+          BotAvatar(bot, size: 80),
+          const SizedBox(height: 16),
+          Text(
+            Strings.of(context).draftHelp,
+            textAlign: TextAlign.center,
+            style: Font.preview.copyWith(
+              color: Palette.soft.resolveFrom(context),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _History extends StatefulWidget {
+  const _History({required this.thread});
+  final Thread thread;
+
+  @override
+  State<_History> createState() => _HistoryState();
+}
+
+class _HistoryState extends State<_History> {
+  late final scroll = ScrollController(
+    initialScrollOffset: widget.thread.scrollOffset,
+    keepScrollOffset: false,
+  )..addListener(_rememberOffset);
+
+  void _rememberOffset() {
+    if (!scroll.position.outOfRange) widget.thread.scrollOffset = scroll.offset;
+  }
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final history = widget.thread.history;
+    return ListView.builder(
+      controller: scroll,
+      reverse: true,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      itemCount: history.length,
+      itemBuilder: (context, index) {
+        final message = history[history.length - 1 - index];
+        return Align(
+          key: ValueKey(message.id),
+          alignment: message.isUser
+              ? Alignment.centerRight
+              : Alignment.centerLeft,
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * .8,
+            ),
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: cardRadius,
+              color: (message.isUser ? Palette.ink : Palette.bubble)
+                  .resolveFrom(context),
+            ),
+            child: Text(
+              message.text,
+              style: Font.body.copyWith(
+                color: (message.isUser ? Palette.canvas : Palette.ink)
+                    .resolveFrom(context),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

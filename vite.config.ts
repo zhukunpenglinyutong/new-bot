@@ -1,5 +1,4 @@
-/// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -8,5 +7,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Vite scans every .html for deps by default; design/ mockups import from a CDN importmap it cannot resolve
   optimizeDeps: { entries: ['index.html'] },
-  test: { globalSetup: ['./scripts/buildWindowsJob.ts'], environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] },
+  test: {
+    exclude: [...configDefaults.exclude, 'mobile/**'],
+    globalSetup: ['./scripts/buildWindowsJob.ts'],
+    environment: 'jsdom',
+    setupFiles: ['./src/testSetup.ts'],
+  },
 })
