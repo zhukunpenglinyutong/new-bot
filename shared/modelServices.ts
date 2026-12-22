@@ -23,7 +23,17 @@ const SERVICE_IDS = [
 export const ServiceId = z.enum(SERVICE_IDS)
 export type ServiceId = z.infer<typeof ServiceId>
 
-/** A model service an account can connect to. Each speaks the OpenAI-compatible API and lists its models at /models. */
+export const ModelProtocol = z.enum(['chat', 'responses', 'messages'], {
+  error: () => strings().common.account.invalidProtocol,
+})
+export type ModelProtocol = z.infer<typeof ModelProtocol>
+
+export const MODEL_PROTOCOLS = {
+  chat: { name: 'Chat Completions', path: '/chat/completions' },
+  responses: { name: 'Responses', path: '/responses' },
+  messages: { name: 'Messages', path: '/messages' },
+} satisfies Record<ModelProtocol, { name: string; path: string }>
+
 export interface Service {
   id: ServiceId
   name: string
@@ -217,6 +227,36 @@ const ApiAddress = z
 
 export const ModelBaseURL = ApiAddress.transform((url) => url.replace(/\/+$/, ''))
 
+// The Messages SDK appends /v1 to the official root, so listing and confirmation must use it too.
+export function modelBaseFor(baseURL: string, protocol?: ModelProtocol) {
+  if (protocol !== 'messages') return baseURL
+  const official = SERVICES.anthropic.baseURL
+  return new URL(baseURL).href === new URL(official).origin + '/' ? official : baseURL
+}
+
+export function splitModelAddress(value: string) {
+  const address = ModelBaseURL.safeParse(value)
+  if (!address.success) return null
+  const path = new URL(address.data).pathname
+  const protocol = ModelProtocol.options.find((entry) => path.endsWith(MODEL_PROTOCOLS[entry].path))
+  if (!protocol) return null
+  const baseURL = address.data.slice(0, -MODEL_PROTOCOLS[protocol].path.length)
+  return { baseURL, protocol }
+}
+
+export function accountProtocol(
+  input: Pick<AccountInput, 'id' | 'service' | 'baseURL' | 'protocol'>,
+  existing: Pick<AccountView, 'baseURL' | 'protocol'> | null = input.id === null ? null : input,
+): ModelProtocol {
+  const { service, baseURL } = input
+  if (service === 'custom') return input.protocol ?? 'chat'
+  if (existing?.baseURL === baseURL) return existing.protocol ?? 'chat'
+  if (URL.parse(baseURL)?.href.replace(/\/+$/, '') !== SERVICES[service].baseURL) return 'chat'
+  if (service === 'openai') return 'responses'
+  if (service === 'anthropic') return 'messages'
+  return 'chat'
+}
+
 const ApiKey = z
   .string()
   .trim()
@@ -250,21 +290,37 @@ export const TavilyInput = z
   })
 export type TavilyInput = z.input<typeof TavilyInput>
 
+export const ManualModel = z
+  .string()
+  .trim()
+  .regex(/^\S{1,200}$/, { error: () => strings().common.account.invalidModelId })
+
 /** An account to connect or change, as the renderer sends it. */
-export const AccountInput = z.object({
-  id: AccountId.nullable(), // null: a new account
-  service: ServiceId,
-  // only a custom account takes the user's name
-  name: z
-    .string()
-    .trim()
-    .max(ACCOUNT_NAME_MAX, {
-      error: () => strings().common.account.nameTooLong(ACCOUNT_NAME_MAX),
-    }),
-  baseURL: ModelBaseURL,
-  // '' = keep the saved one when the address stays, or none
-  apiKey: ApiKey,
-})
+export const AccountInput = z
+  .object({
+    id: AccountId.nullable(), // null: a new account
+    service: ServiceId,
+    // only a custom account takes the user's name
+    name: z
+      .string()
+      .trim()
+      .max(ACCOUNT_NAME_MAX, {
+        error: () => strings().common.account.nameTooLong(ACCOUNT_NAME_MAX),
+      }),
+    baseURL: ModelBaseURL,
+    // '' = keep the saved one when the address stays, or none
+    apiKey: ApiKey,
+    protocol: ModelProtocol.optional(),
+    manualModel: ManualModel.optional(),
+    replaceModel: ModelChoice.shape.model.optional(),
+  })
+  .refine((input) => input.service === 'custom' || (!input.protocol && !input.manualModel), {
+    error: () => strings().common.account.invalidProtocol,
+  })
+  .refine((input) => !input.apiKey || !containsApiKey(input.baseURL, input.apiKey), {
+    error: () => strings().common.account.keyInAddress,
+  })
+  .transform((input) => ({ ...input, baseURL: modelBaseFor(input.baseURL, input.protocol) }))
 export type AccountInput = z.input<typeof AccountInput>
 
 /** What the renderer may see of an account: never the key itself. */
@@ -273,8 +329,12 @@ export interface AccountView {
   service: ServiceId
   name: string
   baseURL: string
+  protocol?: ModelProtocol
+  manualModel?: string
   keyHint: string // '' when it has no key
 }
+
+export type AccountSaveResult = ModelServicesView | { kind: 'manual' } | { kind: 'confirm'; model: string }
 
 /** The 模型服务 page: the accounts, and what each use is set to. */
 export interface ModelServicesView {

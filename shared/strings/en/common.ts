@@ -52,9 +52,11 @@ export const common: Strings['common'] = {
     glm: 'Zhipu',
     doubao: 'Doubao',
     siliconflow: 'SiliconFlow',
-    custom: 'Other OpenAI-compatible API',
+    custom: 'Custom endpoint',
   },
   account: {
+    invalidProtocol: 'Choose a valid API protocol',
+    invalidModelId: 'Enter a model ID of 1 to 200 characters without spaces',
     nameTooLong: (max) => `The name can be at most ${max} characters`,
     addressScheme: 'Start the API address with http:// or https:// followed by a hostname or IP address.',
     invalidAddress: 'Enter a valid API address without credentials, a query or a fragment.',

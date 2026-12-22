@@ -1,21 +1,125 @@
-MIT License
+New Bot Community License 1.0
 
 Copyright (c) 2026 Zhu Kunpeng
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Commercial licensing: kz298@nau.edu (or current contact at https://github.com/zhukunpenglinyutong/new-bot)
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Scope
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Zhu Kunpeng (the Licensor) offers this license to any individual or
+organization (you) for the New Bot materials the Licensor has authority
+to license and makes available under these terms (the Software). They
+include the desktop and mobile clients, browser interface, agent runtime,
+frontend and backend code, build scripts, installers and documentation,
+in source or compiled form.
+
+Third-party materials keep their own licenses. See THIRD_PARTY_NOTICES.md.
+Nothing here limits rights granted separately, rights in material you
+received under another license or rights you have under applicable law.
+
+2. Community rights
+
+Subject to these terms, the Licensor grants you a worldwide, non-exclusive,
+royalty-free copyright license for the term of copyright to run, copy,
+modify, adapt, translate, compile and test the Software, and to distribute
+it or make it available over a network as permitted below.
+
+You may use and customize the Software for personal or professional work,
+research, education and internal operations. Organizations of any size or
+revenue may deploy it for their personnel and keep internal changes private.
+Section 3 applies separately to providers who charge those organizations
+for custom deployments.
+
+You may share original or modified copies and provide hosted access for
+noncommercial purposes, subject to Sections 4 and 5.
+
+This license places no restrictions on your own data or on independent
+work you create with the Software, such as reports, code, flows or mini
+apps. You may charge for these outputs. This permission does not extend
+to any part of the Software you include or adapt in those outputs, or to
+access to the Software's functionality you provide to customers through
+them. Section 3 governs such commercial use.
+
+You may develop and sell independent tools, skills, MCP services and
+model APIs compatible with New Bot. Compatibility or similar functionality
+alone does not require a commercial license.
+
+3. Commercial licensing
+
+You need the Licensor's prior written commercial permission to offer the
+Software, a modified version or access to its functionality to others
+as a product or service for direct or indirect commercial benefit.
+This covers the Software as a whole and its individual components.
+Examples include the following activities.
+
+  a. Selling or renting the Software under any name, bundling it with
+     paid products or memberships, or preinstalling it on commercial
+     devices or hardware.
+  b. Charging customers for custom deployments or white-label builds,
+     or embedding the Software in a commercial product supplied to others.
+  c. Charging subscriptions or usage fees, or selling credits to access
+     the Software through hosting, an API or similar means.
+  d. Earning revenue from distribution or access through paid upgrades,
+     premium editions, advertising, commissions or revenue sharing.
+     This includes distributing a build with a preconfigured API to
+     earn usage fees, markups or commissions on calls to that API.
+
+No revenue threshold applies. Offering a free download, publishing your
+source or providing access without delivering a copy does not exempt
+commercial offerings. This applies to unmodified copies and to changes,
+translations or adaptations made by any means, including AI-assisted
+development. Charging only for the independent work described in Section 2
+does not trigger this section.
+
+A separate written agreement defines the commercial rights granted and
+overrides these terms only to the extent it expressly provides.
+
+4. Distribution and attribution
+
+When distributing the Software or a modified version, include this
+license and preserve applicable copyright, attribution and third-party
+notices. Make the license and notices accessible to users of hosted
+versions. Identify the original project and describe any material changes.
+
+You may truthfully identify the project. When sharing an unaltered
+official build, retain its original name and icons. If you distribute an
+unofficial build of unmodified source outside your organization, keep its
+attribution and clearly mark the build as unofficial. For modified
+versions distributed or made available outside your organization, use your
+own name and icons, remove built-in official community contact assets and
+mark the release as unofficial. This license does not authorize you to use
+the project's marks as your own brand or imply official status,
+affiliation or endorsement. See TRADEMARKS.md.
+
+5. Prohibited conduct
+
+You may not use or distribute the Software to impersonate the project,
+commit fraud, gain unauthorized access to systems, steal credentials or
+private data, install backdoors or collect user data without authorization.
+
+6. Ownership and compliance
+
+The respective rights holders retain ownership of the Software and of
+their contributions. You retain rights in your own original changes.
+Commercial offerings of a modified version still require prior written
+permission under Section 3.
+
+Rights not expressly granted are reserved. Your rights under this license
+terminate automatically if you breach its terms. For a first, non-willful
+breach, your rights reinstate if you stop the noncompliant activity and
+cure the breach within 30 days of learning of it or receiving notice.
+Repeated or willful breaches require the Licensor's written reinstatement.
+Termination does not limit remedies for prior breaches.
+
+7. Warranty and liability
+
+To the extent permitted by applicable law, the Software is provided
+"as is", without express or implied warranties, including warranties of
+merchantability, fitness for a particular purpose and non-infringement.
+To the same extent, the Licensor and contributors are not liable for any
+claim or for any direct, indirect, incidental, special, consequential or
+other damages arising from or related to the Software or its use.
+
+If any provision of this license is unenforceable, the remaining
+provisions remain in full force. The English text of this license controls
+over any summary or translation.

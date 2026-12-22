@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type Service, SERVICES, type ServiceId } from '../../shared/modelServices'
+import { MODEL_PROTOCOLS, type Service, SERVICES, type ServiceId } from '../../shared/modelServices'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { TextInput } from '../ui/TextInput'
@@ -22,11 +22,15 @@ export function ServiceList({ connected, onPick, onClose }: Props) {
   const needle = query.trim().toLowerCase()
   const hostedKeyName = strings().settings.dialog.pages.hostedKey
   const isHostedKeyShown = `${hostedKeyName} ${words.hostedKeyHint}`.toLowerCase().includes(needle)
-  const services = Object.values(SERVICES).filter(
-    (service) =>
-      (service.kind === 'custom' || !connected.includes(service.id)) &&
-      `${service.name} ${service.id}`.toLowerCase().includes(needle),
-  )
+  const services = Object.values(SERVICES).filter((service) => {
+    if (service.kind !== 'custom' && connected.includes(service.id)) return false
+    if (`${service.name} ${service.id}`.toLowerCase().includes(needle)) return true
+    if (service.kind !== 'custom') return false
+    return (
+      words.customHint.toLowerCase().includes(needle) ||
+      Object.values(MODEL_PROTOCOLS).some(({ name, path }) => `${name} ${path}`.toLowerCase().includes(needle))
+    )
+  })
 
   return (
     <div className="flex max-h-[min(560px,80vh)] flex-col">

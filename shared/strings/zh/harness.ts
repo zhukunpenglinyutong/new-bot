@@ -25,6 +25,9 @@ export const harness = {
     unreachable: (host: string) => `连不上模型服务 ${host}，请检查网络；本机的模型（Ollama、LM Studio 等）要先打开`,
     invalidKey: 'API Key 无效，请重新设置',
     noBalance: '账户余额不足',
+    protocolMismatch: (name: string) => `服务商要求使用 ${name}，请在设置「模型服务」中修改接口协议`,
+    invalidResponse: '模型服务返回的数据格式异常，请检查接口地址和接口协议',
+    checkEndpoint: (status: number) => `请在设置「模型服务」中检查接口地址、接口协议和模型 ID（HTTP ${status}）`,
     unknown: '出错了，请重试',
   },
   modelList: {

@@ -2,6 +2,8 @@
 
 写给每一个改这个仓库的人和 Agent。动手前读完，交付前对照最后一节。
 
+涉及独立手机 App、手机与电脑通信、跨设备任务或多端发版时，先读 [手机端实施与交接](docs/mobile.md)。先看交接表，分清已上线的浏览器设备页和规划中的独立 App。改变设备权限、通信格式或兼容范围时，同次更新对应测试和文档。
+
 ## 启动
 
 ```sh
@@ -28,7 +30,7 @@ NEW_BOT_HOME=/tmp/new-bot-dev npm run app  # 换一个应用目录，开发数�
 | 构建 | Vite：渲染进程 `vite.config.ts`，主进程 `vite.electron.config.ts` |
 | 样式 | Tailwind CSS，token 在 `src/index.css` 的 `@theme` |
 | 动画 | motion |
-| 模型 | Vercel AI SDK（`ai`）：DeepSeek 用 `@ai-sdk/deepseek`，其余 OpenAI 兼容接口用 `@ai-sdk/openai-compatible`（DeepSeek 的 provider 会给每条历史回复加只有 DeepSeek 认的 `reasoning_content`） |
+| 模型 | Vercel AI SDK（`ai`）：Chat Completions 用 `@ai-sdk/openai-compatible`，DeepSeek 单独用 `@ai-sdk/deepseek` 回传 `reasoning_content`。Responses 用 `@ai-sdk/openai`，Messages 用 `@ai-sdk/anthropic`，各自处理流式事件和多步工具调用 |
 | MCP | `@ai-sdk/mcp`：连本机（stdio）与远程（HTTP）的 MCP 服务，工具直接交给 AI SDK |
 | 存储 | SQLite：Node 内置的 `node:sqlite`，不加原生依赖 |
 | 边界解析 | zod |
@@ -136,13 +138,14 @@ src/        渲染进程（React）。只 import shared。
   | language | 应用的语言：简体中文或英文（`shared/language.ts` 的 `Language`）。设置「通用 · 地区」里选，存在 `home/language.json`，没选过就跟系统；设备跟着电脑，演示和没配对的页面跟着浏览器。换了窗口重新加载。界面上的字在 `shared/strings/`，见「语言」 |
   | timezone | 应用的时区：固定北京时间（`shared/timezone.ts` 的 `TIMEZONE`，即 `Asia/Shanghai`），不看本机时区。Bot 眼里的现在、例行任务的默认时区、界面上的时间都按它算；设置「通用 · 地区」里显示 |
   | model | 大模型。侧边栏的编排数据叫 `SidebarState` |
-  | service | 服务商：账号能接的模型服务（`shared/modelServices.ts` 的 `SERVICES`）：DeepSeek、OpenAI、通义千问……，本机的 Ollama、LM Studio、Bionic、oMLX，以及用户自己填地址的兼容接口。都走 OpenAI 兼容接口，在 `/models` 列出模型，连接时就靠它检测地址和 Key |
-  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，兼容接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
+  | service | 服务商：账号能接的模型服务（`shared/modelServices.ts` 的 `SERVICES`）：DeepSeek、OpenAI、通义千问……，本机的 Ollama、LM Studio、Bionic、oMLX，以及用户自己填地址的自定义接口。自动获取模型列表走 `/models`，自定义接口未提供列表时可以手填一个模型 ID（`manualModel`）。「测试连接」经确认后只向指定模型发一次示例消息，不带历史和工具，不重试、不回退 |
+  | model protocol | 接口协议（`shared/modelServices.ts` 的 `ModelProtocol`）。自定义接口按账号选择 Chat Completions、Responses 或 Messages，聊天和任务共用。无协议字段的旧账号沿用 Chat Completions。新建的 OpenAI 和 Anthropic 官方地址账号分别用 Responses 和 Messages。由 `electron/accountModel.ts` 创建模型，Responses 关闭服务端存储 |
+  | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，自定义接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
   | search provider | 网络搜索服务（`SearchProvider`）。设置「模型服务 → 网络搜索」可以选 DeepSeek 内置搜索、Tavily 或关闭。DeepSeek 复用官方地址的模型账号。Tavily 独立保存完整搜索地址和 Key，不列入模型账号。官方地址用 `/usage` 验证，兼容地址用一次基础搜索验证，改地址须重填 Key。搜索选择和凭据加密保存在 `model.bin`。后台任务调用 `web_search` 时读取当前选择，失败不切换服务。关闭保留连接，断开当前服务会关闭搜索 |
   | New Bot Key | New Bot 自己的模型服务的 Key，计划免注册、买了填进来就能用。还没上线，「添加账号」列表最上面有它一行（`ServiceList`），点了只在原地提示筹备中。说明页（`HostedKeySettings`）暂未在设置里开放 |
   | main model | 主模型：设置「模型服务 · 用什么」选的那个账号的模型（`ModelServicesView` 的 `chat`）。没有 model choice 的聊天、任务、例行任务、流程都用它，压缩旧聊天记录只用它 |
   | custom prompt | 自定义提示词（`BotBrain.customPrompt`）：只由用户在电脑端面板「自定义」里手动编辑，侧边栏右键 Bot 也可直达。保存后从下一轮起追加在这个 Bot 的聊天系统提示词末尾，清空即移除。不会写入记忆，不用于 Task 或 Routine。通过 `getCustomPrompt` 和 `setCustomPrompt` 访问，不放进设备可读的 `PanelData`，不给 Bot 编辑工具 |
-  | model choice | 单独指定的模型：Bot 的聊天、Bot 的后台任务（`taskModel`）、Task、Routine、flow 可以记一个「哪个账号的哪个模型」（`ModelChoice`），Task 用自己的，没有就用它按的 flow 的，再没有就用它那个 Bot 后台任务的，开始时就定下来。用户可以在电脑端面板「自定义」分别指定这个 Bot 的聊天、后台任务模型或恢复跟随主模型（`setBotModel`，手动指定的带 `isManual`）。也可在聊天里要求 Bot 用 set_model 或 start_task、create_routine 的 model 设（每个 Bot 换自己的，主 Bot 还能换别的 Bot 的）。设备在「近况」只读展示模型。连不上、服务那边没有这个模型（404）或账号断开时，那次运行改用 main model（`harness/runModel.ts`），Entry 的 `fallbackFrom` 记下原来的模型 |
+  | model choice | 单独指定的模型：Bot 的聊天、Bot 的后台任务（`taskModel`）、Task、Routine、flow 可以记一个「哪个账号的哪个模型」（`ModelChoice`），Task 用自己的，没有就用它按的 flow 的，再没有就用它那个 Bot 后台任务的，开始时就定下来。用户可以在电脑端面板「自定义」分别指定这个 Bot 的聊天、后台任务模型或恢复跟随主模型（`setBotModel`，手动指定的带 `isManual`）。也可在聊天里要求 Bot 用 set_model 或 start_task、create_routine 的 model 设（每个 Bot 换自己的，主 Bot 还能换别的 Bot 的）。设备在「近况」只读展示模型。连不上、服务明确表示没有这个模型（404）或账号断开时，那次运行改用 main model（`harness/runModel.ts`），Entry 的 `fallbackFrom` 记下原来的模型 |
   | model catalog | 模型目录：LiteLLM 维护的模型容量与价格表，`harness/modelCatalog.json` 内置一份（更新就重新下载覆盖）；内置的查不到某个模型时，每次启动最多下载一次最新的。用来查上下文容量（`windowTokens`，都查不到按 128k 估）和 price |
   | price | 模型单价：美元 / 百万 token，分输入、命中缓存的输入、输出（`shared/usage.ts` 的 `Price`）。先用用户在用量页填的（存在 `home/prices.json`），没有再查 model catalog，都没有就只记 token |
   | usage | 用量：每调一次模型记一行（`usage` 表：Bot、属于哪次运行、模型、输入 / 命中缓存 / 输出 token）。聊天的一轮连同它的压缩摘要算一次运行，记在实际调用的模型上，一个 Task 算一次运行；设置「用量」页按天（选「今天」时按小时）、Bot、来源（聊天 / 例行任务 / Bot 委托）和模型汇总最近 30 天，看的时候才按 price 估算成钱，不存钱数 |
@@ -152,6 +155,8 @@ src/        渲染进程（React）。只 import shared。
   | font size | 字体大小（`Preferences.fontSize`）。桌面端在「设置 → 通用 → 外观」选小、默认、大或特大，聊天和界面文字一起调整。选择保存在本机，设备端沿用默认字号。 |
   | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
+  | mobile app | 独立手机 App（规划中）：默认使用「这台手机」，也可切换到已配对的电脑。每台设备的 Bot、会话、草稿和授权分开管理 |
+  | handoff | 「交给电脑做」（规划中）：用户在手机确认交给指定电脑的内容，电脑执行 Task，手机把结果关联回原会话。切换设备本身不发送任何内容 |
   | LAN access | 局域网访问：设置「设备」页的开关，默认关。开着时主进程在 4317 端口开 HTTP 服务（`electron/lanServer.ts`）：给设备页面，转发它的 bridge 调用，用 server-sent events 推 `DEVICE_EVENTS` 里的事件。关掉时所有设备立刻断开，配对保留，再开时自己连回来 |
   | pairing | 配对：没连过的浏览器打开局域网地址时请求进来，它的屏幕上显示 4 位配对码，用户在电脑弹出的确认框（`PairingDialog`）里输入这组码，对上了它才拿到设备 Cookie。码只在发请求的那台设备上，别人同时发来的请求放不进来。同一时间只留最新的一个请求，2 分钟没答复就作废 |
   | dataDir | 数据目录，默认 `home/data`，可在设置里移到别处（新位置记在 `home/data-dir.txt`）：`app.db`、`library/` 和 `skills/` |

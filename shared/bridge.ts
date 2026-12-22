@@ -12,6 +12,8 @@ import type { Language } from './language'
 import type { MiniApp } from './miniApp'
 import type {
   AccountInput,
+  AccountSaveResult,
+  ModelProtocol,
   AccountUse,
   BotModelTarget,
   ModelChoice,
@@ -41,6 +43,7 @@ export interface AppBridge {
     miniAppId: string | null,
   ) => Promise<void>
   attachmentUrl: (path: string) => string // images, plus PDF previews on desktop
+  pickChatImage?: (path: string) => Promise<AttachmentFile | null>
   miniAppUrl: (botId: string, miniAppId: string, version: number, dataAt: number | null) => string // a sandboxed iframe's src
   askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // newbot.ask: sent to its bot as the user
   saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // newbot.save
@@ -116,8 +119,9 @@ export interface AppBridge {
   restoreBackup: (source: string, snapshotId: string) => Promise<void> // on success the app restarts
   getModelServices: () => Promise<ModelServicesView>
   listModels: (accountId: string) => Promise<string[]> // its chat models; throws a readable reason when it cannot be reached
-  // checks the address and key first and saves only if they work; use: also set that use to this account
-  saveAccount: (input: AccountInput, use: AccountUse | null) => Promise<ModelServicesView>
+  previewAccount: (input: AccountInput) => Promise<string[]>
+  testAccount: (input: AccountInput, model: string) => Promise<ModelProtocol | null>
+  saveAccount: (input: AccountInput, use: AccountUse | null) => Promise<AccountSaveResult>
   removeAccount: (accountId: string) => Promise<ModelServicesView> // whatever used it is turned off
   setChatModel: (choice: ModelChoice) => Promise<ModelServicesView>
   setSearchProvider: (provider: SearchProvider | null) => Promise<ModelServicesView>

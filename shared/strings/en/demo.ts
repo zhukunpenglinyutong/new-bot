@@ -43,7 +43,7 @@ You keep the development, and I sum up progress every Monday. Does that work?`,
 - Data report: every day at 9:00, the first one tomorrow morning
 - Progress summary: Monday mornings, written by me
 
-The sync plan draft is in \`sync/sync-plan-draft.md\` if you want a look.`,
+You can review the draft in [sync-plan-draft.md](sync/sync-plan-draft.md).`,
     askIdeaBot:
       'Make me one more bot just for the product ideas I come up with. Just note them down, no need to act on them yet.',
     willCreate: "I'll create “Idea box”. It only records and sorts ideas, and never acts on them on its own.",

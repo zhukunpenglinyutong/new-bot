@@ -19,7 +19,7 @@ const MEDIA_TYPE_BY_EXTENSION = new Map([
 ])
 
 // the image formats the model reads; other images (heic, svg…) travel as plain files
-const MODEL_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
+export const MODEL_IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])
 
 /** The media type of a picture, sound or video, undefined for any other file. */
 export function mediaType(name: string): string | undefined {
@@ -29,6 +29,18 @@ export function mediaType(name: string): string | undefined {
 /** The media type of an attachment the model sees as an image, undefined for any other file. */
 export function imageType(name: string): string | undefined {
   return MODEL_IMAGE_EXTENSIONS.has(extensionOf(name)) ? mediaType(name) : undefined
+}
+
+export function isAbsoluteImagePath(file: string) {
+  if (!imageType(file) || /\p{Cc}/u.test(file) || /[\\/]\.{1,2}[\\/]/.test(file)) return false
+  if (file.startsWith('/')) return !/^\/(?:[\\/]|dev\/|proc\/|sys\/)/.test(file)
+  if (!/^[a-z]:[\\/]/i.test(file) || /[<>:"|?*]/.test(file.slice(2))) return false
+  // Windows reserves device names even when they have an extension such as NUL.png.
+  const device = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i
+  return file
+    .slice(3)
+    .split(/[\\/]/)
+    .every((part) => part && !/[. ]$/.test(part) && !device.test(part))
 }
 
 export const isPdf = (name: string) => extensionOf(name) === 'pdf'

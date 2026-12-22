@@ -1,16 +1,16 @@
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { type KeyboardEvent, useId, useRef, useState } from 'react'
 import type { AppBridge, BotModels } from '../../shared/bridge'
-import type { AccountView, BotModelTarget, ModelChoice } from '../../shared/modelServices'
+import type { BotModelTarget, ModelChoice } from '../../shared/modelServices'
 import { strings } from '../../shared/strings'
-import { ipcErrorMessage, type Loaded, settle } from '../ipcErrorMessage'
+import { ipcErrorMessage } from '../ipcErrorMessage'
 import { ModelLogo } from '../settings/ModelLogo'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { POP } from '../ui/motion'
 import { TextInput } from '../ui/TextInput'
 import { useLightDismiss } from '../ui/useLightDismiss'
-import { useReadOnMount } from '../ui/useReadOnMount'
+import { type ModelRequest, readModelLists, useModelLists } from '../useModelLists'
 import { useTopLayer } from '../ui/useTopLayer'
 
 export type BotModelBridge = Pick<AppBridge, 'getModelServices' | 'listModels' | 'setBotModel'>
@@ -23,14 +23,9 @@ interface Props {
   choice: BotModels[BotModelTarget]
 }
 
-interface Request {
-  key: number
-  accounts: ReturnType<typeof readAccounts>
-}
-
 export function BotModelPicker({ bridge, botId, target, main, choice }: Props) {
   const words = strings().bot.models
-  const [request, setRequest] = useState<Request>()
+  const [request, setRequest] = useState<ModelRequest>()
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string>()
   const row = useRef<HTMLDivElement>(null)
@@ -116,34 +111,14 @@ export function BotModelPicker({ bridge, botId, target, main, choice }: Props) {
 
 async function readAccounts(bridge: BotModelBridge) {
   const { accounts } = await bridge.getModelServices()
-  return accounts.map((account) => ({
-    id: account.id,
-    label: accountLabel(account, accounts),
-    models: settle(bridge.listModels(account.id)),
-  }))
-}
-
-function accountLabel(account: AccountView, accounts: AccountView[]) {
-  const same = accounts.filter((other) => other.name === account.name)
-  if (same.length === 1) return account.name
-  const suffix =
-    account.keyHint && same.every((other) => other === account || account.keyHint !== other.keyHint)
-      ? account.keyHint
-      : `#${same.indexOf(account) + 1}`
-  return `${account.name} · ${suffix}`
+  return readModelLists(bridge, accounts)
 }
 
 interface MenuProps extends Pick<Props, 'target' | 'main' | 'choice'> {
   id: string
-  request: Request
+  request: ModelRequest
   onPick: (choice: ModelChoice | null) => void
   onClose: () => void
-}
-
-interface AccountList {
-  id: string
-  label: string
-  models?: Loaded<string[]>
 }
 
 const SEARCH_THRESHOLD = 10
@@ -152,34 +127,19 @@ function ModelMenu({ id, request, target, main, choice, onPick, onClose }: MenuP
   const words = strings().bot.models
   const menu = strings().models.menu
   const title = target === 'chat' ? words.chatMenu : words.tasksMenu
-  const [lists, setLists] = useState<AccountList[]>([])
-  const [error, setError] = useState<string>()
   const [search, setSearch] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   const isPresent = useIsPresent()
   useTopLayer(ref, id)
-  useReadOnMount(
-    () => {
-      ref.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus()
-      return request.accounts
-    },
-    (accounts) => {
-      if (!accounts.length) return setError(menu.noAccounts)
-      setLists(accounts.map(({ id, label }) => ({ id, label })))
-      for (const account of accounts) {
-        account.models.then((models) =>
-          setLists((lists) => lists.map((list) => (list.id === account.id ? { ...list, models } : list))),
-        )
-      }
-    },
-    (error) => setError(menu.loadFailed(ipcErrorMessage(error))),
-  )
+  const { lists, error } = useModelLists(request, () => {
+    ref.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"]')?.focus()
+  })
   const query = search.trim().toLowerCase()
   const count = lists.reduce(
     (total, list) => total + (list.models?.kind === 'loaded' ? list.models.value.length : 0),
     0,
   )
-  const options = lists.flatMap(({ id, label, models }) => {
+  const options = lists.flatMap(({ account: { id }, label, models }) => {
     if (models?.kind !== 'loaded' || !models.value.length) {
       const note = !models ? menu.loading : models.kind === 'failed' ? menu.loadFailed(models.message) : menu.noModels
       return (
@@ -240,7 +200,7 @@ function ModelMenu({ id, request, target, main, choice, onPick, onClose }: MenuP
           options
         ) : (
           <p className="px-2.5 py-2 text-sm text-muted wrap-anywhere">
-            {error ?? (query ? words.noMatches : menu.loading)}
+            {error ?? (query ? menu.noMatches : menu.loading)}
           </p>
         )}
       </div>

@@ -14,6 +14,7 @@ import type { Activity, Entry } from '../shared/bridge'
 import type { Trace } from '../shared/debug'
 import { askFromTool } from '../shared/decisions'
 import { strings } from '../shared/strings'
+import { describeError } from './describeError'
 import type { RunModel } from './runModel'
 import type { Store } from './store'
 import { sessionHeaders } from './sessionHeaders'
@@ -115,6 +116,7 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
       timeout: { firstChunkMs: silenceMs, chunkMs: silenceMs },
       headers: sessionHeaders(transcriptId),
       include: { rawChunks: true },
+      onError: () => {}, // The SDK would log the entire request before fullStream delivers the same error.
     })
     for await (const raw of result.fullStream) {
       const part =
@@ -190,7 +192,7 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
     if (options.requiredAsk && !hasAsk && !halt.signal.aborted) throw new Error(options.requiredAsk.missing)
     return { closing, finishReason }
   } catch (error) {
-    failure = error instanceof Error ? error.message : String(error)
+    failure = describeError(error).message
     throw error
   } finally {
     flush() // keep whatever was streamed before a failure
@@ -206,5 +208,10 @@ const brokenFinish = (): Partial<Record<FinishReason, string>> => ({
   length: strings().harness.brokenFinish.length,
 })
 
-// the SDK reports the API's response id only when a step ends, after its paragraphs are recorded; every OpenAI-compatible chunk carries it
-const ResponseChunk = z.object({ id: z.string().min(1) })
+// The SDK reports the response id at the end of a step, after its paragraphs have been recorded.
+const ResponseId = z.object({ id: z.string().min(1) })
+const ResponseChunk = z.union([
+  ResponseId.extend({ type: z.undefined().optional() }),
+  z.object({ type: z.literal('response.created'), response: ResponseId }).transform((chunk) => chunk.response),
+  z.object({ type: z.literal('message_start'), message: ResponseId }).transform((chunk) => chunk.message),
+])

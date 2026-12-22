@@ -2,7 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { type ModelChoice, type ModelServicesView, SERVICES } from '../../shared/modelServices'
+import { type AccountSaveResult, type ModelChoice, type ModelServicesView, SERVICES } from '../../shared/modelServices'
+import { strings } from '../../shared/strings'
 import { ModelStep } from './ModelStep'
 
 afterEach(cleanup)
@@ -20,7 +21,7 @@ const ACTIVE: ModelServicesView = { ...SAVED, chat: { accountId: RELAY.id, model
 
 function renderStep(initial: ModelServicesView | null = EMPTY) {
   const bridge = {
-    saveAccount: vi.fn(async () => SAVED),
+    saveAccount: vi.fn(async (): Promise<AccountSaveResult> => SAVED),
     listModels: vi.fn(async () => ['flash', 'pro']),
     setChatModel: vi.fn(async (chat: ModelChoice) => ({ ...SAVED, chat })),
   }
@@ -43,7 +44,11 @@ function renderStep(initial: ModelServicesView | null = EMPTY) {
     await changeAddress(`  ${RELAY.baseURL}/// `)
     await user.type(key, '  sk-relay1234  {enter}')
   }
-  return { user, bridge, onNext, address, key, changeAddress, connect }
+  const changeProtocol = async (name: string) => {
+    await user.click(screen.getByRole('button', { name: /接口协议/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name }))
+  }
+  return { user, bridge, onNext, address, key, changeAddress, changeProtocol, connect }
 }
 
 it('connects a compatible endpoint and uses the selected model before continuing', async () => {
@@ -54,7 +59,7 @@ it('connects a compatible endpoint and uses the selected model before continuing
   await connect()
   expect(screen.queryByRole('link', { name: /DeepSeek/ })).toBeNull()
   expect(bridge.saveAccount).toHaveBeenCalledWith(
-    { id: null, service: 'custom', name: RELAY.name, baseURL: RELAY.baseURL, apiKey: 'sk-relay1234' },
+    { id: null, service: 'custom', name: RELAY.name, baseURL: RELAY.baseURL, apiKey: 'sk-relay1234', protocol: 'chat' },
     'chat',
   )
   expect(bridge.listModels).toHaveBeenCalledWith(RELAY.id)
@@ -65,6 +70,213 @@ it('connects a compatible endpoint and uses the selected model before continuing
   await user.click(next)
   expect(bridge.setChatModel).toHaveBeenCalledWith(ACTIVE.chat)
   expect(onNext).toHaveBeenCalledOnce()
+})
+
+it('recognizes the protocol from a pasted relay path and keeps the selector off built-in services', async () => {
+  const { user, bridge, address, key, changeAddress } = renderStep()
+  expect(screen.queryByRole('button', { name: /接口协议/ })).toBeNull()
+  await changeAddress(`${RELAY.baseURL}/messages`)
+  expect(address).toHaveValue(RELAY.baseURL)
+  expect(screen.getByRole('button', { name: '接口协议 Messages' })).toBeInTheDocument()
+  await user.type(key, 'sk-relay1234{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ baseURL: RELAY.baseURL, protocol: 'messages' }),
+    'chat',
+  )
+  await changeAddress(`${SERVICES.openai.baseURL}/responses`)
+  expect(address).toHaveValue(SERVICES.openai.baseURL)
+  expect(screen.queryByRole('button', { name: /接口协议/ })).toBeNull()
+})
+
+it('keeps a typed path prefix intact until the address is complete', async () => {
+  const { user, address, key, bridge } = renderStep()
+  await user.clear(address)
+  await user.type(address, 'https://relay.example.org/messages-proxy/v1/responses')
+  expect(address).toHaveValue('https://relay.example.org/messages-proxy/v1/responses')
+  await user.click(key)
+  expect(address).toHaveValue('https://relay.example.org/messages-proxy/v1')
+  expect(screen.getByRole('button', { name: '接口协议 Responses' })).toBeInTheDocument()
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+})
+
+it('splits a complete typed endpoint on Enter without requiring blur', async () => {
+  const { user, address, bridge } = renderStep()
+  await user.clear(address)
+  await user.type(address, `${RELAY.baseURL}/messages{enter}`)
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ baseURL: RELAY.baseURL, protocol: 'messages' }),
+    'chat',
+  )
+})
+
+it('preserves an explicit Chat path when the official service would default to Responses', async () => {
+  const { user, changeAddress, bridge, key } = renderStep()
+  await changeAddress(`${SERVICES.openai.baseURL}/chat/completions`)
+  expect(screen.getByRole('button', { name: '接口协议 Chat Completions' })).toBeInTheDocument()
+  await user.type(key, 'sk-new{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ id: null, service: 'custom', baseURL: SERVICES.openai.baseURL, protocol: 'chat' }),
+    'chat',
+  )
+})
+
+it('does not reuse the key of a built-in account for a different explicit protocol', async () => {
+  const legacy = { ...RELAY, id: 'openai', service: 'openai' as const, baseURL: SERVICES.openai.baseURL }
+  const { user, changeAddress, bridge, key } = renderStep({
+    ...EMPTY,
+    accounts: [legacy],
+    chat: { accountId: legacy.id, model: 'pro' },
+  })
+  await changeAddress(`${legacy.baseURL}/responses`)
+  expect(screen.getByRole('button', { name: '接口协议 Responses' })).toBeInTheDocument()
+  expect(key.getAttribute('placeholder')).not.toContain(legacy.keyHint)
+  await user.type(key, 'sk-test{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ id: null, service: 'custom', protocol: 'responses', apiKey: 'sk-test' }),
+    'chat',
+  )
+})
+
+it('splits only the last suffix even when a relay prefix itself ends in a protocol path', async () => {
+  const { user, changeAddress, bridge, key, address } = renderStep()
+  const prefix = `${RELAY.baseURL}/messages`
+  await changeAddress(`${prefix}/responses`)
+  await user.type(key, 'sk-test{enter}')
+  expect(address).toHaveValue(prefix)
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ baseURL: prefix, protocol: 'responses' }),
+    'chat',
+  )
+})
+
+it('accepts a manual model when an existing relay no longer lists models', async () => {
+  const { user, bridge } = renderStep(SAVED)
+  bridge.listModels.mockResolvedValueOnce([])
+  await user.click(screen.getByRole('button', { name: '连接' }))
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), 'custom-id{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ id: RELAY.id, apiKey: '', manualModel: 'custom-id' }),
+    'chat',
+  )
+})
+
+it('keeps a new account separate when manual entry would match a saved protocol at the same address', async () => {
+  const other = { ...RELAY, id: 'custom-other', protocol: 'messages' as const, keyHint: '••••5678' }
+  const accounts = [RELAY, other]
+  const { user, key, bridge, changeProtocol } = renderStep({ ...EMPTY, accounts })
+  const created = { ...RELAY, id: 'custom-new', keyHint: '••••9012', manualModel: 'new-model' }
+  bridge.saveAccount
+    .mockResolvedValueOnce({ kind: 'manual' })
+    .mockResolvedValue({ ...EMPTY, accounts: [...accounts, created] })
+  bridge.listModels.mockResolvedValue([created.manualModel])
+  await user.type(key, 'sk-new9012{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: null, protocol: 'chat' }), 'chat')
+  expect(key.getAttribute('placeholder')).not.toContain(RELAY.keyHint)
+  await changeProtocol('Chat Completions')
+  expect(key).toHaveValue('sk-new9012')
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), 'new-model{enter}')
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: null, apiKey: 'sk-new9012', manualModel: 'new-model' }),
+    'chat',
+  )
+  expect(bridge.listModels).toHaveBeenCalledWith(created.id)
+})
+
+it('keeps the chosen relay account when retrying a key change with a manual model', async () => {
+  const other = { ...RELAY, id: 'custom-other', protocol: 'messages' as const, keyHint: '••••5678' }
+  const { user, key, bridge, changeProtocol } = renderStep({ ...ACTIVE, accounts: [RELAY, other] })
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'manual' }).mockResolvedValue({
+    ...ACTIVE,
+    accounts: [RELAY, { ...other, manualModel: 'new-model' }],
+  })
+  bridge.listModels.mockResolvedValue(['new-model'])
+  await changeProtocol('Messages')
+  await user.type(key, 'sk-new9012{enter}')
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), 'new-model{enter}')
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: other.id, apiKey: 'sk-new9012', manualModel: 'new-model', protocol: 'messages' }),
+    'chat',
+  )
+  expect(bridge.listModels).toHaveBeenCalledWith(other.id)
+})
+
+it('keeps an existing relay prefix intact while editing its manual model', async () => {
+  const saved = { ...RELAY, baseURL: `${RELAY.baseURL}/messages`, protocol: 'responses' as const, manualModel: 'pro' }
+  const { user, bridge } = renderStep({ ...ACTIVE, accounts: [saved] })
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), '-new{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ id: saved.id, baseURL: saved.baseURL, protocol: saved.protocol, manualModel: 'pro-new' }),
+    'chat',
+  )
+})
+
+it('uses a typed model ID when the relay has no model list and retains the key for this retry', async () => {
+  const { user, bridge, key, connect, onNext } = renderStep()
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'manual' }).mockResolvedValue({
+    ...SAVED,
+    accounts: [{ ...RELAY, manualModel: 'custom-id' }],
+  })
+  bridge.listModels.mockResolvedValue(['custom-id'])
+  await connect()
+  expect(screen.getByRole('status')).toHaveTextContent('接口未提供模型列表')
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+  expect(bridge.listModels).not.toHaveBeenCalled()
+  expect(key).toHaveValue('  sk-relay1234  ')
+  expect(screen.getByRole('textbox', { name: '模型 ID' })).toHaveFocus()
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), ' custom-id {enter}')
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: null, apiKey: 'sk-relay1234', manualModel: 'custom-id' }),
+    'chat',
+  )
+  expect(screen.getByRole('status')).toHaveTextContent('已保存')
+  await user.click(screen.getByRole('button', { name: '下一步' }))
+  expect(bridge.setChatModel).toHaveBeenCalledWith({ accountId: RELAY.id, model: 'custom-id' })
+  expect(onNext).toHaveBeenCalledOnce()
+})
+
+it('switches between saved protocols on one relay without reusing a typed key or overwriting either account', async () => {
+  const other = { ...RELAY, id: 'other', protocol: 'messages' as const, keyHint: '••••5678' }
+  const { user, key, changeProtocol, bridge } = renderStep({ ...ACTIVE, accounts: [RELAY, other] })
+  await user.type(key, 'sk-replacement')
+  await changeProtocol('Messages')
+  expect(key).toHaveValue('')
+  expect(key.getAttribute('placeholder')).toContain(other.keyHint)
+  await user.click(screen.getByRole('button', { name: '连接' }))
+  expect(bridge.listModels).toHaveBeenCalledWith(other.id)
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+})
+
+it('leaves the active model unchanged on cancel when changing protocol would drop it', async () => {
+  const { user, changeProtocol, bridge, onNext } = renderStep(ACTIVE)
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'confirm', model: 'pro' })
+  await changeProtocol('Responses')
+  await user.click(screen.getByRole('button', { name: '连接' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('pro')
+  await user.click(screen.getByRole('button', { name: '取消' }))
+  expect(bridge.saveAccount).toHaveBeenCalledOnce()
+  expect(bridge.listModels).not.toHaveBeenCalled()
+  expect(bridge.setChatModel).not.toHaveBeenCalled()
+  expect(onNext).not.toHaveBeenCalled()
+})
+
+it('retries a protocol change for the same account only after confirming the specific main model', async () => {
+  const { user, changeProtocol, bridge } = renderStep(ACTIVE)
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'confirm', model: 'pro' }).mockResolvedValue({
+    ...SAVED,
+    accounts: [{ ...RELAY, protocol: 'responses' }],
+  })
+  await changeProtocol('Responses')
+  await user.click(screen.getByRole('button', { name: '连接' }))
+  expect(bridge.saveAccount).toHaveBeenCalledWith(
+    expect.objectContaining({ id: RELAY.id, apiKey: '', protocol: 'responses' }),
+    'chat',
+  )
+  await user.click(screen.getByRole('button', { name: strings().models.account.replaceConfirm }))
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: RELAY.id, protocol: 'responses', replaceModel: 'pro' }),
+    'chat',
+  )
+  expect(bridge.listModels).toHaveBeenCalledWith(RELAY.id)
 })
 
 it('keeps a single listed model ready to confirm and retries a failed choice without adding another account', async () => {

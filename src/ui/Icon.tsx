@@ -32,6 +32,12 @@ const PATHS = {
       <path d="m15.5 15.5 4 4" />
     </>
   ),
+  ban: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
   down: <path d="m7 10 5 5 5-5" />,

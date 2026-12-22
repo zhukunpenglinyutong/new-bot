@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Markdown } from './Markdown'
 import { NavigationContext } from '../NavigationContext'
@@ -64,15 +65,44 @@ it('bolds a phrase that ends in Chinese punctuation and runs straight into more 
   expect(screen.getByText('「没找到」', { selector: 'strong' })).toBeInTheDocument()
 })
 
-it('shows an image from a file:// URL through the library, by its decoded path', () => {
-  renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
-  expect(screen.getByRole('img', { name: '海报' })).toHaveAttribute('src', `attachment:${LIBRARY_IMAGE}`)
+it.each([
+  [LIBRARY_IMAGE_URL, LIBRARY_IMAGE],
+  ['海报/初稿%20%231.PNG', '海报/初稿 #1.PNG'],
+  ['</Users/me/海报 1.webp>', '/Users/me/海报 1.webp'],
+  ['file:///E:/生图专用/图%201.jpg', 'E:/生图专用/图 1.jpg'],
+  ['<E:\\图片\\_草稿\\图 1.jpeg>', 'E:/图片/_草稿/图 1.jpeg'],
+  ['E:/project/海报.gif', 'E:/project/海报.gif'],
+])('loads %s through the attachment service using the decoded local path', (target, path) => {
+  renderReply(`![海报](${target})`)
+  expect(screen.getByRole('img', { name: '海报' })).toHaveAttribute('src', `attachment:${path}`)
 })
 
-it('shows only the description of a remote image', () => {
-  renderReply('![海报](https://example.com/a.png)')
+it.each([
+  'https://example.com/a.png',
+  '//example.com/a.png',
+  'file://host/share/a.png',
+  '%5C%5Chost%5Cshare%5Ca.png',
+  'data:image/png;base64,AAAA',
+  'javascript:alert(1)',
+  'a%00.png',
+  'a%FF.png',
+  'file:///library/report.pdf',
+  'file:///library/%2e%2e/secret.png',
+  'E:\\library\\..\\secret.png',
+  'image.svg',
+])('leaves %s as the description without loading it or offering a preview', (target) => {
+  renderReply(`![海报](${target})`)
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
   expect(screen.getByText('海报')).toBeInTheDocument()
+})
+
+it('removes the broken preview and keeps the description when an image is unavailable on a device', () => {
+  renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
+  fireEvent.error(screen.getByRole('img'))
+  expect(screen.getByText(/海报/)).toBeVisible()
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('img')).toBeNull()
 })
 
 it('opens the file a file:// link points to', () => {
@@ -81,10 +111,75 @@ it('opens the file a file:// link points to', () => {
   expect(openFile).toHaveBeenCalledWith(LIBRARY_IMAGE)
 })
 
+it.each([
+  ['082-平台组件使用说明.md', '082-平台组件使用说明.md'],
+  ['报告/周报%20%231.md#摘要', '报告/周报 #1.md'],
+  ['notes%5Cfile.md', 'notes\\file.md'],
+  ['/Users/me/library/说明.md', '/Users/me/library/说明.md'],
+  ['C:/data/library/说明.md', 'C:/data/library/说明.md'],
+  ['file:///C:/data/library/说明.md', 'C:/data/library/说明.md'],
+  ['C:\\data\\library\\说明.md', 'C:/data/library/说明.md'],
+  ['C:\\Users\\alice\\.new-bot\\data\\library\\说明.md', 'C:/Users/alice/.new-bot/data/library/说明.md'],
+  ['C:\\_files\\报告%20%231.md', 'C:/_files/报告 #1.md'],
+  ['<C:\\Users\\alice\\.new-bot\\项目 1.md>', 'C:/Users/alice/.new-bot/项目 1.md'],
+])('opens %s through the library using the target rather than the displayed name', (target, path) => {
+  const openFile = renderReply(`[查看说明](${target})`)
+  fireEvent.click(screen.getByRole('button', { name: '查看说明' }))
+  expect(openFile).toHaveBeenCalledWith(path)
+})
+
+it('copies the Windows path from a reference link without changing an inline code sample', async () => {
+  const user = userEvent.setup()
+  const path = 'D:\\工作\\.new-bot\\data\\library\\周报.md'
+  const example = `[示例](${path})`
+  renderReply(`[周报][file]\n\n\`${example}\`\n\n[file]: ${path}`)
+  expect(screen.getByRole('code')).toHaveTextContent(example)
+  await user.pointer({ target: screen.getByRole('button', { name: '周报' }), keys: '[MouseRight]' })
+  await user.click(screen.getByRole('menuitem', { name: '复制路径' }))
+  expect(await navigator.clipboard.readText()).toBe('D:/工作/.new-bot/data/library/周报.md')
+})
+
+it('keeps parent directories in Windows paths out of the library links', () => {
+  renderReply('[越界](C:\\library\\..\\私有.md)')
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
+it('copies the decoded path from the file menu without opening the file', async () => {
+  const user = userEvent.setup()
+  const openFile = renderReply(`[原图](${LIBRARY_IMAGE_URL})`)
+  await user.pointer({ target: screen.getByRole('button', { name: '原图' }), keys: '[MouseRight]' })
+  await user.click(screen.getByRole('menuitem', { name: '复制路径' }))
+  expect(await navigator.clipboard.readText()).toBe(LIBRARY_IMAGE)
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: '已复制' })).toBeVisible())
+  expect(openFile).not.toHaveBeenCalled()
+})
+
+it('keeps web URLs ending in file extensions as external links', () => {
+  const url = 'https://example.com/guide.md'
+  renderReply(`[网页](${url})`)
+  expect(screen.getByRole('link', { name: '网页' })).toHaveAttribute('href', url)
+})
+
+it('leaves invalid and unsafe file targets as plain text', () => {
+  renderReply(
+    '[无效](%FF.md) [越界](%2e%2e/私有.md) [共享](file://host/share.md) [脚本](javascript:alert(1)) [换行](a%0Ab.md)',
+  )
+  expect(screen.getByText(/无效/)).toHaveTextContent('无效 越界 共享 脚本 换行')
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 it('opens a library image at full size when clicked', () => {
   renderReply(`![海报](${LIBRARY_IMAGE_URL})`)
   fireEvent.click(screen.getByRole('button', { name: '查看 海报' }))
   expect(screen.getByRole('dialog', { name: '海报' })).toBeInTheDocument()
+})
+
+it('previews a linked local image without opening the enclosing file link', async () => {
+  const openFile = renderReply('[![海报](图片/海报.png)](说明.md)')
+  fireEvent.click(screen.getByRole('button', { name: '查看 海报' }))
+  expect(openFile).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.getByRole('dialog', { name: '海报' })).toBeVisible())
 })
 
 it("opens a skill named in a reply, the chat's own unless the link says whose", () => {

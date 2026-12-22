@@ -145,12 +145,13 @@ const unreachableModel = () =>
     },
   })
 
-const missingModel = () =>
+const modelReturning404 = (message: string, data?: unknown) =>
   new MockLanguageModelV4({
     modelId: 'kimi-k2',
     doStream: async () => {
       throw new APICallError({
-        message: "Model 'kimi-k2' not found. Available models: qwen3",
+        message,
+        data,
         url: 'http://127.0.0.1:8000/v1/chat/completions',
         requestBodyValues: {},
         statusCode: 404,
@@ -638,26 +639,34 @@ describe('harness turn', () => {
     expect(store.history('chief')).toEqual([])
   })
 
-  it("records the API's response id on each paragraph it streams, and none when the API gives none", async () => {
-    const withId = {
-      stream: simulateReadableStream({
-        chunks: [
-          { type: 'stream-start' as const, warnings: [] },
-          { type: 'raw' as const, rawValue: { id: 'chatcmpl-42', choices: [] } },
-          { type: 'text-start' as const, id: 't' },
-          { type: 'text-delta' as const, id: 't', delta: '好的。' },
-          { type: 'text-end' as const, id: 't' },
-          { type: 'finish' as const, finishReason: { unified: 'stop' as const, raw: undefined }, usage },
-        ],
-      }),
-    }
-    const { store, harness } = setup(new MockLanguageModelV4({ doStream: [withId, step('收到。')] }))
-    await harness.send('chief', '在吗')
-    await harness.send('chief', '还在吗')
+  it.each([
+    { rawValue: { id: 'chatcmpl-42', choices: [] }, requestId: 'chatcmpl-42' },
+    { rawValue: { type: 'response.created', response: { id: 'resp_42' } }, requestId: 'resp_42' },
+    { rawValue: { type: 'message_start', message: { id: 'msg_42' } }, requestId: 'msg_42' },
+    { rawValue: { type: 'response.output_item.added', id: 'item_42' }, requestId: undefined },
+  ])(
+    "records the API's response id ($requestId) only on paragraphs from that response",
+    async ({ rawValue, requestId }) => {
+      const withId = {
+        stream: simulateReadableStream({
+          chunks: [
+            { type: 'stream-start' as const, warnings: [] },
+            { type: 'raw' as const, rawValue },
+            { type: 'text-start' as const, id: 't' },
+            { type: 'text-delta' as const, id: 't', delta: '好的。' },
+            { type: 'text-end' as const, id: 't' },
+            { type: 'finish' as const, finishReason: { unified: 'stop' as const, raw: undefined }, usage },
+          ],
+        }),
+      }
+      const { store, harness } = setup(new MockLanguageModelV4({ doStream: [withId, step('收到。')] }))
+      await harness.send('chief', '在吗')
+      await harness.send('chief', '还在吗')
 
-    const replies = store.history('chief').filter((entry) => entry.kind === 'bot')
-    expect(replies.map((entry) => entry.kind === 'bot' && entry.requestId)).toEqual(['chatcmpl-42', undefined])
-  })
+      const replies = store.history('chief').filter((entry) => entry.kind === 'bot')
+      expect(replies.map((entry) => entry.kind === 'bot' && entry.requestId)).toEqual([requestId, undefined])
+    },
+  )
 
   it('records on each reply the model that wrote it', async () => {
     const { store, harness } = setup(new MockLanguageModelV4({ modelId: 'deepseek-flash', doStream: [step('在。')] }))
@@ -3596,17 +3605,48 @@ describe('model choices', () => {
     expect(events).not.toContainEqual(expect.objectContaining({ kind: 'error' }))
   })
 
-  it('replies on the main model when the server of the chosen one no longer has it', async () => {
+  it.each([
+    { message: "Model 'kimi-k2' not found. Available models: qwen3" },
+    { message: 'The model `kimi-k2` was not found' },
+    { message: 'Not Found', data: { error: "model 'kimi-k2' not found" } },
+    { message: 'Not Found', data: { error: 'Not Found', message: "Model 'kimi-k2' was not found" } },
+    { message: 'Not Found', data: { error: { code: 404, message: "Model 'kimi-k2' does not exist" } } },
+    { message: 'Not found', data: { error: { code: 'model_not_found' } } },
+    { message: 'Not found', data: { type: 'error', error: { type: 'not_found_error', message: 'model: kimi-k2' } } },
+  ])(
+    'replies on the main model when the server of the chosen one no longer has it ($message)',
+    async ({ message, data }) => {
+      const main = new MockLanguageModelV4({ doStream: [step('主模型的回复')] })
+      const chosen = modelReturning404(message, data)
+      const { store, harness } = setup(main, undefined, NO_MCP, choicesOf({ 'kimi-k2': chosen }))
+      store.updateBot('chief', { model: KIMI })
+      await harness.send('chief', '在吗')
+      expect(store.history('chief').at(-1)).toMatchObject({
+        kind: 'bot',
+        text: '主模型的回复',
+        model: 'mock-model-id',
+        fallbackFrom: 'kimi-k2',
+      })
+    },
+  )
+
+  it.each([
+    { message: 'Not Found' },
+    { message: 'Not Found', data: { error: 'Route /model was not found' } },
+    { message: 'Not Found', data: { error: "Model 'kimi-k2' not found", message: 'Please use /v1/responses' } },
+    { message: 'Not Found', data: { error: 'Route not found', message: "Model 'kimi-k2' not found" } },
+    { message: 'Not Found', data: { error: { code: 'model_not_found' }, message: 'Endpoint not found' } },
+    { message: 'Not Found', data: { error: { code: 404, message: 'Not Found' } } },
+    { message: 'Model endpoint not found. Please use /v1/responses instead.' },
+    { message: 'Unsupported endpoint /v1/chat/completions', data: { error: { code: 'model_not_found' } } },
+  ])('keeps a request off the main model when the chosen API says "$message"', async ({ message, data }) => {
     const main = new MockLanguageModelV4({ doStream: [step('主模型的回复')] })
-    const { store, harness } = setup(main, undefined, NO_MCP, choicesOf({ 'kimi-k2': missingModel() }))
+    const chosen = modelReturning404(message, data)
+    const { store, harness } = setup(main, undefined, NO_MCP, choicesOf({ 'kimi-k2': chosen }))
     store.updateBot('chief', { model: KIMI })
     await harness.send('chief', '在吗')
-    expect(store.history('chief').at(-1)).toMatchObject({
-      kind: 'bot',
-      text: '主模型的回复',
-      model: 'mock-model-id',
-      fallbackFrom: 'kimi-k2',
-    })
+    expect(main.doStreamCalls).toHaveLength(0)
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'error', message: expect.stringContaining('协议') }))
   })
 
   it('replies on the main model when the account of the chosen one is gone', async () => {

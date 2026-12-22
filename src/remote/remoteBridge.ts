@@ -163,6 +163,8 @@ export function createRemoteBridge(): { bridge: AppBridge; connection: Connectio
     restoreBackup: desktopOnly,
     getModelServices: desktopOnly,
     listModels: desktopOnly,
+    previewAccount: desktopOnly,
+    testAccount: desktopOnly,
     saveAccount: desktopOnly,
     removeAccount: desktopOnly,
     setChatModel: desktopOnly,

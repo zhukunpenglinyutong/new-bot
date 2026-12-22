@@ -1,7 +1,7 @@
 import { motion, useIsPresent } from 'motion/react'
 import type { ReactNode } from 'react'
 import { BotAvatar } from '../bot/BotAvatar'
-import { Icon } from '../ui/Icon'
+import { MenuIcon } from '../ui/ContextMenu'
 import { POP } from '../ui/motion'
 import type { MentionCandidate } from './mentionCandidates'
 import { strings } from '../../shared/strings'
@@ -76,7 +76,7 @@ function rowOf(candidate: MentionCandidate): {
         key: `${candidate.label}/${candidate.detail ?? ''}`,
         picture: (
           <span className="grid size-5 shrink-0 place-items-center text-soft">
-            {candidate.icon && <Icon name={candidate.icon} />}
+            <MenuIcon icon={candidate.icon} />
           </span>
         ),
         name: candidate.label,

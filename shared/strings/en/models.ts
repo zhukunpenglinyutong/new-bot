@@ -1,4 +1,5 @@
 import { APP_NAME } from '../../appIdentity'
+import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
 export const models: Strings['models'] = {
@@ -48,6 +49,23 @@ export const models: Strings['models'] = {
     hideKey: 'Hide key',
     showKey: 'Show key',
     address: 'API address',
+    protocol: 'API protocol',
+    manualModel: 'Model ID',
+    manualHint: 'This API did not list any models. Enter a model ID manually.',
+    automatic: 'Fetch automatically',
+    replaceTitle: 'Choose a new main model',
+    replaceWarning: (model) =>
+      `${model} is missing from the new list. Saving will clear the main model. Choose another to continue.`,
+    replaceConfirm: 'Save and choose',
+    test: 'Test connection',
+    testModel: 'Test model',
+    testHint:
+      'This sends one test message to the model and may incur a small charge. Your chat history stays private and your main model stays the same.',
+    sendTest: 'Send test',
+    testing: 'Testing…',
+    testSuccess: (model) => `${model} replied to the test message`,
+    protocolHint: (protocol) => `The provider recommends ${protocol}.`,
+    switchProtocol: (protocol) => `Use ${protocol}`,
     back: 'Back',
     close: 'Close',
     name: 'Name',
@@ -68,7 +86,7 @@ export const models: Strings['models'] = {
     keyAgain: 'The address changed, so enter the key again',
     pasteKey: 'Paste the API key',
     keyOptional: 'Leave empty if none',
-    addCompatible: 'Add a compatible API',
+    addCustom: 'Add custom API',
     connectService: (name) => `Connect ${name}`,
     save: 'Save',
     connect: 'Connect',
@@ -80,13 +98,21 @@ export const models: Strings['models'] = {
     addAccount: 'Add account',
     close: 'Close',
     search: 'Search providers',
-    noMatch: (query, customName) =>
-      `No match for “${query}”. Anything OpenAI-compatible can connect through “${customName}”`,
+    noMatch: (query, customName) => `No match for “${query}”. Try “${customName}”.`,
     localHint: 'Models on this computer; the key is optional',
     hostedKeyHint: `From ${APP_NAME}, no sign-up`,
     customHint: 'Relays, company intranets and self-hosted services',
   },
   menu: {
+    search: 'Search models or providers',
+    clear: 'Clear search',
+    all: 'All models',
+    providers: 'Providers',
+    results: (count) => plural(count, 'result'),
+    showOthers: (count) => `Show ${plural(count, 'result')} from other providers`,
+    move: 'Move',
+    select: 'Select',
+    noMatches: 'No matching models',
     noAccounts: 'No accounts yet',
     accountChanged: 'This account changed. Choose a model again.',
     loading: 'Loading models…',

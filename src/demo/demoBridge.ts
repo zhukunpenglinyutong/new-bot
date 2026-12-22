@@ -435,6 +435,8 @@ export function createDemoBridge(): AppBridge {
     ...customization,
     getModelServices: async () => DEMO_MODEL_SERVICES,
     listModels: async () => DEMO_MODELS,
+    previewAccount: webOnly,
+    testAccount: webOnly,
     saveAccount: webOnly,
     removeAccount: webOnly,
     setChatModel: webOnly,

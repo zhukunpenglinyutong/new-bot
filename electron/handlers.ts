@@ -56,6 +56,7 @@ import { MiniAppId, Version } from './libraryResponses'
 import { createMcpLoginStore } from './mcpLogins'
 import { createModelServices } from './modelServices'
 import { createNotifier } from './notifications'
+import { pickChatImage } from './pickChatImage'
 import { pickSkill } from './pickSkill'
 import { createUpdates } from './updates'
 
@@ -205,6 +206,7 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     decisionCounts: () => Object.fromEntries(store.get().roster.map((id) => [id, store.decisionCount(id)])),
     context: (botId) => harness.context(BotId.parse(botId)),
     setDebug: (isOn) => harness.setDebug(z.boolean().parse(isOn)),
+    pickChatImage: (file) => pickChatImage(window(), file, limits.get().attachmentMegabytes),
     openLibraryItem: async (file) => {
       const { absolute, kind } = libraryFile(workspace, LibraryPath.parse(file))
       // a bot can write a .command or .html file; opening it would run what the model wrote
@@ -276,7 +278,12 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
     deleteBot: (botId) => harness.deleteBot(BotId.parse(botId)),
     getModelServices: () => modelServices.view(),
     listModels: (accountId) => modelServices.listModels(accountId),
-    saveAccount: async (input, use) => withModelsShown(await modelServices.saveAccount(input, use)),
+    previewAccount: (input) => modelServices.previewAccount(input),
+    testAccount: (input, model) => modelServices.testAccount(input, model),
+    saveAccount: async (input, use) => {
+      const result = await modelServices.saveAccount(input, use)
+      return 'kind' in result ? result : withModelsShown(result)
+    },
     removeAccount: (accountId) => withModelsShown(modelServices.removeAccount(accountId)),
     setChatModel: (choice) => withModelsShown(modelServices.setChatModel(choice)),
     setSearchProvider: (provider) => modelServices.setSearchProvider(provider),

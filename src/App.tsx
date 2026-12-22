@@ -27,6 +27,7 @@ import { useGuide } from './guide/useGuide'
 import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
+import { useLibraryFile } from './library/useLibraryFile'
 import { MiniAppHost } from './miniApp/MiniAppHost'
 import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { type MessageFocus, NavigationContext, type TaskRef } from './NavigationContext'
@@ -84,7 +85,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
   const [ability, setAbility] = useState<OpenedAbility | null>(null)
-  const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
   const focusNonce = useRef(0)
   const [focusedMessage, setFocusedMessage] = useState<(MessageFocus & { botId: string }) | null>(null)
   const [drafts] = useState(createDrafts)
@@ -113,12 +113,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     notices.seen(id)
   }
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
-  // a reply links a file by its absolute path; the dialog knows it by its path in the library, as the panel lists it
-  const openLibraryFile = (botId: string, path: string) =>
-    bridge.readLibraryFile(path).then(
-      (file) => setLibraryFile({ botId, path: file.path }),
-      (error) => harness.reportFailure(strings().app.failures.openFile, error),
-    )
   const harness = useHarness(bridge, {
     activeId: bot.id,
     drafts,
@@ -194,6 +188,11 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     .filter(({ id }) => harness.thread(id).progress || harness.thread(id).panel.tasks.some(isUnfinished))
     .map(({ name }) => name)
   const thread = harness.thread(bot.id)
+  const {
+    request: libraryFile,
+    open: openLibraryFile,
+    close: closeLibrary,
+  } = useLibraryFile(bridge, bot.id, thread.panel.library)
   const onSuggest = (texts: string[]) => drafts.edit(bot.id, suggest(texts))
   const accent = preferences.accent === 'bot' ? bot.color : undefined
   const answerDuty = (offer: string, isAccepted: boolean, isReviewOn: boolean) =>
@@ -279,7 +278,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bubbleColor={accent}
                     sendKey={preferences.sendKey}
                     attachmentUrl={bridge.attachmentUrl}
-                    onOpenFile={(path) => openLibraryFile(bot.id, path)}
+                    onPickChatImage={bridge.pickChatImage}
+                    onOpenFile={openLibraryFile}
                     onSend={(text, files, quoteSeq) => {
                       const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
                       if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
@@ -349,7 +349,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                       miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(id, isEnabled) => harness.setRoutineEnabled(bot.id, id, isEnabled)}
-                      onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
+                      onOpenLibraryItem={openLibraryFile}
                       onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
                       onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
                       onPickAvatar={(avatar) => setSidebar((state) => setBotAvatar(state, bot.id, avatar))}
@@ -381,16 +381,16 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <AnimatePresence>
                 {libraryFile && (
                   <LibraryDialog
-                    botId={libraryFile.botId}
+                    key={libraryFile.key}
+                    initial={libraryFile}
                     botName={bots.find((candidate) => candidate.id === libraryFile.botId)?.name ?? libraryFile.botId}
                     library={harness.thread(libraryFile.botId).panel.library}
-                    path={libraryFile.path}
                     reader={bridge}
                     onAsk={(text) => {
-                      setLibraryFile(null)
+                      closeLibrary()
                       fill(libraryFile.botId, text)
                     }}
-                    onClose={() => setLibraryFile(null)}
+                    onClose={closeLibrary}
                   />
                 )}
               </AnimatePresence>

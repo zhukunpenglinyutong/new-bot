@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { strings } from '../shared/strings'
-import type { ServiceId } from '../shared/modelServices'
+import { containsApiKey, type ModelProtocol, type ServiceId } from '../shared/modelServices'
 
 const TIMEOUT_MS = 10_000
 
@@ -31,19 +31,17 @@ const statusErrors = (): Record<number, string> => ({
 const NOT_FOR_CHAT =
   /embed|whisper|tts|dall-e|audio|transcri|moderation|rerank|speech|realtime|image|video|sora|veo|seedream|seedance|cogview|cogvideo|kolors|flux|wan2|wanx/i
 
-/**
- * The chat models an OpenAI-compatible endpoint lists at GET {baseURL}/models, by name. Getting the list proves the
- * address and the key work, so connecting an account calls this first; it throws a readable reason when they do not.
- */
-export async function listModels({ service, apiKey, baseURL }: Endpoint): Promise<string[]> {
-  const body = await getJson(`${baseURL}/models`, apiKey)
+export async function listModels(endpoint: Endpoint): Promise<string[]> {
+  const { service, baseURL, apiKey } = endpoint
+  const body = await getJson(`${baseURL}/models`, endpoint)
   // OpenRouter lists its models to anyone, so only /key shows whether the key works
-  if (service === 'openrouter') await getJson(`${baseURL}/key`, apiKey)
-  const ids = modelIdsOf(body).filter((id) => !NOT_FOR_CHAT.test(id))
+  if (service === 'openrouter') await getJson(`${baseURL}/key`, endpoint)
+  const ids = modelIdsOf(body).filter((id) => !NOT_FOR_CHAT.test(id) && (!apiKey || !containsApiKey(id, apiKey)))
   return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
 }
 
 interface Endpoint {
+  protocol?: ModelProtocol
   service: ServiceId
   apiKey: string
   baseURL: string
@@ -73,16 +71,23 @@ function modelIdOf(model: z.output<typeof ListedModel>): string | null {
   return model.id ?? model.slug ?? null
 }
 
-async function getJson(url: string, apiKey: string): Promise<unknown> {
+async function getJson(url: string, { apiKey, service, protocol }: Endpoint): Promise<unknown> {
+  const headers: Record<string, string> = {}
+  if (protocol === 'messages') {
+    headers['anthropic-version'] = '2023-06-01'
+    if (apiKey) headers['x-api-key'] = apiKey
+  } else if (apiKey) headers.Authorization = `Bearer ${apiKey}`
   let res: Response
   try {
     res = await fetch(url, {
-      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      headers,
+      redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
     throw new Error(strings().harness.modelList.unreachable)
   }
+  if (service === 'custom' && [404, 405, 501].includes(res.status)) return []
   if (!res.ok) throw new Error(statusErrors()[res.status] ?? strings().harness.modelList.httpError(res.status))
   const body: unknown = await res.json().catch(() => undefined)
   // gateways serve their web page with 200 on unknown paths, so a missing /v1 looks like success

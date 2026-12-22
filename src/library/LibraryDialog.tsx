@@ -8,12 +8,12 @@ import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
 import { IconButton } from '../ui/IconButton'
 import { FileView, type LibraryReader } from './FileView'
+import type { LibraryRequest } from './useLibraryFile'
 
 interface Props {
-  botId: string
   botName: string
   library: LibraryItem[] // the bot's panel lists them; kept up to date by the harness's events
-  path: string // the file to open first
+  initial: LibraryRequest
   reader: LibraryReader
   onAsk: (text: string) => void // closes the dialog and puts the text in the bot's message box
   onClose: () => void
@@ -27,26 +27,28 @@ interface Opened {
 }
 
 /** A bot's library in the app: its files on the left, the open one on the right to look at, edit and compare. */
-export function LibraryDialog({ botId, botName, library, path, reader, onAsk, onClose }: Props) {
+export function LibraryDialog({ botName, library, initial, reader, onAsk, onClose }: Props) {
   const words = strings().library
-  const writtenAtOf = (file: string) => library.find((item) => item.path === file)?.writtenAt ?? 0
-  const [opened, setOpened] = useState<Opened>(() => ({ path, loads: 0, knownAt: writtenAtOf(path) }))
-  const [draft, setDraft] = useState<string | null>(null)
+  const path = initial.file?.kind === 'loaded' ? initial.file.value.path : ''
+  const writtenAtOf = (file: string, items = library) => items.find((item) => item.path === file)?.writtenAt ?? 0
+  const [{ selected, draft }, setView] = useState<{ selected?: Opened; draft: string | null }>({ draft: null })
+  const opened = selected ?? { path, loads: 0, knownAt: writtenAtOf(path, initial.library) }
+  const setDraft = (text: string | null) => setView((current) => ({ ...current, draft: text }))
   const [pending, setPending] = useState<(() => void) | null>(null) // what waits for the user to drop their draft
   // a read per load, kept so a render again (StrictMode's too) suspends on the same one
   const [reads] = useState(() => new Map<string, Promise<Loaded<LibraryFile>>>())
   const listedAt = writtenAtOf(opened.path)
-  // the bot wrote the open file and the user has changed nothing: show what it wrote
-  if (draft === null && listedAt > opened.knownAt) setOpened({ ...opened, loads: opened.loads + 1, knownAt: listedAt })
+  const open = (file: string) =>
+    setView({ selected: { path: file, loads: opened.loads + 1, knownAt: writtenAtOf(file) }, draft: null })
+  if (draft === null && listedAt > opened.knownAt) open(opened.path)
   const key = `${opened.loads}:${opened.path}`
-  const read = reads.get(key) ?? settle(reader.readLibraryFile(opened.path))
-  reads.set(key, read)
+  const read =
+    reads.get(key) ??
+    (opened.loads === 0 ? initial.file && Promise.resolve(initial.file) : settle(reader.readLibraryFile(opened.path)))
+  if (read) reads.set(key, read)
 
+  const loading = <p className="flex-1 p-6 text-sm text-muted">{words.loading}</p>
   const guard = (action: () => void) => (draft === null ? action() : setPending(() => action))
-  const open = (file: string) => {
-    setOpened({ path: file, loads: opened.loads + 1, knownAt: writtenAtOf(file) })
-    setDraft(null)
-  }
 
   return (
     <Dialog
@@ -64,25 +66,31 @@ export function LibraryDialog({ botId, botName, library, path, reader, onAsk, on
           onOpen={(file) => file !== opened.path && guard(() => open(file))}
         />
       </nav>
-      <Suspense key={key} fallback={<p className="flex-1 p-6 text-sm text-muted">{words.loading}</p>}>
-        <FileView
-          file={read}
-          botId={botId}
-          botName={botName}
-          reader={reader}
-          draft={draft}
-          isChangedOnDisk={listedAt > opened.knownAt}
-          onDraft={setDraft}
-          onSaved={(writtenAt, content) => {
-            setOpened((current) => ({ ...current, knownAt: Math.max(current.knownAt, writtenAt) }))
-            setDraft((current) => (current === content ? null : current))
-          }}
-          onReload={() => {
-            setOpened({ ...opened, loads: opened.loads + 1, knownAt: listedAt })
-            setDraft(null)
-          }}
-          onAsk={(text) => guard(() => onAsk(text))}
-        />
+      <Suspense key={key} fallback={loading}>
+        {read ? (
+          <FileView
+            file={read}
+            botId={initial.botId}
+            botName={botName}
+            reader={reader}
+            draft={draft}
+            isChangedOnDisk={listedAt > opened.knownAt}
+            onDraft={setDraft}
+            onSaved={(writtenAt, content) => {
+              setView((current) => {
+                if (current.selected !== selected) return current
+                return {
+                  selected: { ...opened, knownAt: Math.max(opened.knownAt, writtenAt) },
+                  draft: current.draft === content ? null : current.draft,
+                }
+              })
+            }}
+            onReload={() => open(opened.path)}
+            onAsk={(text) => guard(() => onAsk(text))}
+          />
+        ) : (
+          loading
+        )}
       </Suspense>
       <IconButton
         icon="close"

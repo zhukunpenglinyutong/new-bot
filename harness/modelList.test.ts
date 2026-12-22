@@ -122,3 +122,26 @@ describe('listModels', () => {
     await expect(listModels(account)).rejects.toThrow('连不上接口地址')
   })
 })
+
+it('lists Messages models with the same credentials as inference and refuses redirects', async () => {
+  fetchMock.mockResolvedValue(json({ data: [{ id: 'relay-chat' }] }))
+  await expect(listModels({ ...account, protocol: 'messages' })).resolves.toEqual(['relay-chat'])
+  expect(fetchMock).toHaveBeenCalledWith(
+    account.baseURL + '/models',
+    expect.objectContaining({
+      headers: { 'x-api-key': account.apiKey, 'anthropic-version': '2023-06-01' },
+      redirect: 'error',
+    }),
+  )
+})
+
+it.each([404, 405, 501])('allows manual selection when the relay has no listing (%i)', async (status) => {
+  fetchMock.mockResolvedValue(json({}, status))
+  await expect(listModels(account)).resolves.toEqual([])
+  await expect(listModels({ ...account, service: 'openai' })).rejects.toThrow()
+})
+
+it('does not expose a credential echoed by the model catalog', async () => {
+  fetchMock.mockResolvedValue(json({ data: [{ id: account.apiKey }, 'other'] }))
+  await expect(listModels(account)).resolves.toEqual(['other'])
+})

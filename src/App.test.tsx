@@ -245,6 +245,8 @@ function fakeBridge(hasModel = true): AppBridge {
     setBotModel: vi.fn(async () => {}),
     getModelServices: vi.fn(async () => (hasModel ? CONNECTED : NOTHING_CONNECTED)),
     listModels: vi.fn(async () => ['deepseek-flash', 'deepseek-pro']),
+    previewAccount: vi.fn(async () => ['deepseek-flash']),
+    testAccount: vi.fn(async () => null),
     saveAccount: vi.fn(async () => CONNECTED),
     removeAccount: vi.fn(async () => NOTHING_CONNECTED),
     setChatModel: vi.fn(async () => CONNECTED),
@@ -307,6 +309,45 @@ afterEach(() => {
 })
 
 describe('App on a scripted bridge', () => {
+  it('previews a Windows image outside the library only after the user picks it, without sending it', async () => {
+    const user = userEvent.setup()
+    const pick = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ name: '原图.png', data: new Uint8Array([1]) })
+    bridge.pickChatImage = pick
+    renderApp()
+    const text = '![本地图片](E:\\project\\-AI-\\生图专用\\generated-images\\20261222-220234.png)'
+    await emit({ kind: 'entry', botId: 'chief', entry: { ...stamp(1), kind: 'bot', text } })
+    const image = screen.getByRole('img', { name: '本地图片' })
+    const path = 'E:/project/-AI-/生图专用/generated-images/20261222-220234.png'
+    expect(image).toHaveAttribute('src', `attachment:${path}`)
+    fireEvent.error(image)
+    expect(pick).not.toHaveBeenCalled()
+    const choose = () => screen.getByRole('button', { name: '选择本地图片' })
+    await user.click(choose())
+    expect(pick).toHaveBeenCalledWith(path)
+    expect(screen.queryByRole('img', { name: '本地图片' })).toBeNull()
+    await user.click(choose())
+    expect(await screen.findByRole('img', { name: '原图.png' })).toHaveAttribute('src', 'blob:test')
+    await user.click(screen.getByRole('button', { name: '查看 原图.png' }))
+    const preview = screen.getByRole('dialog', { name: '原图.png' })
+    expect(within(preview).getByRole('img')).toHaveAttribute('src', 'blob:test')
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
+  it('offers another choice when the selected file cannot be decoded as an image', async () => {
+    const user = userEvent.setup()
+    bridge.pickChatImage = async () => ({ name: '损坏.png', data: new Uint8Array([1]) })
+    renderApp()
+    await emit({ kind: 'entry', botId: 'chief', entry: { ...stamp(1), kind: 'bot', text: '![照片](/tmp/图.png)' } })
+    fireEvent.error(screen.getByRole('img', { name: '照片' }))
+    await user.click(screen.getByRole('button', { name: '选择本地图片' }))
+    fireEvent.error(await screen.findByRole('img', { name: '损坏.png' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('无法显示「损坏.png」')
+    expect(screen.getByRole('button', { name: '选择本地图片' })).toBeEnabled()
+  })
+
   it('sends through the bridge and renders streamed and committed replies as markdown', async () => {
     const user = userEvent.setup()
     renderApp()

@@ -8,8 +8,18 @@ files:
   - dist-electron/**
   - build/tray*.png # the tray icon, read at runtime; the rest of build/ only feeds the installers
   - package.json
-  - THIRD_PARTY_NOTICES.md # MIT notice for the bundled LiteLLM model catalog
   - "!node_modules/**"
+extraResources:
+  - from: .
+    to: licenses
+    filter:
+      - LICENSE
+      - TRADEMARKS.md
+      - COMMERCIAL.md
+      - docs/licenseGuide.md
+      - docs/licenseGuide.zh-CN.md
+      - docs/Apache-2.0.txt
+      - THIRD_PARTY_NOTICES.md
 mac:
   category: public.app-category.productivity
   icon: build/icon.icns
