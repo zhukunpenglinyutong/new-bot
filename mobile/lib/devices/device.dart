@@ -9,11 +9,11 @@ final class Device extends ChangeNotifier {
   final String id;
   final String? name;
   final bool isLocal;
-  final _threads = <Bot, Thread>{};
+  final _threads = <String, Thread>{};
   Connection? _connection;
   DateTime? _lastSynced;
 
-  Thread thread(Bot bot) => _threads.putIfAbsent(bot, Thread._);
+  Thread thread(Bot bot) => _threads.putIfAbsent(bot.id, Thread._);
   bool get isOnline => _connection != null;
   DateTime? get lastSynced => _lastSynced;
   int get unread => _threads.values.fold(0, (sum, chat) => sum + chat.unread);
@@ -59,7 +59,14 @@ final class Connection {
   void disconnect() => _device._disconnect(this);
 }
 
-enum Bot { chief, secretary }
+final class Bot {
+  const Bot(this.id, this.name);
+  final String id;
+  final String name;
+  static const chief = Bot('chief', '');
+  static const secretary = Bot('secretary', '');
+  static const values = [chief, secretary];
+}
 
 typedef Message = ({String id, int sequence, String text, bool isUser});
 
@@ -74,6 +81,12 @@ final class Thread extends ChangeNotifier {
 
   List<Message> get history => _history;
   int get unread => _unread;
+
+  void load(String input, List<Message> messages) {
+    draft = input;
+    _history = List.unmodifiable(messages);
+    notifyListeners();
+  }
 
   void open() {
     _isOpen = true;

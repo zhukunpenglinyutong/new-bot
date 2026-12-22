@@ -3,6 +3,7 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let model = PhoneModel()
   private let pairing = PhonePairing()
   override func application(
     _ application: UIApplication,
@@ -13,6 +14,7 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    model.register(engineBridge.applicationRegistrar.messenger())
     pairing.register(engineBridge.applicationRegistrar.messenger())
   }
 }

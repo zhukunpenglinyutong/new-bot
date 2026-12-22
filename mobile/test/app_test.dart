@@ -1,9 +1,12 @@
+import 'phone_test_host.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_bot_mobile/main.dart' as app;
 import 'package:new_bot_mobile/main_demo.dart' as demo;
 
 void main() {
+  phoneTestHost();
   testWidgets(
     'Offline startup has one device and drafts are private to each bot',
     (tester) async {
@@ -29,7 +32,7 @@ void main() {
       await back(tester, '返回');
       await tap(tester, '主 Bot');
       expect(find.text('周末计划'), findsOneWidget);
-      expect(find.text('发送'), findsNothing);
+      expect(find.bySemanticsLabel('发送'), findsOneWidget);
     },
   );
 

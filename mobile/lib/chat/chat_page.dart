@@ -1,3 +1,6 @@
+import 'package:new_bot_mobile/runtime/phone_scope.dart';
+import 'package:new_bot_mobile/runtime/phone_settings.dart';
+import 'package:new_bot_mobile/chat/local_composer.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:new_bot_mobile/chat/draft_field.dart';
 import 'package:new_bot_mobile/devices/bot_avatar.dart';
@@ -24,6 +27,8 @@ class ChatPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final thread = device.thread(bot);
+    final local = device.isLocal ? PhoneScope.of(context) : null;
+    final partial = local?.active == bot.id ? local?.partial ?? '' : '';
     return CupertinoPageScaffold(
       child: SafeArea(
         child: LayoutBuilder(
@@ -34,16 +39,19 @@ class ChatPage extends StatelessWidget {
               Expanded(
                 child: ListenableBuilder(
                   listenable: thread,
-                  builder: (context, child) => thread.history.isEmpty
+                  builder: (context, child) =>
+                      thread.history.isEmpty && partial.isEmpty
                       ? _EmptyChat(bot: bot)
-                      : _History(thread: thread),
+                      : _History(thread: thread, partial: partial),
                 ),
               ),
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: constraints.maxHeight * .45,
                 ),
-                child: DraftField(thread: thread, botName: bot.label(strings)),
+                child: local != null
+                    ? LocalComposer(runtime: local, bot: bot)
+                    : DraftField(thread: thread, botName: bot.label(strings)),
               ),
             ],
           ),
@@ -53,6 +61,11 @@ class ChatPage extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, Strings strings) {
+    final local = device.isLocal ? PhoneScope.of(context) : null;
+    final profile = local?.store.bots.singleWhere((row) => row.id == bot.id);
+    final name = profile != null && profile.name.isNotEmpty
+        ? profile.name
+        : bot.label(strings);
     final ink = Palette.ink.resolveFrom(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -82,7 +95,7 @@ class ChatPage extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          bot.label(strings),
+                          name,
                           style: Font.name.copyWith(color: ink),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -124,7 +137,25 @@ class ChatPage extends StatelessWidget {
               ),
             ),
           ),
-          action ?? const SizedBox(width: 44),
+          if (local != null)
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (_) => EditBot(
+                    runtime: local,
+                    profile: profile,
+                    initialName: name,
+                  ),
+                ),
+              ),
+              child: Icon(
+                CupertinoIcons.ellipsis_circle,
+                semanticLabel: strings.editBot,
+              ),
+            )
+          else
+            action ?? const SizedBox(width: 44),
         ],
       ),
     );
@@ -144,7 +175,9 @@ class _EmptyChat extends StatelessWidget {
           BotAvatar(bot, size: 80),
           const SizedBox(height: 16),
           Text(
-            Strings.of(context).draftHelp,
+            PhoneScope.of(context) == null
+                ? Strings.of(context).draftHelp
+                : Strings.of(context).localIntro,
             textAlign: TextAlign.center,
             style: Font.preview.copyWith(
               color: Palette.soft.resolveFrom(context),
@@ -157,7 +190,8 @@ class _EmptyChat extends StatelessWidget {
 }
 
 class _History extends StatefulWidget {
-  const _History({required this.thread});
+  const _History({required this.thread, required this.partial});
+  final String partial;
   final Thread thread;
 
   @override
@@ -182,7 +216,11 @@ class _HistoryState extends State<_History> {
 
   @override
   Widget build(BuildContext context) {
-    final history = widget.thread.history;
+    final history = [
+      ...widget.thread.history,
+      if (widget.partial.isNotEmpty)
+        (id: 'partial', sequence: -1, text: widget.partial, isUser: false),
+    ];
     return ListView.builder(
       controller: scroll,
       reverse: true,

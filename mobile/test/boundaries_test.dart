@@ -39,6 +39,10 @@ void main() {
 }
 
 bool allowed(String source, String uri) {
+  if (source == 'storage/phone_store.dart' &&
+      (uri == 'dart:io' || uri == 'package:sqlite3/sqlite3.dart')) {
+    return true;
+  }
   if (source == 'devices/device.dart') {
     return uri == 'package:flutter/foundation.dart';
   }

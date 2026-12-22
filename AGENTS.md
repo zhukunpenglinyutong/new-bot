@@ -155,7 +155,7 @@ src/        渲染进程（React）。只 import shared。
   | font size | 字体大小（`Preferences.fontSize`）。桌面端在「设置 → 通用 → 外观」选小、默认、大或特大，聊天和界面文字一起调整。选择保存在本机，设备端沿用默认字号。 |
   | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、浏览器局域网访问开关与设备（`devices.json`，只存令牌的哈希）、Mac 的独立 App 身份和授权（`mobile.bin`，加密保存私钥、令牌摘要与 Bot 范围）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
-  | mobile app | 独立手机 App（`mobile/`，Flutter + Dart）：默认使用「这台手机」，设备和 Bot 分别管理各自的会话、草稿和未读。模拟电脑只在演示入口。正常入口可配对一台 Mac，仅读取经授权的 Bot 名称 |
+  | mobile app | 独立手机 App（`mobile/`，Flutter + Dart）：默认使用「这台手机」，设备和 Bot 分别管理各自的会话、草稿和未读。模拟电脑只在演示入口。手机本机数据存入私有 SQLite，职责、记忆和近期对话仅经用户开启后交给设备端模型。正常入口可配对一台 Mac，仅读取经授权的 Bot 名称 |
   | mobile access | 独立手机 App 访问：Mac 在「设置 → 设备」单独开启，默认关闭。HTTPS 4318 仅接收一次性邀请配对、读取授权列表和解绑。手机核实电脑身份，Mac 输入手机上的 6 位核对码，逐个选择 Bot。和浏览器的 4317、4 位码与 Cookie 相互独立，协议见 `shared/mobile.ts`、`docs/mobile-protocol.json` |
   | handoff | 「交给电脑做」（规划中）：用户在手机确认交给指定电脑的内容，电脑执行 Task，手机把结果关联回原会话。切换设备本身不发送任何内容 |
   | LAN access | 局域网访问：设置「设备」页的开关，默认关。开着时主进程在 4317 端口开 HTTP 服务（`electron/lanServer.ts`）：给设备页面，转发它的 bridge 调用，用 server-sent events 推 `DEVICE_EVENTS` 里的事件。关掉时所有设备立刻断开，配对保留，再开时自己连回来 |

@@ -14,6 +14,7 @@
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		B9520E9773F4B2982640CEF1 /* InvitationScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6D85E8E4A3FCF8656B1639E /* InvitationScanner.swift */; };
 		C412167DFA92AE79192BC1DB /* PhonePairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEBED55E72ED95534FF8C0D /* PhonePairing.swift */; };
+		D512167DFA92AE79192BC1DB /* PhoneModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CEBED55E72ED95534FF8C0D /* PhoneModel.swift */; };
 		70E06BCEBA76245EC11CB366 /* MobileConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA36D28236490DBE689E8B3 /* MobileConnection.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -56,6 +57,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		E6D85E8E4A3FCF8656B1639E /* InvitationScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvitationScanner.swift; sourceTree = "<group>"; };
 		2FEBED55E72ED95534FF8C0D /* PhonePairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePairing.swift; sourceTree = "<group>"; };
+		3CEBED55E72ED95534FF8C0D /* PhoneModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneModel.swift; sourceTree = "<group>"; };
 		FEA36D28236490DBE689E8B3 /* MobileConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileConnection.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
@@ -135,6 +137,7 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				E6D85E8E4A3FCF8656B1639E /* InvitationScanner.swift */,
 				2FEBED55E72ED95534FF8C0D /* PhonePairing.swift */,
+				3CEBED55E72ED95534FF8C0D /* PhoneModel.swift */,
 				FEA36D28236490DBE689E8B3 /* MobileConnection.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -301,6 +304,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				B9520E9773F4B2982640CEF1 /* InvitationScanner.swift in Sources */,
 				C412167DFA92AE79192BC1DB /* PhonePairing.swift in Sources */,
+				D512167DFA92AE79192BC1DB /* PhoneModel.swift in Sources */,
 				70E06BCEBA76245EC11CB366 /* MobileConnection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

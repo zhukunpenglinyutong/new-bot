@@ -3,10 +3,12 @@ import 'package:new_bot_mobile/devices/device.dart';
 import 'package:new_bot_mobile/generated/strings.dart';
 
 extension BotLabel on Bot {
-  String label(Strings strings) => switch (this) {
-    Bot.chief => strings.chief,
-    Bot.secretary => strings.secretary,
-  };
+  String label(Strings strings) => name.isNotEmpty
+      ? name
+      : switch (id) {
+          'chief' => strings.chief,
+          _ => strings.secretary,
+        };
 }
 
 class BotAvatar extends StatelessWidget {
@@ -31,14 +33,14 @@ class _BotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100);
-    final isChief = bot == Bot.chief;
+    final isChief = bot.id == Bot.chief.id;
     final body = Paint()
-      ..color = switch (bot) {
-        Bot.chief =>
+      ..color = switch (bot.id) {
+        'chief' =>
           brightness == Brightness.dark
               ? const Color(0xff515159)
               : const Color(0xff1e1e22),
-        Bot.secretary => const Color(0xfff0468c),
+        _ => const Color(0xfff0468c),
       };
     final feet = Paint()
       ..color = brightness == Brightness.dark
@@ -50,14 +52,14 @@ class _BotPainter extends CustomPainter {
         feet,
       );
     }
-    switch (bot) {
-      case Bot.chief:
+    switch (bot.id) {
+      case 'chief':
         canvas.drawRRect(
           RRect.fromLTRBR(14, 20, 86, 88, const Radius.circular(18)),
           body,
         );
         _crown(canvas);
-      case Bot.secretary:
+      default:
         for (final center in const [
           Offset(34, 36),
           Offset(66, 36),

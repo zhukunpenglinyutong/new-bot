@@ -4,7 +4,13 @@ import 'package:new_bot_mobile/generated/strings.dart';
 import 'package:new_bot_mobile/theme.dart';
 
 class DraftField extends StatefulWidget {
-  const DraftField({super.key, required this.thread, required this.botName});
+  const DraftField({
+    super.key,
+    required this.thread,
+    required this.botName,
+    this.onChanged,
+  });
+  final ValueChanged<String>? onChanged;
   final Thread thread;
   final String botName;
 
@@ -15,6 +21,12 @@ class DraftField extends StatefulWidget {
 class _DraftFieldState extends State<DraftField> {
   late final text = TextEditingController(text: widget.thread.draft);
   final focus = FocusNode();
+
+  @override
+  void didUpdateWidget(DraftField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (text.text != widget.thread.draft) text.text = widget.thread.draft;
+  }
 
   @override
   void dispose() {
@@ -36,7 +48,8 @@ class _DraftFieldState extends State<DraftField> {
           builder: (context, child) => CupertinoTextField(
             controller: text,
             focusNode: focus,
-            onChanged: (value) => widget.thread.draft = value,
+            onChanged:
+                widget.onChanged ?? (value) => widget.thread.draft = value,
             style: Font.body.copyWith(color: Palette.ink.resolveFrom(context)),
             placeholder: strings.placeholder(widget.botName),
             placeholderStyle: Font.body.copyWith(color: soft),

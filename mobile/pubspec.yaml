@@ -15,6 +15,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.3
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   analyzer: ^14.7.0
@@ -24,3 +25,8 @@ dev_dependencies:
 
 flutter:
   generate: true
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: system

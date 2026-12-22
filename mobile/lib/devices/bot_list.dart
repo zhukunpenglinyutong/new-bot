@@ -1,3 +1,5 @@
+import 'package:new_bot_mobile/runtime/phone_scope.dart';
+import 'package:new_bot_mobile/runtime/phone_settings.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:new_bot_mobile/chat/chat_page.dart';
 import 'package:new_bot_mobile/devices/bot_avatar.dart';
@@ -21,7 +23,20 @@ class BotList extends StatefulWidget {
 }
 
 class _BotListState extends State<BotList> {
-  final phone = Device.phone();
+  late Device phone;
+  bool ownsPhone = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final local = PhoneScope.of(context);
+    if (local != null) {
+      phone = local.phone;
+    } else if (!ownsPhone) {
+      phone = Device.phone();
+      ownsPhone = true;
+    }
+  }
+
   List<Device> get devices => [phone, ...widget.computers];
   late Device current = phone;
 
@@ -40,7 +55,7 @@ class _BotListState extends State<BotList> {
 
   @override
   void dispose() {
-    phone.dispose();
+    if (ownsPhone) phone.dispose();
     super.dispose();
   }
 
@@ -67,6 +82,7 @@ class _BotListState extends State<BotList> {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
+    final local = PhoneScope.of(context);
     return CupertinoPageScaffold(
       child: SafeArea(
         child: Padding(
@@ -86,6 +102,19 @@ class _BotListState extends State<BotList> {
                       ),
                     ),
                     ?widget.action,
+                    if (local != null)
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: () => Navigator.of(context).push(
+                          CupertinoPageRoute<void>(
+                            builder: (_) => PhoneSettings(runtime: local),
+                          ),
+                        ),
+                        child: Icon(
+                          CupertinoIcons.gear,
+                          semanticLabel: strings.phoneSettings,
+                        ),
+                      ),
                     if (widget.link case final link? when link.needsUnlock)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
@@ -134,14 +163,37 @@ class _BotListState extends State<BotList> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(left: 4, bottom: 4),
-                        child: Text(
-                          strings.bots,
-                          style: Font.detail.copyWith(
-                            color: Palette.soft.resolveFrom(context),
+                        child: Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  strings.bots,
+                                  style: Font.detail.copyWith(
+                                    color: Palette.soft.resolveFrom(context),
+                                  ),
+                                ),
+                              ),
+                              if (local != null && current.isLocal)
+                                CupertinoButton(
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () => Navigator.of(context).push(
+                                    CupertinoPageRoute<void>(
+                                      builder: (_) => EditBot(runtime: local),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    CupertinoIcons.person_add,
+                                    semanticLabel: strings.createBot,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),
-                      for (final bot in Bot.values)
+                      for (final bot in local?.bots ?? Bot.values)
                         _BotRow(
                           bot: bot,
                           thread: current.thread(bot),

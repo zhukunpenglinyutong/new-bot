@@ -1,9 +1,12 @@
+import 'phone_test_host.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_bot_mobile/main.dart' as app;
 import 'package:new_bot_mobile/main_demo.dart' as demo;
 
 void main() {
+  phoneTestHost();
   testWidgets(
     'Three main bots keep their history, reading position, unread count and focused draft',
     (tester) async {
