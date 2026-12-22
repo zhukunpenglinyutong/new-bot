@@ -83,174 +83,186 @@ class _RemoteChatState extends State<RemoteChat> {
             ),
           ),
           child: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: data == null
-                      ? Center(
-                          child: Text(
-                            (link.problem ?? Problem.offline).label(strings),
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : ListView(
-                          reverse: true,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          children: [
-                            if (data.reply case final reply?) ...[
-                              if (can('stopReply'))
-                                CupertinoButton(
-                                  onPressed: () => _stop({
-                                    'kind': 'stopReply',
-                                    'runId': reply.id,
-                                  }),
-                                  child: Text(strings.stop),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                children: [
+                  Expanded(
+                    child: data == null
+                        ? Center(
+                            child: Text(
+                              (link.problem ?? Problem.offline).label(strings),
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : ListView(
+                            reverse: true,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            children: [
+                              if (data.reply case final reply?) ...[
+                                if (can('stopReply'))
+                                  CupertinoButton(
+                                    onPressed: () => _stop({
+                                      'kind': 'stopReply',
+                                      'runId': reply.id,
+                                    }),
+                                    child: Text(strings.stop),
+                                  ),
+                                Text(
+                                  reply.text.isEmpty
+                                      ? strings.localBusy
+                                      : reply.text,
+                                  style: Font.body,
                                 ),
-                              Text(
-                                reply.text.isEmpty
-                                    ? strings.localBusy
-                                    : reply.text,
-                                style: Font.body,
-                              ),
-                            ],
-                            for (final question in data.questions)
-                              _question(question, strings),
-                            for (final task in data.tasks)
-                              TaskProgress(
-                                task: task,
-                                onStop: can('stopTask')
-                                    ? () => _stop({
-                                        'kind': 'stopTask',
-                                        'taskId': task.id,
-                                      })
-                                    : null,
-                              ),
-                            for (final message in messages.reversed)
-                              Align(
-                                alignment: message.isUser
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    vertical: 5,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.sizeOf(context).width * .82,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        (message.isUser
-                                                ? Palette.ink
-                                                : Palette.bubble)
-                                            .resolveFrom(context),
-                                    borderRadius: cardRadius,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        message.text,
-                                        style: Font.body.copyWith(
-                                          color:
-                                              (message.isUser
-                                                      ? Palette.surface
-                                                      : Palette.ink)
-                                                  .resolveFrom(context),
-                                        ),
-                                      ),
-                                      if (can('send'))
-                                        CupertinoButton(
-                                          padding: EdgeInsets.zero,
-                                          onPressed: () =>
-                                              setState(() => quote = message),
-                                          child: Text(
-                                            strings.quote,
-                                            style: Font.preview.copyWith(
-                                              color:
-                                                  (message.isUser
-                                                          ? Palette.surface
-                                                          : Palette.accent)
-                                                      .resolveFrom(context),
-                                            ),
+                              ],
+                              for (final question in data.questions)
+                                _question(question, strings),
+                              for (final task in data.tasks)
+                                TaskProgress(
+                                  task: task,
+                                  onStop: can('stopTask')
+                                      ? () => _stop({
+                                          'kind': 'stopTask',
+                                          'taskId': task.id,
+                                        })
+                                      : null,
+                                ),
+                              for (final message in messages.reversed)
+                                Align(
+                                  alignment: message.isUser
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 5,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    constraints: BoxConstraints(
+                                      maxWidth:
+                                          MediaQuery.sizeOf(context).width *
+                                          .82,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          (message.isUser
+                                                  ? Palette.ink
+                                                  : Palette.bubble)
+                                              .resolveFrom(context),
+                                      borderRadius: cardRadius,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          message.text,
+                                          style: Font.body.copyWith(
+                                            color:
+                                                (message.isUser
+                                                        ? Palette.surface
+                                                        : Palette.ink)
+                                                    .resolveFrom(context),
                                           ),
                                         ),
-                                    ],
+                                        if (can('send'))
+                                          CupertinoButton(
+                                            padding: EdgeInsets.zero,
+                                            onPressed: () =>
+                                                setState(() => quote = message),
+                                            child: Text(
+                                              strings.quote,
+                                              style: Font.preview.copyWith(
+                                                color:
+                                                    (message.isUser
+                                                            ? Palette.surface
+                                                            : Palette.accent)
+                                                        .resolveFrom(context),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            Text(strings.remoteHelp, style: Font.preview),
-                          ],
+                              Text(strings.remoteHelp, style: Font.preview),
+                            ],
+                          ),
+                  ),
+                  if (selected != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selected.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                ),
-                if (failed) Text(strings.remoteFailure, style: Font.preview),
-                if (selected != null)
-                  Row(
-                    children: [
-                      Expanded(
+                        CupertinoButton(
+                          onPressed: () => setState(() => quote = null),
+                          child: Text(strings.cancel),
+                        ),
+                      ],
+                    ),
+                  if (link.session?.recipient case final String address
+                      when can('send'))
+                    Text(
+                      address,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Font.preview,
+                    ),
+                  if (data != null && can('send'))
+                    ConstrainedBox(
+                      constraints: DraftField.constraintsFor(constraints),
+                      child: DraftField(
+                        status: failed ? strings.remoteFailure : null,
+                        thread: thread,
+                        botName: widget.bot.name,
+                        onChanged: (text) {
+                          try {
+                            link.edit(id, text);
+                          } on Exception {
+                            setState(() => failed = true);
+                          }
+                        },
+                        actions: [
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: link.acting
+                                ? null
+                                : () => _perform(
+                                    () => link.send(
+                                      id,
+                                      quote: selected?.sequence,
+                                    ),
+                                  ),
+                            child: Icon(
+                              CupertinoIcons.arrow_up_circle_fill,
+                              size: 32,
+                              semanticLabel: strings.generate,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (data != null || failed)
+                    ConstrainedBox(
+                      constraints: DraftField.constraintsFor(constraints),
+                      child: SingleChildScrollView(
                         child: Text(
-                          selected.text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          failed ? strings.remoteFailure : strings.remoteRead,
+                          style: Font.preview,
                         ),
                       ),
-                      CupertinoButton(
-                        onPressed: () => setState(() => quote = null),
-                        child: Text(strings.cancel),
-                      ),
-                    ],
-                  ),
-                if (link.session?.recipient case final String address
-                    when can('send'))
-                  Text(
-                    address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Font.preview,
-                  ),
-                if (data != null && can('send'))
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DraftField(
-                          thread: thread,
-                          botName: widget.bot.name,
-                          onChanged: (text) {
-                            try {
-                              link.edit(id, text);
-                            } on Exception {
-                              setState(() => failed = true);
-                            }
-                          },
-                        ),
-                      ),
-                      CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        onPressed: link.acting
-                            ? null
-                            : () => _perform(
-                                () => link.send(id, quote: selected?.sequence),
-                              ),
-                        child: Icon(
-                          CupertinoIcons.arrow_up_circle_fill,
-                          size: 32,
-                          semanticLabel: strings.generate,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                  )
-                else if (data != null)
-                  Text(strings.remoteRead, style: Font.preview),
-              ],
+                    ),
+                ],
+              ),
             ),
           ),
         );

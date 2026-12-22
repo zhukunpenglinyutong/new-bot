@@ -9,8 +9,15 @@ class DraftField extends StatefulWidget {
     required this.thread,
     required this.botName,
     this.onChanged,
+    this.status,
+    this.actions = const [],
   });
+  static BoxConstraints constraintsFor(BoxConstraints viewport) =>
+      BoxConstraints(maxHeight: viewport.maxHeight * .45);
+
   final ValueChanged<String>? onChanged;
+  final String? status;
+  final List<Widget> actions;
   final Thread thread;
   final String botName;
 
@@ -37,6 +44,27 @@ class _DraftFieldState extends State<DraftField> {
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.status case final status?)
+          Flexible(child: DraftNotice(status)),
+        Flexible(
+          key: ObjectKey(focus),
+          flex: 2,
+          child: Row(
+            children: [
+              Expanded(child: _input(context)),
+              ...widget.actions,
+              if (widget.actions.isNotEmpty) const SizedBox(width: 10),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _input(BuildContext context) {
     final strings = Strings.of(context);
     final soft = Palette.soft.resolveFrom(context);
     return Padding(
@@ -80,4 +108,18 @@ class _DraftFieldState extends State<DraftField> {
       ),
     );
   }
+}
+
+class DraftNotice extends StatelessWidget {
+  const DraftNotice(this.message, {super.key});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: 18),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(message, style: Font.preview),
+    ),
+  );
 }

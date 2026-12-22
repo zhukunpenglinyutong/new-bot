@@ -109,11 +109,10 @@ class _BotListState extends State<BotList> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        strings.appName,
-                        style: Font.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(strings.appName, style: Font.title),
                       ),
                     ),
                     ?widget.action,
@@ -275,6 +274,7 @@ class _DeviceSummary extends StatelessWidget {
       final count => strings.onlineCount(count),
     };
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
         color: Palette.surface.resolveFrom(context),
         border: Border.all(color: Palette.line.resolveFrom(context)),
@@ -282,49 +282,49 @@ class _DeviceSummary extends StatelessWidget {
         boxShadow: cardShadow,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
         children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(device.icon, size: 19, color: ink),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    device.label(strings),
-                    style: Font.name.copyWith(color: ink),
-                  ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(device.icon, size: 19, color: ink),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  device.label(strings),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Font.name.copyWith(color: ink),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(CupertinoIcons.chevron_down, size: 13, color: ink),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isOffline && (onlineCount ?? 0) > 0) ...[
+                Icon(
+                  CupertinoIcons.circle_fill,
+                  size: 7,
+                  color: Palette.online.resolveFrom(context),
                 ),
                 const SizedBox(width: 6),
-                Icon(CupertinoIcons.chevron_down, size: 13, color: ink),
               ],
-            ),
-          ),
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isOffline && (onlineCount ?? 0) > 0) ...[
-                  Icon(
-                    CupertinoIcons.circle_fill,
-                    size: 7,
-                    color: Palette.online.resolveFrom(context),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Flexible(
-                  child: Text(
-                    summary,
-                    textAlign: TextAlign.end,
-                    style: Font.detail.copyWith(
-                      color: Palette.soft.resolveFrom(context),
-                    ),
+              Flexible(
+                child: Text(
+                  summary,
+                  textAlign: TextAlign.end,
+                  style: Font.detail.copyWith(
+                    color: Palette.soft.resolveFrom(context),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

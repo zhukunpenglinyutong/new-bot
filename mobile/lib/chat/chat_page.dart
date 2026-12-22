@@ -36,47 +36,61 @@ class ChatPage extends StatelessWidget {
     return CupertinoPageScaffold(
       child: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            children: [
-              _header(context, strings),
-              Container(height: 1, color: Palette.line.resolveFrom(context)),
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([thread, handoffs]),
-                  builder: (context, child) {
-                    final jobs = device.isLocal
-                        ? handoffs?.forBot(bot.id)
-                        : null;
-                    if (thread.history.isEmpty &&
-                        partial.isEmpty &&
-                        (jobs == null || jobs.isEmpty)) {
-                      return _EmptyChat(bot: bot);
-                    }
-                    return _History(
-                      thread: thread,
-                      partial: partial,
-                      cards: [
-                        if (handoffs case final service? when jobs != null)
-                          for (final item in jobs)
-                            HandoffCard(
-                              key: ValueKey(item.operation),
-                              service: service,
-                              item: item,
-                            ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: constraints.maxHeight * .45,
-                ),
-                child: local != null
-                    ? LocalComposer(runtime: local, bot: bot)
-                    : DraftField(thread: thread, botName: bot.label(strings)),
-              ),
-            ],
+          builder: (context, constraints) => ListenableBuilder(
+            listenable: Listenable.merge([thread, handoffs]),
+            child: _header(context, strings),
+            builder: (context, header) {
+              final jobs = device.isLocal ? handoffs?.forBot(bot.id) : null;
+              final empty =
+                  thread.history.isEmpty &&
+                  partial.isEmpty &&
+                  (jobs == null || jobs.isEmpty);
+              final notice = local == null
+                  ? null
+                  : LocalComposer.notice(local, bot, strings);
+              return Column(
+                children: [
+                  ?header,
+                  Container(
+                    height: 1,
+                    color: Palette.line.resolveFrom(context),
+                  ),
+                  Expanded(
+                    child: empty
+                        ? notice == null
+                              ? _EmptyChat(bot: bot)
+                              : Center(child: DraftNotice(notice))
+                        : _History(
+                            thread: thread,
+                            partial: partial,
+                            cards: [
+                              if (handoffs case final service?
+                                  when jobs != null)
+                                for (final item in jobs)
+                                  HandoffCard(
+                                    key: ValueKey(item.operation),
+                                    service: service,
+                                    item: item,
+                                  ),
+                            ],
+                          ),
+                  ),
+                  ConstrainedBox(
+                    constraints: DraftField.constraintsFor(constraints),
+                    child: local != null
+                        ? LocalComposer(
+                            runtime: local,
+                            bot: bot,
+                            status: empty ? null : notice,
+                          )
+                        : DraftField(
+                            thread: thread,
+                            botName: bot.label(strings),
+                          ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
