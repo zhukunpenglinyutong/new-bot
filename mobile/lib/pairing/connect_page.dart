@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:new_bot_mobile/generated/strings.dart';
 import 'package:new_bot_mobile/pairing/computer_link.dart';
@@ -128,6 +129,14 @@ class _ConnectPageState extends State<ConnectPage> {
                     ),
                   ] else ...[
                     Text(strings.pairHelp, style: Font.body),
+                    if (defaultTargetPlatform == TargetPlatform.android)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          strings.androidServices,
+                          style: Font.preview,
+                        ),
+                      ),
                     const SizedBox(height: 22),
                     CupertinoButton.filled(
                       onPressed: _scan,

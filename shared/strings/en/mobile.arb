@@ -22,7 +22,7 @@
   "draftHelp": "Drafts stay until you quit the app. Sending is unavailable.",
   "hideKeyboard": "Hide keyboard",
   "connectComputer": "Connect a computer",
-  "pairHelp": "In Settings → Devices on your Mac, turn on Mobile app and choose Invite iPhone. Scan the code or enter your invitation below.",
+  "pairHelp": "In Settings → Devices on your Mac, turn on Mobile app and choose Invite phone. Scan the code or enter your invitation below.",
   "scan": "Scan QR code",
   "manual": "Enter or paste invitation",
   "checkInvite": "Check computer",
@@ -48,7 +48,7 @@
   "unavailable": "Check Wi-Fi, Local Network permission, and Mobile app access on your Mac.",
   "busy": "This Mac is busy. Try again later.",
   "identity": "Could not verify this Mac. Check its identity before pairing again.",
-  "storage": "Cannot access the Keychain. Unlock the phone and try again.",
+  "storage": "Cannot access secure storage. Unlock the phone and try again.",
   "camera": "Scanning is unavailable. Enter the invitation manually.",
   "permission": "Allow camera access in Settings or enter the invitation manually.",
   "phoneSettings": "Phone settings",
@@ -110,5 +110,6 @@
   "handoffRetryHelp": "Resend the same text to the original computer after checking?",
   "handoffNew": "This creates another task. The original may still be running.",
   "handoffStop": "Checking the stop request",
-  "handoffLast": "Cannot refresh now. Last known status below."
+  "handoffLast": "Cannot refresh now. Last known status below.",
+  "androidServices": "Android uses Google ML Kit. Prompts and QR images are processed on the device. Google may receive usage and diagnostics data. The first scan may download a module. You can enter an invitation manually."
 }

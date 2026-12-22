@@ -8,6 +8,7 @@ import 'package:new_bot_mobile/runtime/phone_scope.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_bot_mobile/handoff/handoffs.dart';
+import 'package:new_bot_mobile/handoff/handoff_page.dart';
 import 'package:new_bot_mobile/pairing/computer_link.dart';
 import 'package:new_bot_mobile/pairing/protocol.dart';
 import 'package:new_bot_mobile/storage/phone_store.dart';
@@ -16,6 +17,7 @@ import '../pairing/computer_link_test.dart' show TestTransport, invite;
 import '../pairing/session_test.dart' show update;
 
 class Host extends TestTransport {
+  bool missing = false;
   bool lost = true;
   bool finished = false;
   @override
@@ -23,6 +25,7 @@ class Host extends TestTransport {
     actions.add(action);
     if (lost) throw Problem.offline;
     if (action['kind'] == 'lookup') {
+      if (missing) return Receipt(action['operation'].toString(), null);
       return Receipt(action['operation'].toString(), (
         id: 'first',
         title: 'Draft',
@@ -37,6 +40,66 @@ class Host extends TestTransport {
 }
 
 void main() {
+  testWidgets(
+    'Missing receipts require a second confirmation with the same operation and unchanged text',
+    (tester) async {
+      final host = Host()
+        ..lost = false
+        ..missing = true
+        ..finished = true;
+      final store = PhoneStore.open(':memory:');
+      addTearDown(store.close);
+      final link = ComputerLink(host);
+      addTearDown(link.dispose);
+      await link.pair(invite);
+      final snapshot = update('original', 'Main');
+      snapshot.session!.permissions.add('handoff');
+      host.feeds.single.add(snapshot);
+      await tester.pump();
+      final service = Handoffs(store.handoffs, [link]);
+      addTearDown(service.dispose);
+      final operation = operationId();
+      await service.submit(
+        operation,
+        'chief',
+        service.targets.single,
+        'original text',
+      );
+      await service.refresh();
+      expect(host.actions.map((item) => item['kind']), ['handoff', 'lookup']);
+      await tester.pumpWidget(
+        NewBot(
+          home: ListenableBuilder(
+            listenable: service,
+            builder: (context, _) => HandoffCard(
+              service: service,
+              item: service.forBot('chief').single,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry with the same ID'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(host.actions, hasLength(2));
+      host.missing = false;
+      await tester.tap(find.text('Retry with the same ID'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry with the same ID').last);
+      await tester.pumpAndSettle();
+      expect(host.actions[2], host.actions.first);
+      expect(host.actions.last['operation'], operation);
+      expect(service.forBot('chief'), hasLength(1));
+      expect(find.text('Complete'), findsOneWidget);
+      await tester.tap(find.text('Start a new task'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('This creates another task'), findsOneWidget);
+      expect(host.actions, hasLength(4));
+    },
+  );
+
   testWidgets(
     'Only edited preview text leaves the phone after selecting and confirming a target',
     (tester) async {

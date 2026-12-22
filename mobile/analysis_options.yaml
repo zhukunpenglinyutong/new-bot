@@ -6,6 +6,7 @@ analyzer:
     - ios/**
     - lib/generated/**
     - lib/demo/generated/**
+    - android/**
   language:
     strict-casts: true
     strict-inference: true

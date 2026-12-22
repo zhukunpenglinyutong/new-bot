@@ -62,7 +62,7 @@ class _PhoneState extends State<_Phone> {
             listenable: local,
             child: PhoneHome(
               transports: [
-                for (final slot in ['', '1', '2', '3']) IosTransport(slot),
+                for (final slot in ['', '1', '2', '3']) NativeTransport(slot),
               ],
             ),
             builder: (context, child) => NewBot(

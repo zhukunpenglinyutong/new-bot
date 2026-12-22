@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:new_bot_mobile/generated/strings.dart';
 import 'package:new_bot_mobile/runtime/phone_model.dart';
@@ -39,6 +40,11 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             Text(strings.localModel, style: Font.name),
             const SizedBox(height: 8),
             Text(strings.localHint, style: Font.preview),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(strings.androidServices, style: Font.preview),
+              ),
             const SizedBox(height: 12),
             FutureBuilder(
               future: available,

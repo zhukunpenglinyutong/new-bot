@@ -20,7 +20,7 @@
   "draftHelp": "草稿只保留到退出应用，暂时无法发送。",
   "hideKeyboard": "收起键盘",
   "connectComputer": "连接电脑",
-  "pairHelp": "在 Mac 的「设置 → 设备」打开「独立手机 App」，点击「邀请 iPhone」。用这台手机扫码，或在下方输入邀请。",
+  "pairHelp": "在 Mac 的「设置 → 设备」打开「独立手机 App」，点击「邀请手机」。用这台手机扫码，或在下方输入邀请。",
   "scan": "扫描二维码",
   "manual": "输入或粘贴邀请",
   "checkInvite": "核对电脑",
@@ -46,7 +46,7 @@
   "unavailable": "无法连接。请检查 Wi-Fi、本地网络权限以及 Mac 上的 App 连接开关。",
   "busy": "电脑正忙，请稍后再试。",
   "identity": "无法验证电脑身份，已停止连接。请在电脑上核实后重新配对。",
-  "storage": "无法访问本机钥匙串，请解锁后重试。",
+  "storage": "无法访问本机安全存储，请解锁后重试。",
   "camera": "此设备暂不支持扫码，请手动输入邀请。",
   "permission": "请在系统设置中允许使用相机，或手动输入邀请。",
   "phoneSettings": "本机设置",
@@ -108,5 +108,6 @@
   "handoffRetryHelp": "核对后仍要向原电脑重发相同的文字吗？",
   "handoffNew": "将新建另一项任务，原任务可能仍在执行。",
   "handoffStop": "正在核对停止请求",
-  "handoffLast": "暂时无法更新，以下为上次状态。"
+  "handoffLast": "暂时无法更新，以下为上次状态。",
+  "androidServices": "Android 使用 Google ML Kit。模型输入和扫码图像在设备上处理。Google 可能接收使用及诊断数据。首次扫码可能需要下载组件，也可以手动输入邀请。"
 }

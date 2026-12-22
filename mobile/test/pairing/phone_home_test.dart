@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:new_bot_mobile/app.dart';
@@ -7,6 +8,21 @@ import 'package:new_bot_mobile/pairing/protocol.dart';
 import 'computer_link_test.dart' show TestTransport, invite;
 
 void main() {
+  testWidgets('Android discloses scanner metrics before starting a scan', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(
+      NewBot(home: PhoneHome(transports: [TestTransport()])),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Connect a computer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Google ML Kit'), findsOneWidget);
+    expect(find.byType(EditableText), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
   testWidgets(
     'A locked keychain keeps local bots available and offers a retry',
     (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:new_bot_mobile/pairing/protocol.dart';
 
@@ -15,8 +16,8 @@ abstract interface class PhoneTransport {
   Future<Frame> act(Pairing pairing, Map<String, Object> action);
 }
 
-class IosTransport implements PhoneTransport {
-  IosTransport([String slot = ''])
+class NativeTransport implements PhoneTransport {
+  NativeTransport([String slot = ''])
     : _channel = MethodChannel('newbot/pairing$slot'),
       _connection = EventChannel('newbot/connection$slot'),
       _actions = EventChannel('newbot/action$slot');
@@ -30,7 +31,7 @@ class IosTransport implements PhoneTransport {
     pairing.pin,
     token: pairing.token,
     fields: action,
-  ).first;
+  ).firstWhere((_) => true, orElse: () => throw Problem.offline);
 
   @override
   Future<Pairing?> read() async {
@@ -58,7 +59,13 @@ class IosTransport implements PhoneTransport {
       'pair',
       invitation.host,
       invitation.pin,
-      fields: {'phone': 'iPhone', 'code': code, 'invite': invitation.nonce},
+      fields: {
+        'phone': defaultTargetPlatform == TargetPlatform.android
+            ? 'Android'
+            : 'iPhone',
+        'code': code,
+        'invite': invitation.nonce,
+      },
     ).map((frame) {
       if (frame is Grant) return frame.token;
       throw Problem.invalid;
@@ -75,7 +82,7 @@ class IosTransport implements PhoneTransport {
       pairing.host,
       pairing.pin,
       token: pairing.token,
-    ).first;
+    ).firstWhere((_) => true, orElse: () => throw Problem.offline);
     if (frame is! Removed) throw Problem.invalid;
   }
 

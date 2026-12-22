@@ -5,7 +5,7 @@ export const devices: Strings['devices'] = {
   mobile: {
     title: 'Mobile app',
     hint: 'Choose bots and permissions when pairing. Names only by default. Turning this off disconnects phones but keeps pairings.',
-    invite: 'Invite iPhone',
+    invite: 'Invite phone',
     cancel: 'Cancel invitation',
     qr: 'One-time mobile app invitation',
     copy: 'Copy invitation',

@@ -1,7 +1,7 @@
 name: new_bot_mobile
-description: New Bot for iPhone
+description: New Bot for iPhone and Android
 publish_to: none
-version: 0.1.0+1
+version: 0.1.0+3
 
 environment:
   sdk: ^3.14.0
@@ -29,4 +29,6 @@ flutter:
 hooks:
   user_defines:
     sqlite3:
-      source: system
+      source:
+        android: sqlite3
+        default: system

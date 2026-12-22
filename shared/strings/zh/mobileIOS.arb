@@ -1,4 +1,4 @@
 {
   "NSCameraUsageDescription": "扫描 Mac 上的一次性邀请二维码，配对这台 iPhone。",
-  "NSLocalNetworkUsageDescription": "连接你确认的 Mac，只查看你授权的 Bot 名称。"
+  "NSLocalNetworkUsageDescription": "连接你确认的 Mac，按你的授权查看 Bot、收发消息和管理文字任务。"
 }

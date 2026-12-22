@@ -2,7 +2,7 @@ export const devices = {
   mobile: {
     title: '独立手机 App',
     hint: '配对时选择 Bot 和权限，默认只读名称。关闭会立即断开，重新开启可恢复已配对的手机。',
-    invite: '邀请 iPhone',
+    invite: '邀请手机',
     cancel: '取消邀请',
     qr: '手机 App 一次性邀请二维码',
     copy: '复制邀请',
