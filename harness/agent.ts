@@ -1,3 +1,4 @@
+import { createMobileSession } from './mobileSession'
 import fs from 'node:fs'
 import { generateText, type ModelMessage } from 'ai'
 import type { AttachmentFile } from '../shared/attachment'
@@ -345,7 +346,22 @@ export function createHarness(options: HarnessOptions) {
     return { id, name: app.name, version: latestVersion(app).version, isSentByApp }
   }
 
+  const mobile = createMobileSession({
+    store,
+    emit,
+    getModel,
+    limits,
+    tasks,
+    busy: (id) => Boolean(inFlight.get(id)),
+    running: (id) => replies.get(id),
+    schedule: (id, turn) => {
+      track(id, 1)
+      const done = turn.finally(() => track(id, -1))
+      queues.set(id, done)
+    },
+  })
   return {
+    mobile,
     send(
       botId: string,
       text: string,
@@ -385,7 +401,7 @@ export function createHarness(options: HarnessOptions) {
         for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true })
         options.skills.removeBot(botId)
       })
-      replies.get(botId)?.stop.abort()
+      mobile.running(botId)?.stop.abort()
       batches.delete(botId)
       tasks.stopDeleted()
       tokensPerChar.delete(botId)
@@ -445,7 +461,7 @@ export function createHarness(options: HarnessOptions) {
      * the next one alone. Messages queued behind it still get their turn.
      */
     stopReply(botId: string, runId: string) {
-      const running = replies.get(botId)
+      const running = mobile.running(botId)
       if (running?.runId === runId) running.stop.abort()
     },
     amendTask: tasks.amend,

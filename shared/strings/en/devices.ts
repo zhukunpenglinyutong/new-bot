@@ -4,12 +4,21 @@ import type { Strings } from '../../strings'
 export const devices: Strings['devices'] = {
   mobile: {
     title: 'Mobile app',
-    hint: 'Share only selected bot names. Turning this off disconnects phones but keeps pairings.',
+    hint: 'Choose bots and permissions when pairing. Names only by default. Turning this off disconnects phones but keeps pairings.',
     invite: 'Invite iPhone',
     cancel: 'Cancel invitation',
     qr: 'One-time mobile app invitation',
     copy: 'Copy invitation',
     instructions: 'Scan with the app or enter the invitation below. It expires in 2 minutes and works once.',
+    requestAccess: 'wants to connect',
+    scope:
+      'Names only by default. Extra permissions apply to all selected bots (up to 8). Messages and recent chat go to the main model and may incur fees. Tools are disabled.',
+    read: 'Read recent chat, tasks and questions',
+    send: 'Send text to the main model',
+    stopReply: 'Stop replies',
+    stopTask: 'Stop tasks',
+    decide: 'Handle questions (answers also require send access)',
+    approve: 'Allow selected actions',
     request: 'wants to see bot names',
     code: '6-digit code on the phone',
     allow: 'Allow access',

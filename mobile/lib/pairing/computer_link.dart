@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:convert';
+
+import 'package:new_bot_mobile/storage/phone_store.dart';
+import 'package:new_bot_mobile/pairing/session.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:new_bot_mobile/devices/device.dart';
@@ -7,7 +11,90 @@ import 'package:new_bot_mobile/pairing/phone_transport.dart';
 import 'package:new_bot_mobile/pairing/protocol.dart';
 
 final class ComputerLink extends ChangeNotifier {
-  ComputerLink(this._transport);
+  ComputerLink(this._transport, {this.store, this.contains});
+  final PhoneStore? store;
+  final bool Function(String pin)? contains;
+  Session? _session;
+  Session? get session => _session;
+  String? _identity;
+  bool _acting = false;
+  bool get acting => _acting;
+
+  void rename(String name) {
+    final target = _computer;
+    if (target == null || name.trim().isEmpty) return;
+    store?.rename(target.id, name.trim());
+    target.name = name.trim();
+    notifyListeners();
+  }
+
+  void edit(String id, String text) {
+    final identity = _identity;
+    if (identity == null || _pairing == null) return;
+    _computer?.thread(Bot(id, '')).draft = text;
+    store?.editRemote(identity, id, text);
+  }
+
+  Future<void> send(
+    String id, {
+    int? quote,
+    Question? question,
+    String? answer,
+  }) async {
+    final target = _computer;
+    final identity = _identity;
+    final database = store;
+    if (target == null || identity == null || database == null || _acting) {
+      throw Problem.offline;
+    }
+    final thread = target.thread(Bot(id, ''));
+    final text = answer ?? thread.draft;
+    if (text.trim().isEmpty || text.length > 2000) throw Problem.invalid;
+    final action = <String, Object>{
+      'kind': question == null ? 'send' : 'answer',
+      'botId': id,
+      'text': text,
+      'quote': ?quote,
+      if (question != null) ...{'seq': question.seq, 'at': question.at},
+    };
+    final operation = database.operation(
+      identity,
+      id,
+      jsonEncode(action),
+      operationId(),
+    );
+    final response = await act({...action, 'operation': operation});
+    if (response is! Accepted) throw Problem.invalid;
+    database.received(identity, id, operation, answer == null ? text : null);
+    if (answer == null && thread.draft == text) thread.load('', thread.history);
+    notifyListeners();
+  }
+
+  Future<Frame> act(Map<String, Object> action) async {
+    final paired = _pairing;
+    final generation = _generation;
+    if (_acting) throw Problem.busy;
+    if (paired == null || _online == null || _session == null) {
+      throw Problem.offline;
+    }
+    _acting = true;
+    notifyListeners();
+    try {
+      final frame = await _transport.act(paired, action);
+      if (generation != _generation) throw Problem.offline;
+      return frame;
+    } on Problem catch (error) {
+      if (generation == _generation &&
+          (error == Problem.revoked || error == Problem.identity)) {
+        _failed(error);
+      }
+      rethrow;
+    } finally {
+      _acting = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   final PhoneTransport _transport;
   Device? _computer;
   Device? get computer => _computer;
@@ -57,6 +144,12 @@ final class ComputerLink extends ChangeNotifier {
     if (_busy || _computer != null || needsUnlock) return;
     _busy = true;
     _problem = null;
+    if (contains?.call(invite.pin) == true) {
+      _problem = Problem.duplicate;
+      _busy = false;
+      notifyListeners();
+      return;
+    }
     final digits = Random.secure().nextInt(1000000).toString().padLeft(6, '0');
     final pending = StreamIterator(_transport.pair(invite, digits));
     _pending = pending;
@@ -92,7 +185,7 @@ final class ComputerLink extends ChangeNotifier {
 
   void _attach(Pairing pairing) {
     _pairing = pairing;
-    _computer = Device.mac(pairing.pin);
+    _computer = Device.mac(pairing.pin)..name = store?.label(pairing.pin);
     reconnect();
   }
 
@@ -104,6 +197,8 @@ final class ComputerLink extends ChangeNotifier {
     _online?.disconnect();
     _online = null;
     _names = const {};
+    _session = null;
+    _computer?.clearShared();
   }
 
   void reconnect() {
@@ -127,6 +222,36 @@ final class ComputerLink extends ChangeNotifier {
               next++;
               _online ??= _computer?.connect();
               _names = frame.bots;
+              _session = frame.session;
+              _computer?.discardExcept(frame.session?.threads.keys ?? const []);
+              if (frame.session case final session?) {
+                final identity = '${pairing.pin}/${session.grant}';
+                if (_identity != null && identity != _identity) {
+                  _failed(Problem.identity);
+                  return;
+                }
+                _identity = identity;
+                int active = 0;
+                int pending = 0;
+                for (final item in session.threads.entries) {
+                  final current = _computer?.thread(Bot(item.key, ''));
+                  if (current == null) continue;
+                  final messages = item.value;
+                  current.sync(
+                    store?.remoteDraft(identity, item.key) ?? current.draft,
+                    messages.messages,
+                  );
+                  active += messages.tasks
+                      .where(
+                        (task) =>
+                            task.status == 'running' ||
+                            task.status == 'waiting',
+                      )
+                      .length;
+                  pending += messages.questions.length;
+                }
+                _computer?.refresh(active, pending);
+              }
               _attempt = 0;
               notifyListeners();
               return;
@@ -151,14 +276,18 @@ final class ComputerLink extends ChangeNotifier {
     if (issue == Problem.revoked) {
       _pairing = null;
       unawaited(_erase());
-    } else if (issue == Problem.offline && !_paused) {
+    } else if ((issue == Problem.offline || issue == Problem.invalid) &&
+        !_paused) {
       _retry = Timer(Duration(seconds: 1 << min(_attempt++, 5)), reconnect);
     }
     notifyListeners();
   }
 
   Future<bool> _erase() async {
+    _computer?.discardExcept(const []);
     try {
+      if (_computer case final target?) store?.clearComputer(target.id);
+      _identity = null;
       await _transport.remove();
       return true;
     } on Exception {
@@ -220,4 +349,12 @@ final class ComputerLink extends ChangeNotifier {
     _computer?.dispose();
     super.dispose();
   }
+}
+
+String operationId() {
+  final random = Random.secure();
+  return List.generate(
+    16,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
 }

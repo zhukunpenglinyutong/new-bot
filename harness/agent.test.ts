@@ -3909,3 +3909,57 @@ describe('skills', () => {
     expect(systemOf(model, 0)).not.toContain('grill-me 的说明')
   })
 })
+
+describe('phone sessions', () => {
+  const phone = '04c4c89e-b4fb-48f2-b70d-1545d58085c7'
+  const request = {
+    kind: 'send',
+    botId: 'chief',
+    operation: '0123456789abcdef0123456789abcdef',
+    text: 'Draft a note',
+  } as const
+  it('accepts one copy of a message and runs a text-only turn with no desktop tools or private context', async () => {
+    const model = new MockLanguageModelV4({ doStream: async () => step('Ready') })
+    const { store, harness } = setup(model)
+    store.append('secretary', { kind: 'user', text: 'private text' })
+    const first = harness.mobile.act(phone, request)
+    expect(harness.mobile.act(phone, request)).toEqual(first)
+    expect(() => harness.mobile.act(phone, { ...request, text: 'different' })).toThrow()
+    await vi.waitFor(() => expect(store.lastEntry('chief')).toMatchObject({ kind: 'bot', text: 'Ready' }))
+    expect(model.doStreamCalls).toHaveLength(1)
+    expect(model.doStreamCalls[0].tools ?? []).toHaveLength(0)
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain('private text')
+    expect(store.history('chief').filter((entry) => entry.kind === 'user')).toHaveLength(1)
+    expect(harness.mobile.act(phone, request)).toEqual(first)
+    store.close()
+  })
+
+  it('lets the desktop stop an in-flight phone reply by the same run id', async () => {
+    const model = new MockLanguageModelV4({ doStream: async ({ abortSignal }) => stalled(abortSignal, 'partial') })
+    const { store, harness } = setup(model)
+    const receipt = harness.mobile.act(phone, request)
+    if (receipt.kind !== 'accepted') throw new Error('Missing message receipt')
+    await vi.waitFor(() => expect(harness.mobile.thread('chief').reply?.text).toBe('partial'))
+    harness.stopReply('chief', receipt.ref)
+    await vi.waitFor(() => expect(harness.mobile.thread('chief').reply).toBeNull())
+    store.close()
+  })
+
+  it('checks the target task owner and the current question before applying a remote action', () => {
+    const { store, harness } = setup(null)
+    const question = store.append('chief', {
+      kind: 'tool',
+      name: 'ask_user',
+      input: {},
+      output: { question: 'How?', answers: ['One', 'Two'] },
+    })
+    const ignore = { kind: 'ignore', botId: 'chief', seq: question.seq, at: question.at } as const
+    expect(() => harness.mobile.act(phone, { ...ignore, at: question.at + 1 })).toThrow()
+    expect(() => harness.mobile.act(phone, { ...ignore, botId: 'secretary' })).toThrow()
+    harness.mobile.act(phone, ignore)
+    expect(() => harness.mobile.act(phone, ignore)).toThrow()
+    expect(() => harness.mobile.act(phone, { kind: 'stopTask', botId: 'chief', taskId: 'other' })).toThrow()
+    expect(store.decisionCount('chief')).toBe(0)
+    store.close()
+  })
+})

@@ -14,6 +14,7 @@ extension ProblemLabel on Problem {
     Problem.busy => strings.busy,
     Problem.offline => strings.unavailable,
     Problem.identity => strings.identity,
+    Problem.duplicate => strings.duplicate,
     Problem.camera => strings.camera,
     Problem.permission => strings.permission,
     Problem.storage => strings.storage,

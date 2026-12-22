@@ -1,7 +1,9 @@
+import 'package:new_bot_mobile/pairing/session.dart';
+
 import 'dart:convert';
 
 const request = {
-  'versions': [1],
+  'versions': [2, 1],
   'capability': 'botNames',
 };
 const _invalid = FormatException('Invalid mobile protocol');
@@ -83,8 +85,14 @@ class Grant extends Frame {
 
 class Removed extends Frame {}
 
+class Accepted extends Frame {
+  Accepted(this.ref);
+  final String ref;
+}
+
 class Snapshot extends Frame {
-  Snapshot(this.sequence, this.bots);
+  Snapshot(this.sequence, this.bots, [this.session]);
+  final Session? session;
   final int sequence;
   final Map<String, String> bots;
 }
@@ -99,6 +107,7 @@ enum Problem implements Exception {
   busy,
   identity,
   storage,
+  duplicate,
   camera,
   permission,
 }
@@ -124,6 +133,32 @@ Frame parseFrame(Object? input) {
         if (known.name == error) return Failure(known);
       }
       throw _invalid;
+    case {'kind': 'accepted', 'ref': String ref}
+        when input.length == 2 && ref.isNotEmpty && ref.length <= 100:
+      return Accepted(ref);
+    case {
+          'kind': 'session',
+          'protocol': 2,
+          'seq': int sequence,
+          'bots': List<Object?> rows,
+          'grant': String _,
+          'permissions': List<Object?> _,
+          'threads': List<Object?> _,
+        }
+        when input.length == 7:
+      final snapshot = parseFrame({
+        'kind': 'bots',
+        'protocol': 1,
+        'botNames': 1,
+        'seq': sequence,
+        'bots': rows,
+      });
+      if (snapshot is! Snapshot) throw _invalid;
+      return Snapshot(
+        sequence,
+        snapshot.bots,
+        decodeSession(input, snapshot.bots.keys),
+      );
     case {'kind': 'removed'} when input.length == 1:
       return Removed();
     case {'kind': 'grant', 'protocol': 1, 'botNames': 1, 'token': String token}

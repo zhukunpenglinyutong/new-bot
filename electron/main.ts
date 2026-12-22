@@ -70,6 +70,7 @@ function registerIpc(home: string, dataDir: string, store: Store, previousLibrar
   const mobile = createMobileAccess({
     home,
     port: 4318,
+    session: core.harness.mobile,
     host: () => lanAddresses().find((address) => /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(address)),
     bots: () => store.sidebar()?.bots.map(({ id, name }) => ({ id, name })) ?? [],
     changed: (view) => win?.webContents.send('mobile:changed', view),

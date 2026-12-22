@@ -43,5 +43,114 @@
   },
   { "valid": false, "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": 0, "bots": [], "write": true } },
   { "valid": false, "frame": { "kind": "error", "error": "unknown" } },
-  { "valid": false, "frame": { "kind": "command", "protocol": 1 } }
+  { "valid": false, "frame": { "kind": "command", "protocol": 1 } },
+  {
+    "valid": true,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "seq": 0,
+      "grant": "04c4c89e-b4fb-48f2-b70d-1545d58085c7",
+      "permissions": ["read", "send"],
+      "bots": [{ "id": "chief", "name": "Main" }],
+      "threads": [
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        }
+      ]
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "seq": 0,
+      "grant": "04c4c89e-b4fb-48f2-b70d-1545d58085c7",
+      "permissions": ["send"],
+      "bots": [{ "id": "chief", "name": "Main" }],
+      "threads": [
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        }
+      ]
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "seq": 0,
+      "grant": "04c4c89e-b4fb-48f2-b70d-1545d58085c7",
+      "permissions": ["read", "shell"],
+      "bots": [{ "id": "chief", "name": "Main" }],
+      "threads": [
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        }
+      ]
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "seq": 0,
+      "grant": "04c4c89e-b4fb-48f2-b70d-1545d58085c7",
+      "permissions": ["read", "send"],
+      "bots": [],
+      "threads": [
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        }
+      ]
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "session",
+      "protocol": 2,
+      "seq": 0,
+      "grant": "04c4c89e-b4fb-48f2-b70d-1545d58085c7",
+      "permissions": ["read", "send"],
+      "bots": [{ "id": "chief", "name": "Main" }],
+      "threads": [
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        },
+        {
+          "id": "chief",
+          "messages": [{ "seq": 1, "text": "Hello", "isUser": true }],
+          "tasks": [],
+          "questions": [],
+          "reply": null
+        }
+      ]
+    }
+  },
+  { "valid": true, "frame": { "kind": "accepted", "ref": "1" } },
+  { "valid": false, "frame": { "kind": "accepted", "ref": "" } }
 ]

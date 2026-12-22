@@ -26,11 +26,15 @@ function home() {
   folders.push(folder)
   return folder
 }
-function desktop(directory = home()) {
+function desktop(directory = home(), listenPort = port) {
   const access = createMobileAccess({
     home: directory,
     host: () => host,
-    port,
+    port: listenPort,
+    session: {
+      thread: (id) => ({ id, messages: [], tasks: [], questions: [], reply: null }),
+      act: () => ({ kind: 'accepted', ref: '1' }),
+    },
     bots: () => [bot, { id: 'hidden', name: 'Private' }],
     changed: () => {},
   })
@@ -42,11 +46,17 @@ afterEach(() => {
   for (const close of afterEachClose.splice(0)) close()
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
-function post(url: string, body: unknown, token?: string, extra: Record<string, string> = {}) {
+function post(
+  url: string,
+  body: unknown,
+  token?: string,
+  extra: Record<string, string> = {},
+  target = { port, ca: certificate },
+) {
   return new Promise<unknown>((resolve, reject) => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', ...extra }
     if (token) headers.Authorization = 'Bearer ' + token
-    const call = request({ host, port, path: url, method: 'POST', headers, ca: certificate }, (res) => {
+    const call = request({ host, ...target, path: url, method: 'POST', headers }, (res) => {
       let text = ''
       res.setEncoding('utf8')
       res.on('data', (part: string) => {
@@ -69,8 +79,14 @@ async function start(access: ReturnType<typeof desktop>) {
   access.invite()
   return access.view().invitation?.split(' ').at(-1)
 }
-async function pair(access: ReturnType<typeof desktop>, invite: string | undefined) {
-  const reply = post('/pair', { ...read, phone: 'iPhone', invite, code })
+async function pair(access: ReturnType<typeof desktop>, invite: string | undefined, listenPort = port) {
+  const reply = post(
+    '/pair',
+    { ...read, phone: 'iPhone', invite, code },
+    undefined,
+    {},
+    { port: listenPort, ca: access.certificate() },
+  )
   await vi.waitFor(() => expect(access.view().pending).not.toBeNull())
   const id = access.view().pending?.id
   access.answer(id, { code, botIds: ['chief'] })
@@ -167,4 +183,55 @@ onMac('rejects browser-originated requests, a foreign host and cookies even with
     expect(await post('/bots', read, token, { [header]: 'browser.invalid' })).toMatchObject({ error: 'invalid' })
   }
   expect(await post('/bots', read, token, { Host: host + ':4317' })).toMatchObject({ error: 'invalid' })
+})
+
+onMac('requires explicit scopes and a current bot for every action and never upgrades an old grant', async () => {
+  const access = desktop()
+  const invite = await start(access)
+  const token = await pair(access, invite)
+  const request = { kind: 'send', botId: 'chief', operation: '0123456789abcdef0123456789abcdef', text: 'Hello' }
+  expect(await post('/action', request, token)).toMatchObject({ error: 'denied' })
+  expect(await post('/action', { ...request, kind: 'run_command' }, token)).toMatchObject({ error: 'invalid' })
+  const modern = { ...read, versions: [2, 1] }
+  expect(await post('/bots', modern, token)).toMatchObject({ kind: 'session', permissions: [], threads: [] })
+  access.invite()
+  const result = post('/pair', {
+    ...modern,
+    phone: 'iPhone',
+    invite: access.view().invitation?.split(' ').at(-1),
+    code,
+  })
+  await vi.waitFor(() => expect(access.view().pending).not.toBeNull())
+  access.answer(access.view().pending?.id, { code, botIds: ['chief'], permissions: ['read', 'send'] })
+  const grant = MobileFrame.parse(await result)
+  if (grant.kind !== 'grant') throw new Error('Missing grant')
+  expect(await post('/action', { ...request, botId: 'hidden' }, grant.token)).toMatchObject({ error: 'denied' })
+  expect(await post('/action', { kind: 'stopTask', botId: 'chief', taskId: 'task' }, grant.token)).toMatchObject({
+    error: 'denied',
+  })
+  expect(await post('/action', request, grant.token)).toMatchObject({ kind: 'accepted' })
+  expect(await post('/bots', read, grant.token)).toEqual({
+    kind: 'bots',
+    protocol: 1,
+    botNames: 1,
+    seq: 0,
+    bots: [bot],
+  })
+  access.revoke(access.view().phones[1].id)
+  expect(await post('/action', request, grant.token)).toMatchObject({ error: 'revoked' })
+})
+
+onMac('isolates two live computers with identical bot names across disconnect and revocation', async () => {
+  const left = desktop()
+  const right = desktop(home(), port + 1)
+  const first = await pair(left, await start(left))
+  const second = await pair(right, await start(right), port + 1)
+  const list = (token: string) => post('/bots', read, token, {}, { port: port + 1, ca: right.certificate() })
+  expect(await list(first)).toMatchObject({ error: 'revoked' })
+  await left.setEnabled(false)
+  expect(await list(second)).toMatchObject({ bots: [bot] })
+  await start(left)
+  left.revoke(left.view().phones[0].id)
+  expect(await post('/bots', read, first)).toMatchObject({ error: 'revoked' })
+  expect(await list(second)).toMatchObject({ bots: [bot] })
 })

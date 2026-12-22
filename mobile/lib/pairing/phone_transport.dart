@@ -12,11 +12,25 @@ abstract interface class PhoneTransport {
   Stream<String> pair(Invitation invitation, String code);
   Stream<Frame> watch(Pairing pairing);
   Future<void> forget(Pairing pairing);
+  Future<Frame> act(Pairing pairing, Map<String, Object> action);
 }
 
 class IosTransport implements PhoneTransport {
-  static const _channel = MethodChannel('newbot/pairing');
-  static const _connection = EventChannel('newbot/connection');
+  IosTransport([String slot = ''])
+    : _channel = MethodChannel('newbot/pairing$slot'),
+      _connection = EventChannel('newbot/connection$slot'),
+      _actions = EventChannel('newbot/action$slot');
+  final MethodChannel _channel;
+  final EventChannel _connection;
+  final EventChannel _actions;
+  @override
+  Future<Frame> act(Pairing pairing, Map<String, Object> action) => _frames(
+    'action',
+    pairing.host,
+    pairing.pin,
+    token: pairing.token,
+    fields: action,
+  ).first;
 
   @override
   Future<Pairing?> read() async {
@@ -70,16 +84,18 @@ class IosTransport implements PhoneTransport {
     String host,
     String pin, {
     String? token,
-    Map<String, String> fields = const {},
+    Map<String, Object> fields = const {},
   }) {
     final arguments = {
       'operation': operation,
       'host': host,
       'pin': base64.encode(base64Url.decode(base64Url.normalize(pin))),
-      'body': jsonEncode({...request, ...fields}),
+      'body': jsonEncode(
+        operation == 'action' ? fields : {...request, ...fields},
+      ),
       'token': ?token,
     };
-    return _connection
+    return (operation == 'action' ? _actions : _connection)
         .receiveBroadcastStream(arguments)
         .map((data) {
           if (data is! Uint8List) throw Problem.invalid;

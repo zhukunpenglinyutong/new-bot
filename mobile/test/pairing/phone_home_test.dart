@@ -11,7 +11,7 @@ void main() {
     'A locked keychain keeps local bots available and offers a retry',
     (tester) async {
       final transport = TestTransport()..error = Problem.storage;
-      await tester.pumpWidget(NewBot(home: PhoneHome(transport: transport)));
+      await tester.pumpWidget(NewBot(home: PhoneHome(transports: [transport])));
       await tester.pumpAndSettle();
       expect(find.text('Main bot'), findsOneWidget);
       expect(find.bySemanticsLabel('Connect a computer'), findsNothing);
@@ -25,7 +25,7 @@ void main() {
     'Confirming the Mac shows only the approved names and never opens local chat for a remote bot',
     (tester) async {
       final transport = TestTransport();
-      await tester.pumpWidget(NewBot(home: PhoneHome(transport: transport)));
+      await tester.pumpWidget(NewBot(home: PhoneHome(transports: [transport])));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Connect a computer'));
       await tester.pumpAndSettle();

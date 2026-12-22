@@ -59,7 +59,7 @@ final class MobileConnection: NSObject, FlutterStreamHandler {
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     guard let fields = arguments as? [String: String],
           let host = fields["host"], IPv4Address(host) != nil,
-          let operation = fields["operation"], ["pair", "bots", "forget"].contains(operation),
+          let operation = fields["operation"], ["pair", "bots", "forget", "action"].contains(operation),
           let pin = fields["pin"], let body = fields["body"],
           let url = URL(string: "https://\(host):4318/\(operation)") else {
       return FlutterError(code: "invalid", message: nil, details: nil)
@@ -100,7 +100,7 @@ final class MobileConnection: NSObject, FlutterStreamHandler {
             }
             data.removeAll(keepingCapacity: true)
           } else {
-            guard data.count < 131072 else { throw URLError(.dataLengthExceedsMaximum) }
+            guard data.count < 1048576 else { throw URLError(.dataLengthExceedsMaximum) }
             data.append(byte)
           }
         }

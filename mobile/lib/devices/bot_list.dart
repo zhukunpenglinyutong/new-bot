@@ -12,11 +12,16 @@ import 'package:new_bot_mobile/pairing/shared_bots.dart';
 import 'package:new_bot_mobile/theme.dart';
 
 class BotList extends StatefulWidget {
-  const BotList({super.key, this.computers = const [], this.action, this.link});
+  const BotList({
+    super.key,
+    this.computers = const [],
+    this.action,
+    this.links = const [],
+  });
 
   final List<Device> computers;
   final Widget? action;
-  final ComputerLink? link;
+  final List<ComputerLink> links;
 
   @override
   State<BotList> createState() => _BotListState();
@@ -83,6 +88,12 @@ class _BotListState extends State<BotList> {
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final local = PhoneScope.of(context);
+    final next = widget.links
+        .where((item) => item.computer == null)
+        .firstOrNull;
+    final selected = widget.links
+        .where((item) => item.computer == current)
+        .firstOrNull;
     return CupertinoPageScaffold(
       child: SafeArea(
         child: Padding(
@@ -115,14 +126,13 @@ class _BotListState extends State<BotList> {
                           semanticLabel: strings.phoneSettings,
                         ),
                       ),
-                    if (widget.link case final link? when link.needsUnlock)
+                    if (next case final link? when link.needsUnlock)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
                         onPressed: link.busy ? null : link.restore,
                         child: Text(strings.retry),
                       )
-                    else if (widget.link case final link?
-                        when link.computer == null)
+                    else if (next case final link? when link.computer == null)
                       CupertinoButton(
                         padding: EdgeInsets.zero,
                         onPressed: link.busy ? null : () => _connect(link),
@@ -134,7 +144,7 @@ class _BotListState extends State<BotList> {
                   ],
                 ),
               ),
-              if (widget.link?.needsUnlock == true)
+              if (next?.needsUnlock == true)
                 Text(strings.storage, style: Font.preview),
               DeviceMenu(
                 devices: devices,
@@ -153,9 +163,11 @@ class _BotListState extends State<BotList> {
                 ),
               ),
               Expanded(
-                child: switch (widget.link) {
+                child: switch (selected) {
                   final link? when current == link.computer => SharedBots(
                     link: link,
+                    devices: devices,
+                    onChanged: _select,
                   ),
                   _ => ListView(
                     key: ValueKey(current.id),

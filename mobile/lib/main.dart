@@ -60,7 +60,11 @@ class _PhoneState extends State<_Phone> {
           runtime: local,
           child: ListenableBuilder(
             listenable: local,
-            child: PhoneHome(transport: IosTransport()),
+            child: PhoneHome(
+              transports: [
+                for (final slot in ['', '1', '2', '3']) IosTransport(slot),
+              ],
+            ),
             builder: (context, child) => NewBot(
               language: local.store.language,
               home: child ?? const SizedBox.shrink(),

@@ -1,3 +1,4 @@
+import { MobileAction } from '../shared/mobileSession'
 import { createServer } from 'node:https'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isLocalAddress } from './lanAddresses'
@@ -10,6 +11,7 @@ interface Options {
   key: string
   cert: string
   pair: (request: z.infer<typeof MobilePair>, response: ServerResponse) => void
+  action: (token: string, action: MobileAction, response: ServerResponse) => void
   authenticated: (token: string, isRemoval: boolean, versions: number[], response: ServerResponse) => void
 }
 
@@ -60,7 +62,8 @@ export function createMobileServer(options: Options) {
 
 async function handle(request: IncomingMessage, response: ServerResponse, options: Options) {
   const size = Number(request.headers['content-length'])
-  if (!Number.isInteger(size) || size < 1 || size > 2048) return rejectMobile(response, 'invalid')
+  if (!Number.isInteger(size) || size < 1 || size > (request.url === '/action' ? 16384 : 2048))
+    return rejectMobile(response, 'invalid')
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(chunk)
   const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -68,6 +71,11 @@ async function handle(request: IncomingMessage, response: ServerResponse, option
     const ask = MobilePair.parse(body)
     if (!ask.versions.includes(1)) return rejectMobile(response, 'upgrade')
     return options.pair(ask, response)
+  }
+  if (request.url === '/action') {
+    const auth = /^Bearer ([\w-]{43})$/.exec(request.headers.authorization ?? '')
+    if (!auth) return rejectMobile(response, 'revoked')
+    return options.action(auth[1], MobileAction.parse(body), response)
   }
   if (request.url !== '/bots' && request.url !== '/forget') return rejectMobile(response, 'invalid')
   const read = MobileRequest.parse(body)

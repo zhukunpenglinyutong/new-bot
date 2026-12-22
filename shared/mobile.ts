@@ -1,3 +1,4 @@
+import { Accepted, Permissions, SharedThread } from './mobileSession'
 import { z } from 'zod'
 import { BotId, BOT_NAME_MAX } from './bot'
 
@@ -30,6 +31,27 @@ export const MobilePair = MobileRequest.extend({
 })
 const ProtocolOne = { protocol: z.literal(1), botNames: z.literal(1) }
 export const MobileFrame = z.discriminatedUnion('kind', [
+  Accepted,
+  z
+    .strictObject({
+      kind: z.literal('session'),
+      protocol: z.literal(2),
+      seq: z.int().nonnegative(),
+      grant: z.uuid(),
+      permissions: Permissions,
+      bots: z.array(PublicBot).max(256),
+      threads: z.array(SharedThread).max(8),
+    })
+    .refine(({ bots, threads, permissions }) => {
+      const ids = new Set(bots.map((bot) => bot.id))
+      if (ids.size !== bots.length) return false
+      if (!permissions.includes('read')) return !threads.length
+      return (
+        threads.length === ids.size &&
+        new Set(threads.map((thread) => thread.id)).size === ids.size &&
+        threads.every((thread) => ids.has(thread.id))
+      )
+    }),
   z.strictObject({ kind: z.literal('grant'), ...ProtocolOne, token: Token }),
   z.strictObject({
     kind: z.literal('bots'),
@@ -53,17 +75,18 @@ const BotIds = z
   .min(1)
   .max(256)
   .refine((ids) => new Set(ids).size === ids.length)
-export const MobileApproval = z.strictObject({ code: Code, botIds: BotIds })
+export const MobileApproval = z.strictObject({ code: Code, botIds: BotIds, permissions: Permissions.optional() })
 export const MobileGrant = z.strictObject({
   id: z.uuid(),
   phone: PhoneName,
   botIds: BotIds,
+  permissions: Permissions.optional(),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
 })
 export interface MobileView {
   isOn: boolean
   invitation: string | null
-  pending: { id: string; phone: string } | null
+  pending: { id: string; phone: string; canChoose?: boolean } | null
   phones: { id: string; phone: string; botIds: string[]; isOnline: boolean }[]
   bots: PublicBot[]
 }

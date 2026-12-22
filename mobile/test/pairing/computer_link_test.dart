@@ -7,6 +7,14 @@ import 'package:new_bot_mobile/pairing/protocol.dart';
 import 'package:new_bot_mobile/pairing/phone_transport.dart';
 
 class TestTransport implements PhoneTransport {
+  final actions = <Map<String, Object>>[];
+  @override
+  Future<Frame> act(Pairing pairing, Map<String, Object> action) async {
+    actions.add(action);
+    if (error case final failure?) throw failure;
+    return Accepted('1');
+  }
+
   final feeds = <StreamController<Frame>>[];
   Pairing? saved;
   Problem? error;

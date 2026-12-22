@@ -1,3 +1,4 @@
+import type { MobileSession, MobileAction, Permissions } from '../shared/mobileSession'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { z } from 'zod'
@@ -11,19 +12,21 @@ interface Options {
   host: () => string | undefined
   port: number
   bots: () => MobileView['bots']
+  session: MobileSession
   changed: (view: MobileView) => void
 }
 interface Pending {
   id: string
   phone: string
   code: string
+  canChoose: boolean
   response: ServerResponse
 }
 const INVITE_MS = 120_000
 const REFRESH_MS = 5000
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export function createMobileAccess({ home, host, port, bots, changed }: Options) {
+export function createMobileAccess({ home, host, port, bots, changed, session }: Options) {
   let stored: ReturnType<typeof mobileIdentity> | undefined
   const identity = () => (stored ??= mobileIdentity(home))
   const streams = new Map<string, ServerResponse>()
@@ -40,7 +43,7 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     return {
       isOn: Boolean(server?.listening),
       invitation: invite ? 'NB1 ' + address + ' ' + pin + ' ' + invite : null,
-      pending: pending ? { id: pending.id, phone: pending.phone } : null,
+      pending: pending ? { id: pending.id, phone: pending.phone, canChoose: pending.canChoose } : null,
       phones: identity()
         .phones()
         .map(({ id, phone, botIds }) => ({ id, phone, botIds, isOnline: streams.has(id) })),
@@ -79,7 +82,7 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     }
     invite = null
     const id = randomUUID()
-    pending = { id, phone: request.phone, code: request.code, response }
+    pending = { id, phone: request.phone, code: request.code, canChoose: request.versions.includes(2), response }
     response.setTimeout(INVITE_MS + 1000)
     response.once('close', () => {
       if (pending?.id === id) {
@@ -100,7 +103,12 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     }
     const approval = MobileApproval.nullable().parse(value)
     const current = new Set(bots().map((bot) => bot.id))
-    if (!approval || approval.code !== code || !approval.botIds.every((id) => current.has(id))) {
+    if (
+      !approval ||
+      (approval.permissions?.length && (!pending.canChoose || approval.botIds.length > 8)) ||
+      approval.code !== code ||
+      !approval.botIds.every((id) => current.has(id))
+    ) {
       cancel()
       emit()
       if (approval) throw new Error(strings().devices.mobile.mismatch)
@@ -109,7 +117,13 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     const token = randomBytes(32).toString('base64url')
     identity().update([
       ...identity().phones(),
-      { id: randomUUID(), phone, botIds: approval.botIds, digest: digest(token) },
+      {
+        id: randomUUID(),
+        phone,
+        botIds: approval.botIds,
+        ...(approval.permissions?.length ? { permissions: approval.permissions } : {}),
+        digest: digest(token),
+      },
     ])
     pending = null
     cancel()
@@ -128,6 +142,26 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     stream?.end('data: ' + JSON.stringify({ kind: 'error', error: 'revoked' }) + '\n\n')
     emit()
   }
+  function action(token: string, request: MobileAction, response: ServerResponse) {
+    const hash = digest(token)
+    const phone = identity()
+      .phones()
+      .find((item) => item.digest === hash)
+    if (!phone) return rejectMobile(response, 'revoked')
+    const permissions = phone.permissions ?? []
+    if (
+      !permissions.includes('read') ||
+      !allows(permissions, request) ||
+      !phone.botIds.includes(request.botId) ||
+      !bots().some((bot) => bot.id === request.botId)
+    )
+      return rejectMobile(response, 'denied')
+    try {
+      reply(response, session.act(phone.id, request))
+    } catch {
+      rejectMobile(response, 'denied')
+    }
+  }
   function authenticated(token: string, isRemoval: boolean, versions: number[], response: ServerResponse) {
     const hash = digest(token)
     const phone = identity()
@@ -139,7 +173,8 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
       revoke(phone.id)
       return reply(response, { kind: 'removed' })
     }
-    const { id, botIds } = phone
+    const { id, botIds, permissions = [] } = phone
+    const modern = versions.includes(2)
     streams.get(id)?.end()
     streams.set(id, response)
     response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' })
@@ -148,22 +183,34 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
     function refresh() {
       if (streams.get(id) !== response || response.destroyed) return
       const visible = bots().filter((bot) => botIds.includes(bot.id))
-      const text = JSON.stringify(visible)
+      const threads = modern && permissions.includes('read') ? visible.map((bot) => session.thread(bot.id)) : []
+      const text = JSON.stringify([visible, threads])
       if (text === last) {
         response.write(': alive\n\n')
         return
       }
-      const frame = MobileFrame.safeParse({ kind: 'bots', seq, protocol: 1, botNames: 1, bots: visible })
+      const frame = MobileFrame.safeParse(
+        modern
+          ? { kind: 'session', protocol: 2, seq, grant: id, permissions, bots: visible, threads }
+          : { kind: 'bots', seq, protocol: 1, botNames: 1, bots: visible },
+      )
       if (!frame.success) {
         response.end()
         return
       }
       last = text
       seq++
-      if (!response.write('data: ' + JSON.stringify(frame.data) + '\n\n') && response.writableLength > 131072)
+      if (!response.write('data: ' + JSON.stringify(frame.data) + '\n\n') && response.writableLength > 1048576)
         response.destroy()
     }
-    const timer = setInterval(refresh, REFRESH_MS)
+    function publish() {
+      try {
+        refresh()
+      } catch {
+        response.destroy()
+      }
+    }
+    const timer = setInterval(publish, modern && permissions.length ? 1500 : REFRESH_MS)
     response.once('close', () => {
       clearInterval(timer)
       if (streams.get(id) === response) {
@@ -171,7 +218,7 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
         emit()
       }
     })
-    refresh()
+    publish()
     emit()
   }
 
@@ -198,7 +245,7 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
       const credentials = identity().issue(address)
       pin = credentials.pin
       certificate = credentials.cert
-      const current = createMobileServer({ host: address, port, ...credentials, pair, authenticated })
+      const current = createMobileServer({ host: address, port, ...credentials, pair, authenticated, action })
       listener = current
       server = current
       await new Promise<void>((resolve, reject) => {
@@ -231,4 +278,19 @@ export function createMobileAccess({ home, host, port, bots, changed }: Options)
 }
 function reply(response: ServerResponse, frame: MobileFrame) {
   response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(frame))
+}
+
+function allows(permissions: Permissions, action: MobileAction) {
+  switch (action.kind) {
+    case 'ignore':
+      return permissions.includes('decide')
+    case 'answer':
+      return permissions.includes('decide') && permissions.includes('send')
+    case 'send':
+    case 'stopReply':
+    case 'stopTask':
+      return permissions.includes(action.kind)
+    default:
+      return action satisfies never
+  }
 }

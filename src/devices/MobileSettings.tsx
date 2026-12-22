@@ -1,5 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
+import type { Permissions } from '../../shared/mobileSession'
 import type { MobileBridge, MobileView } from '../../shared/mobile'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
@@ -104,14 +105,16 @@ interface Props {
 
 function Approval({ request, bots, answer }: Props) {
   const words = strings().devices.mobile
+  const [permissions, setPermissions] = useState<Permissions>([])
+  const choices: Permissions = ['read', 'send', 'stopReply', 'stopTask', 'decide']
   const [code, setCode] = useState('')
   const [botIds, setBotIds] = useState<string[]>([])
   return (
     <div>
       <p className="text-md font-semibold">
-        <bdi>{request.phone}</bdi> {words.request}
+        <bdi>{request.phone}</bdi> {request.canChoose ? words.requestAccess : words.request}
       </p>
-      <p className="mt-1 text-sm text-soft">{words.choose}</p>
+      <p className="mt-1 text-sm text-soft">{request.canChoose ? words.scope : words.choose}</p>
       <div className="my-3 grid max-h-40 grid-cols-2 gap-2 overflow-y-auto">
         {bots.map(({ id, name }) => (
           <label key={id} className="flex min-w-0 items-center gap-2 text-md">
@@ -126,6 +129,29 @@ function Approval({ request, bots, answer }: Props) {
           </label>
         ))}
       </div>
+      {request.canChoose && (
+        <div className="mb-3 grid gap-1 text-sm">
+          {choices.map((choice) => (
+            <label key={choice} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={permissions.includes(choice)}
+                disabled={choice !== 'read' && !permissions.includes('read')}
+                onChange={(event) =>
+                  setPermissions(
+                    event.target.checked
+                      ? [...permissions, choice]
+                      : choice === 'read'
+                        ? []
+                        : permissions.filter((item) => item !== choice),
+                  )
+                }
+              />
+              {words[choice]}
+            </label>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input
           className="h-8 min-w-0 flex-1 rounded-md border border-line px-3 text-sm"
@@ -138,8 +164,11 @@ function Approval({ request, bots, answer }: Props) {
           onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
         />
         <Button onClick={() => answer(null)}>{words.deny}</Button>
-        <PrimaryButton disabled={botIds.length === 0 || code.length !== 6} onClick={() => answer({ code, botIds })}>
-          {words.allow}
+        <PrimaryButton
+          disabled={botIds.length === 0 || code.length !== 6 || (permissions.length > 0 && botIds.length > 8)}
+          onClick={() => answer({ code, botIds, ...(permissions.length ? { permissions } : {}) })}
+        >
+          {permissions.length ? words.approve : words.allow}
         </PrimaryButton>
       </div>
     </div>

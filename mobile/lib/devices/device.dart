@@ -7,7 +7,32 @@ final class Device extends ChangeNotifier {
     : isLocal = false;
 
   final String id;
-  final String? name;
+  String? name;
+  int running = 0;
+  int decisions = 0;
+
+  void refresh(int active, int pending) {
+    running = active;
+    decisions = pending;
+    _lastSynced = DateTime.now().toUtc();
+    notifyListeners();
+  }
+
+  void discardExcept(Iterable<String> shared) {
+    for (final item in _threads.entries) {
+      if (!shared.contains(item.key)) item.value._discard();
+    }
+  }
+
+  void clearShared() {
+    for (final thread in _threads.values) {
+      thread.load(thread.draft, const []);
+    }
+    running = 0;
+    decisions = 0;
+    notifyListeners();
+  }
+
   final bool isLocal;
   final _threads = <String, Thread>{};
   Connection? _connection;
@@ -81,6 +106,25 @@ final class Thread extends ChangeNotifier {
 
   List<Message> get history => _history;
   int get unread => _unread;
+
+  int? _lastSequence;
+  void sync(String input, List<Message> messages) {
+    final previous = _lastSequence;
+    if (previous != null && !_isOpen) {
+      _unread += messages
+          .where((item) => !item.isUser && item.sequence > previous)
+          .length;
+    }
+    _lastSequence = messages.lastOrNull?.sequence ?? previous ?? 0;
+    load(input, messages);
+  }
+
+  void _discard() {
+    _lastSequence = null;
+    _unread = 0;
+    scrollOffset = 0;
+    load('', const []);
+  }
 
   void load(String input, List<Message> messages) {
     draft = input;

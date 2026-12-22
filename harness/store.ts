@@ -1,3 +1,4 @@
+import { mobileReceipts } from './mobileReceipts'
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -270,6 +271,7 @@ export function createStore(file: string) {
   const decisionsOf = (botId: string) => pendingDecisions(decisionEntries(botId), Date.now())
 
   return {
+    mobile: mobileReceipts(db, transaction),
     get: () => state,
     update: (fn: (s: HarnessState) => HarnessState) => save(fn(state)),
     updateBot,

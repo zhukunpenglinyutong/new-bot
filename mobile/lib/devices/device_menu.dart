@@ -130,6 +130,8 @@ class _DeviceRow extends StatelessWidget {
     final ink = Palette.ink.resolveFrom(context);
     final status = [
       device.status(strings),
+      if (device.running + device.decisions > 0)
+        strings.deviceWork(device.running, device.decisions),
       if (device.unread > 0) strings.unread(device.unread),
       if (device.lastSynced case final DateTime synced when !device.isOnline)
         strings.lastSynced(

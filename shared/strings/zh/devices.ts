@@ -1,12 +1,21 @@
 export const devices = {
   mobile: {
     title: '独立手机 App',
-    hint: '仅允许查看选中的 Bot 名称。关闭会立即断开，重新开启可恢复已配对的手机。',
+    hint: '配对时选择 Bot 和权限，默认只读名称。关闭会立即断开，重新开启可恢复已配对的手机。',
     invite: '邀请 iPhone',
     cancel: '取消邀请',
     qr: '手机 App 一次性邀请二维码',
     copy: '复制邀请',
     instructions: '用手机 App 扫码，或在手机上输入下方邀请。邀请 2 分钟内有效，仅可使用一次。',
+    requestAccess: '请求连接',
+    scope:
+      '默认只分享所选名称。额外权限对所有选中 Bot 生效（最多 8 个）。发送会把文字及近期对话交给电脑主模型，可能产生费用，不调用工具。',
+    read: '查看近期对话、任务与问题',
+    send: '发送文字给电脑主模型',
+    stopReply: '停止回复',
+    stopTask: '停止任务',
+    decide: '处理问题（回答还需发送权限）',
+    approve: '允许所选操作',
     request: '请求查看 Bot 名称',
     code: '手机上的 6 位核对码',
     allow: '允许查看',
