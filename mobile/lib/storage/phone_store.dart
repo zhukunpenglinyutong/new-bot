@@ -9,6 +9,14 @@ import 'package:sqlite3/sqlite3.dart';
 
 class NewerDatabase implements Exception {}
 
+enum LocalEngine {
+  system(1),
+  qwen(2);
+
+  const LocalEngine(this.grant);
+  final int grant;
+}
+
 typedef Profile = ({
   String id,
   String name,
@@ -18,13 +26,17 @@ typedef Profile = ({
 });
 
 final class PhoneStore {
-  PhoneStore._(this._database);
+  PhoneStore._(this._database, this.engine);
+  final LocalEngine engine;
   final Database _database;
   late final handoffs = HandoffStore(_database);
 
-  factory PhoneStore.open(String path) {
+  factory PhoneStore.open(
+    String path, {
+    LocalEngine engine = LocalEngine.system,
+  }) {
     final database = sqlite3.open(path);
-    final store = PhoneStore._(database);
+    final store = PhoneStore._(database, engine);
     try {
       final version = database.userVersion;
       if (version > 4) throw NewerDatabase();
@@ -136,10 +148,10 @@ final class PhoneStore {
       _database
           .select('SELECT allowed FROM preferences WHERE id=1')
           .single['allowed'] ==
-      1;
+      engine.grant;
   set allowed(bool value) => _database.execute(
     'UPDATE preferences SET allowed=? WHERE id=1',
-    [value ? 1 : 0],
+    [value ? engine.grant : 0],
   );
 
   List<Message> history(String id) => [

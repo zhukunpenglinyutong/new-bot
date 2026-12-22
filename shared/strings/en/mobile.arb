@@ -62,6 +62,7 @@
   "shortTask": "Run short task",
   "stop": "Stop",
   "localModel": "On-device model",
+  "qwenHint": "This build includes Qwen2.5 0.5B Instruct. Allow it to use this bot’s name, duty, memory, last six messages and current input on this phone for chat and short writing tasks. No internet required. Check important answers. Turning this off stops generation.",
   "localHint": "Allow the system model to use this bot’s name, duty, memory, last six messages and your current input on this phone for chat and short writing tasks. No key, cloud service or extra fee. Turning this off stops generation.",
   "localUnavailable": "On-device model unavailable. Check your system, region, language and model download. Your draft is still here.",
   "localReady": "Ready",

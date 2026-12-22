@@ -1,6 +1,25 @@
 #!/bin/sh
 set -eu
-app=build/ios/iphoneos/Runner.app
+app=${1:-build/ios/iphoneos/Runner.app}
+case "${2:-standard}" in
+  offline)
+    for resource in Qwen.gguf Qwen-LICENSE.txt llama-LICENSE.txt; do
+      test -s "$app/$resource" && cmp "build/qwen/resources/$resource" "$app/$resource" || {
+        echo "Rebuild the offline app with the verified model and both licenses." >&2
+        exit 1
+      }
+    done
+    ;;
+  standard)
+    for resource in Qwen.gguf Qwen-LICENSE.txt llama-LICENSE.txt; do
+      if [ -e "$app/$resource" ]; then
+        echo "Keep offline resources out of the standard app. Use a separate build directory." >&2
+        exit 1
+      fi
+    done
+    ;;
+  *) echo "Choose standard or offline for the second argument." >&2; exit 1 ;;
+esac
 plutil -lint "$app/Info.plist"
 for key in NSCameraUsageDescription NSLocalNetworkUsageDescription; do
   for locale in en zh-Hans; do

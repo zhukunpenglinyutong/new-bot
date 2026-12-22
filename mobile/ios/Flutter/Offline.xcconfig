@@ -1,0 +1,5 @@
+NEW_BOT_OFFLINE = $(SRCROOT)/../build/qwen
+IPHONEOS_DEPLOYMENT_TARGET = 16.4
+SWIFT_INCLUDE_PATHS = $(inherited) "$(NEW_BOT_OFFLINE)/include"
+OTHER_LDFLAGS = $(inherited) -L"$(NEW_BOT_OFFLINE)" -lNewBotLlama -lc++ -framework Accelerate
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) NEW_BOT_OFFLINE

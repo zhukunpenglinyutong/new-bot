@@ -80,23 +80,26 @@ final class PhoneRuntime extends ChangeNotifier {
     if (input.trim().isEmpty) return;
     if (!allowed) return _failed(id, LocalFailure.permission);
     final bot = store.bots.singleWhere((row) => row.id == id);
-    final prompt = jsonEncode({
+    final history = thread.history.reversed.take(6).toList().reversed.toList();
+    String encode() => jsonEncode({
       'task': task
           ? 'Complete the short writing task. Return only the result.'
           : 'Reply to the latest message.',
       'name': bot.name,
       'duty': bot.duty,
       'memory': bot.memory,
-      'history': thread.history.reversed
-          .take(6)
-          .toList()
-          .reversed
+      'history': history
           .map(
             (message) => {message.isUser ? 'user' : 'assistant': message.text},
           )
           .toList(),
       'message': input,
     });
+    var prompt = encode();
+    while (prompt.length > 12000 && history.isNotEmpty) {
+      history.removeRange(0, history.length >= 2 ? 2 : 1);
+      prompt = encode();
+    }
     if (prompt.length > 12000) return _failed(id, LocalFailure.tooLong);
     active = id;
     failure = null;

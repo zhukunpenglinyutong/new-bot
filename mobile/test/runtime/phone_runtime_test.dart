@@ -70,6 +70,28 @@ void main() {
     },
   );
   test(
+    'Long past replies cannot permanently block the next local message',
+    () async {
+      runtime.allow(true);
+      store.finish('chief', 'very old', 'z' * 12000);
+      store.finish('chief', 'recent', 'received');
+      runtime.dispose();
+      runtime = PhoneRuntime(store, (prompt) {
+        prompts.add(prompt);
+        return Stream.value('answer');
+      });
+      await runtime.send('chief');
+      expect(prompts.single, isNot(contains('very old')));
+      expect(prompts.single, contains('received'));
+      expect(store.history('chief'), hasLength(6));
+      runtime.edit('chief', 'z' * 12001);
+      await runtime.send('chief');
+      expect(runtime.failure, LocalFailure.tooLong);
+      expect(prompts, hasLength(1));
+      expect(store.bots.first.draft, hasLength(12001));
+    },
+  );
+  test(
     'An unavailable local model never retries with another recipient',
     () async {
       runtime.allow(true);

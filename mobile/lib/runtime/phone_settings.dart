@@ -39,7 +39,10 @@ class _PhoneSettingsState extends State<PhoneSettings> {
           children: [
             Text(strings.localModel, style: Font.name),
             const SizedBox(height: 8),
-            Text(strings.localHint, style: Font.preview),
+            Text(switch (runtime.store.engine) {
+              LocalEngine.system => strings.localHint,
+              LocalEngine.qwen => strings.qwenHint,
+            }, style: Font.preview),
             if (defaultTargetPlatform == TargetPlatform.android)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

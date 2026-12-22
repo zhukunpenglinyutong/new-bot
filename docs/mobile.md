@@ -6,12 +6,12 @@
 
 | 项目 | 当前记录 |
 | --- | --- |
-| 最近核对 | 2026-12-23（北京时间）。沿用 `codex/mobile-app`。M1 `a5b63ac`，M2 `fc5f7ce` 和 `242feff`，M3 `d5f31c1`，M4 `868c20a`，M5 `03e1dc5`。M6 见下方验证记录。开发验证与真机集中验收分开登记 |
+| 最近核对 | 2026-12-23（北京时间）。沿用 `codex/mobile-app`。M1 `a5b63ac`，M2 `fc5f7ce` 和 `242feff`，M3 `d5f31c1`，M4 `868c20a`，M5 `03e1dc5`，M6 `c225e32`。后续 iPhone 离线模型补测见 [M3 验证记录](#m3-验证记录)。开发验证与真机集中验收分开登记 |
 | 当前能力 | 正常入口保存本机 Bot、职责、记忆、历史和草稿，支持授权设备端模型，以及至多四台 Mac 的分开授权、对话和任务进度。可将确认过的文字委托给一台电脑，收据和结果按原会话保存。演示数据隔离 |
-| 真机 | iPhone 16 Pro Max，iOS 27.2.1。开发签名覆盖安装至 0.1.0+3，启动通过。M2 用户确认扫码配对，Mac 关闭并重开访问后，手机自动重连并再次看到「主 Bot」。见 [M2 验证记录](#m2-验证记录) |
-| 模拟器 | iPhone 17e，iOS 27.2。两入口 XCUITest、真实 Mac 手动配对、错误身份、钥匙串恢复、授权过滤、断开重连、撤销和移除均通过。另验 M3 数据升级与回退、新旧版本互连和两个独立实例同时在线。Android 17 arm64 模拟器完成安装升级、授权与撤权。两端均用隔离 Mac 验证丢回执重启找回结果 |
+| 真机 | iPhone 16 Pro Max，iOS 27.2.1。开发签名从 0.1.0+3 覆盖到 +4 离线版，内置模型就绪，默认关闭。隔离安装验证本机真实聊天、短任务、停止、重启恢复与撤权。扫码配对和重连曾通过，已补测拒绝相机、本地网络关闭时的手输提示和前后台恢复。见 [M2 验证记录](#m2-验证记录) |
+| 模拟器 | iPhone 17e，iOS 27.2。两入口 XCUITest、真实 Mac 手动配对、错误身份、钥匙串恢复、授权过滤、断开重连、撤销和移除均通过。另验 M3 数据升级与回退、新旧版本互连和两个独立实例同时在线。Android 17 arm64 模拟器完成安装升级、授权与撤权，另验 Android 8.0 无 Play 服务时的手动输入、授权和远程聊天。两端均用隔离 Mac 验证丢回执重启找回结果 |
 | 电脑和网页 | Mac 增加独立开关与 HTTPS 4318。原浏览器 4317 的四位码、Cookie、事件和方法白名单未变。根检查、两项构建、Electron、Chromium、WebKit、macOS arm64 DMG 与 ZIP 核对通过。桌面版本、依赖、发布配置不变 |
-| 还要验证 | 真机权限及切网、真实设备端模型、两台实体 Mac、老系统、休眠与跨网未完整实测。连接限定私有 IPv4。Android 缺真机，原生鸿蒙缺工具链和设备。未正式分发 |
+| 还要验证 | 本轮 iPhone 重试时系统报告无网络，待可达时复核手动配对和委托。真机切网、Apple 系统模型、两台实体 Mac、老系统、休眠与跨网未完整实测。连接限定私有 IPv4。Android 缺真机，原生鸿蒙缺工具链和设备。未正式分发 |
 | 下一步 | 按[集中验收顺序](#集中验收顺序)一次核验。安装、升级、渠道限制和鸿蒙技术选择见 [M6 验证记录](#m6-验证记录) |
 
 [六阶段计划](#实施顺序) · [运行与验证](#运行与验证) · [产品约定](#产品约定) · [工程边界](#代码位置) · [设备与数据](#设备与数据) · [连接与权限](#连接与权限) · [任务交接](#任务交接) · [独立更新](#独立更新) · [验收与交接](#验收与交接)
@@ -23,8 +23,8 @@
 | 阶段 | 要交付的能力 | 通过条件 | 状态 |
 | --- | --- | --- | --- |
 | M1 · 启动与隔离 | iOS 工程、Bot 列表、聊天草稿、顶部设备菜单。独立演示入口提供两台模拟电脑 | iPhone 模拟器完成[三设备演练](#三设备演练)，正常入口没有测试数据，桌面、网页和构建回归通过 | 已通过（模拟器） |
-| M2 · 一台真实电脑 | Mac 与 iPhone 双向确认，扫码及手动配对、身份验证、能力协商、按 Bot 只读列出授权范围、断开与撤权 | 真机配对成功并能重连。错误身份、失效或重用的邀请、被撤销的凭据、越权请求及无共同安全协议都被拒绝。原浏览器路径仍可独立开关 | 进行中，真机局域网主流程通过，待边界补测 |
-| M3 · 手机独立使用 | SQLite 与迁移、Bot、职责、记忆、历史、草稿、模型配置与授权、流式对话、取消和前台短任务 | 关闭电脑，真机独立完成真实对话。断网可查历史和改草稿，重启可恢复。迁移失败可回退，拒绝或撤回授权后摘要与模型回退也不外发 | 进行中，已实现设备端路径，待真机对话 |
+| M2 · 一台真实电脑 | Mac 与 iPhone 双向确认，扫码及手动配对、身份验证、能力协商、按 Bot 只读列出授权范围、断开与撤权 | 真机配对成功并能重连。错误身份、失效或重用的邀请、被撤销的凭据、越权请求及无共同安全协议都被拒绝。原浏览器路径仍可独立开关 | 真机扫码及权限拒绝通过，手输成功、切网及锁屏待验 |
+| M3 · 手机独立使用 | SQLite 与迁移、Bot、职责、记忆、历史、草稿、模型配置与授权、流式对话、取消和前台短任务 | 关闭电脑，真机独立完成真实对话。断网可查历史和改草稿，重启可恢复。迁移失败可回退，拒绝或撤回授权后摘要与模型回退也不外发 | 离线版真机独立对话和短任务通过。普通版系统模型在该机不可用，断网切换待验 |
 | M4 · 多台真实电脑 | 分别配对、切换、远程聊天、任务进度、待确认、停止、事件补齐、版本差异提示 | 两台真电脑同时在线。让其中一台掉线、撤权或升级，另一台和本机仍可用。验证操作归属、前台恢复、组网和版本组合 | 进行中，双实例及新旧版互连通过，待两台实体 Mac |
 | M5 · 交给电脑做 | 从手机原会话确认文字、单台目标电脑和承办 Bot，持久化委托、查询收据、跟踪任务、接收结果 | 双击、丢回执、重启、重复事件和停止途中断网均不会重复建任务。重新配对不自动重投，结果回原会话 | 进行中，开发验证见下，待真机 |
 | M6 · 分平台交付 | 先 iOS，再 Android，再评估并交付原生鸿蒙。分别验证系统能力、安装、升级、签名、隐私与分发 | 每个平台单列可安装构建、真机记录、升级与恢复、兼容范围及合规材料。发布需用户另行授权 | 进行中，iPhone 真机已装，Android 测试包已验，原生鸿蒙完成可行性评估，未出包 |
@@ -118,6 +118,26 @@ xcrun devicectl device install app --device "$phone_id" "$app"
 xcrun devicectl device process launch --device "$phone_id" com.nengyongbot.dev.flutterMobile
 ```
 
+### 可选的 iPhone 离线版
+
+普通版沿用系统模型。系统报告不可用时，可以单独构建离线版。二者使用同一个应用标识和数据库，覆盖安装，切换前确认签名和版本。离线版构建需要 CMake、iOS 16.4 以上的 arm64 真机和已有开发签名。在 `mobile/` 执行，先按上文设置 `phone_id` 和 `team_id`。构建号按交付批次递增。
+
+```sh
+sh tool/prepare_qwen.sh
+flutter build ios --release --no-codesign --config-only --build-number=4 -t lib/main.dart
+derived="$(mktemp -d)"
+xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+  -destination "id=$phone_id" -derivedDataPath "$derived" \
+  -xcconfig "$PWD/ios/Flutter/Offline.xcconfig" \
+  DEVELOPMENT_TEAM="$team_id" CODE_SIGN_STYLE=Automatic FLUTTER_TARGET=lib/main.dart build
+app="$derived/Build/Products/Release-iphoneos/Runner.app"
+sh tool/check_release.sh "$app" offline
+codesign --verify --deep --strict "$app"
+xcrun devicectl device install app --device "$phone_id" "$app"
+```
+
+[准备脚本](../mobile/tool/prepare_qwen.sh)校验固定版本的模型、许可和源码，缓存放在 `build/qwen-sources/`，本地静态库、模型及两份许可放在 `build/qwen/`。普通构建不使用这两处文件。App 内不需要下载。可用 `sh tool/check_release.sh "$app"` 验证普通版不包含离线资源。清理 `build/` 后再次构建离线版时需重新准备。
+
 ### 三设备演练
 
 1. 在未配对的模拟器正常启动，设备菜单只看到「这台手机」。进入主 Bot 写「周末计划」，返回再进入，草稿保留。
@@ -132,13 +152,15 @@ xcrun devicectl device process launch --device "$phone_id" com.nengyongbot.dev.f
 | 平台 | 本次产物和升级 | 覆盖范围与限制 |
 | --- | --- | --- |
 | iPhone | `New-Bot-iPhone-0.1.0-3-dev.ipa`，6,919,286 字节。已有开发签名，限描述文件允许的设备。使用同一开发签名从 +1 依次覆盖至 +2、+3，启动成功，核对应用标识、构建号、签名、归档完整性与 Flutter 隐私清单 | iPhone 16 Pro Max、iOS 27.2.1 真机装机。iPhone 17e、iOS 27.2 模拟器完成正常与演示入口 XCUITest。最低部署配置 iOS 15，扫码另需支持 VisionKit，端侧模型另需 iOS 26 起且系统报告可用。升级后原有配对与历史待真机核对 |
-| Android | `New-Bot-Android-arm64-0.1.0-5-test.apk`，18,946,869 字节。Release 配置、本机开发测试密钥，签名 v2、v3 和 16 KiB 对齐验证通过。相同应用 ID 和签名从 Debug +1 逐次覆盖安装至 Release +5，每次重开主 Bot，原草稿均保留 | 独立 Android 17、API 37 arm64 模拟器。最低配置 API 26，编译与目标 API 36。本次仅交付 arm64。实机、低版本、扫码服务、可用 AICore 模型与厂商后台策略待测 |
+| iPhone 离线版 | `New-Bot-iPhone-0.1.0-4-offline-dev.ipa`，486,389,957 字节。+3 覆盖到 +4，真机启动和签名、版本、最低系统、压缩包完整性、模型与许可内容通过 | iOS 16.4 起，已验 iPhone 16 Pro Max。仅开发签名，不与普通版并存。Qwen 授权与系统模型分开，未使用云端服务 |
+| Android | `New-Bot-Android-arm64-0.1.0-5-test.apk`，18,946,869 字节。Release 配置、本机开发测试密钥，签名 v2、v3 和 16 KiB 对齐验证通过。相同应用 ID 和签名从 Debug +1 逐次覆盖安装至 Release +5，每次重开主 Bot，原草稿均保留 | 独立 Android 17、API 37 arm64 模拟器。最低配置 API 26，编译与目标 API 36。本次仅交付 arm64。实机、扫码服务可用时、可用 AICore 模型与厂商后台策略待测 |
+| Android 低版本 | `New-Bot-Android-arm64-0.1.0-6-test.apk`，18,946,869 字节。沿用 +5 测试签名，v2、v3、16 KiB 对齐和归档检查通过 | Android 8.0、API 26 AOSP arm64 模拟器上从 +5 升级到 +6。无 Google Play 服务，保留草稿，设备端模型提示不可用，扫码提示改为手动输入 |
 | 原生鸿蒙 | 未生成 HAP。当前 Flutter 3.50 stable 在临时目录执行 `flutter create --no-pub --platforms=ohos` 时拒绝平台值。本机没有 DevEco、鸿蒙 SDK、hdc、ohpm、hvigor 或可用签名设备 | 检查了[社区仓库](https://atomgit.com/CPF-Flutter/flutter_flutter)的 `oh-3.50.0-preview`（`9b4e3db`），变更记录为 `3.50.0+ohos-0.0.1-pre`。存在工程模板和构建代码，未验证引擎与原生资产。所查 `oh-3.44.9-release` 低于工程 Flutter 版本下限 |
 
 **复现 Android**。在 `mobile/` 按上文恢复依赖、生成文案，项目标识为 `com.nengyongbot.dev.new_bot_mobile`。使用 Android Studio 自带 JDK、Android SDK 36 和 Build Tools 36.0.0。Flutter 按模板准备本机 Gradle 启动文件。Android 构建号用命令单独指定，后续升级须递增，不复用桌面版本。
 
 ```sh
-flutter build apk --release --target-platform android-arm64 --build-number=5 -t lib/main.dart
+flutter build apk --release --target-platform android-arm64 --build-number=6 -t lib/main.dart
 sh tool/check_android.sh
 (cd android && ./gradlew :app:lintRelease)
 ```
@@ -147,7 +169,7 @@ sh tool/check_android.sh
 
 ```sh
 tools="$ANDROID_HOME/build-tools/36.0.0"
-apk=build/delivery/New-Bot-Android-arm64-0.1.0-5-test.apk
+apk=build/delivery/New-Bot-Android-arm64-0.1.0-6-test.apk
 mkdir -p build/delivery
 "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --out "$apk" build/app/outputs/flutter-apk/app-release.apk
 "$tools/apksigner" verify --verbose "$apk"
@@ -166,6 +188,12 @@ adb -s "${ANDROID_SERIAL:?}" install -r "$apk"
 6. iPhone 17e 模拟器同时配对同一台物理 Mac 上两个独立 Electron 实例。A 用局域网默认端口，B 用回环，两个实例分别使用独立身份、测试目录和本地测试模型。首次回环默认端口已被占用，仅在临时测试副本给 B 和模拟器的回环连接指定空闲端口，保持原有 TLS 和权限检查。给两个同名主 Bot 发送不同文字，两端各收到自己的内容，工具数均为零。断开 A 时 B 能发送和接收。A 恢复后、手机重启后分别核对草稿和回复。撤销 A 后 B 仍可用，本机无远程回复。未改变正式端口，仍待两台实体电脑验证。
 7. 在另一个独立 iPhone 17e 模拟器上安装 `d5f31c1` 的 M3。用界面新建 Bot、写草稿、尝试未授权发送。直接覆盖至 M6 再进入该 Bot，草稿相同、历史为空、模型仍未授权。核对 SQLite 结构 2 升至 4，并检验 `phone.db.v2` 的内容。另用测试副本预置同名表模拟迁移中途失败，界面提示原库已保留。核对版本仍为 2、前一步新表已回滚、没有新增消息。重新安装 M3 后原 Bot 与草稿可用。
 
+**2026-12-23 补测**（基线 `c225e32`，不改连接协议和桌面构建）。
+
+- 根检查首次有一项小程序面板可见性断言失败，单独重跑 11 项通过，完整重跑 2,434 通过、3 跳过。两次 Vite 构建 83 个文件逐一核对 SHA-256，全部与补测前相同。隔离 Electron 引导、草稿、设备设置和 Chromium、WebKit 浏览器设备页拒绝、重试、允许、面板、关闭重开及撤销通过。演示页首次在开发服务器未就绪时连接失败，等待就绪后两种浏览器均通过。
+- 手机格式、静态分析、50 项测试通过，排除生成文案后 Dart 行覆盖 1,931/2,213（87.3%）。iOS 模拟器 Debug 构建与两个入口的 XCUITest 通过。普通 iOS Release 约 16.0 MB，离线版另行构建，两种包按自身配置检查通过，互换检查均被拒绝。真机验证见 M2、M3 记录。
+- Android +6 的编译和目标 API 均为 36。临时 Android 8.0 模拟器使用独立空数据，在 +5 的主 Bot 中写草稿，未授权发送被拦截。安装 +6 后再次打开，内容相同，短任务也要求授权。点击扫码提示手动输入，输入新邀请后由隔离 Mac 批准主 Bot，收到本地测试接口的文字回复。从秘书 Bot 提交委托，测试进程在 Mac 落盘后丢弃首次成功响应。强制停止 App 后重开，秘书 Bot 恢复结果和原草稿，主 Bot 保留另一份草稿且没有委托结果。切回电脑仅见授权的主 Bot。Mac 统计聊天、委托各一次，未带工具。
+
 **升级、隐私与分发边界**
 
 - 两端均将本机数据和迁移副本留在 App 私有目录，排除系统备份。Android 配对按槽使用 [Android Keystore](https://developer.android.com/privacy-and-security/keystore) 中的 AES-GCM 密钥，密文用 AtomicFile 写入免备份目录，禁用云端备份和设备迁移。升级保留应用标识和签名。迁移失败按 [M3 记录](#m3-验证记录)保留原库及副本，切勿卸载清库或用旧版覆盖高版本库。查不到旧凭据时在原电脑撤销再重新配对，原委托不自动重投。
@@ -175,8 +203,8 @@ adb -s "${ANDROID_SERIAL:?}" install -r "$apk"
 
 ### 集中验收顺序
 
-1. iPhone 上次已关闭相机与本地网络。在关闭状态分别尝试扫码和手输，确认提示及本机功能。恢复两项权限后用新邀请配对，验证 Wi-Fi 与蜂窝切换、锁屏、解锁和重连。旧的测试实例已停止，使用本分支的 Mac 测试实例重新邀请。
-2. 关闭电脑，用本机 Bot 编辑职责和记忆。先拒绝模型，再在可用设备上启用，实际对话、停止、执行短任务、撤回授权。断网和重启后核对历史与草稿。模型不可用时只记为未测真实生成。
+1. iPhone 已核对拒绝相机和本地网络关闭时的提示。集中测试时在「设置 → App → New Bot」恢复相机与本地网络，确认手机与 Mac 在可互访的 Wi-Fi 下，用新邀请手动配对，验证 Wi-Fi 与蜂窝切换、锁屏、解锁和重连。旧的测试实例已停止，使用本分支的 Mac 测试实例重新邀请。
+2. +4 已完成隔离的真机对话验证。安装版的「本机设置 → 设备端模型」默认关闭。用本机 Bot 编辑职责和记忆，在无电脑、断网和切网后分别检查聊天和短任务。核对升级前的历史和草稿。普通版另在系统模型可用的设备验证。
 3. 两台实体 Mac 分别配对同名 Bot，授予不同权限。切换、发送、回答问题、停止、断开其中一台、撤权和升级，检查另一台及本机不受影响。核对新旧版本组合。局域网之外分别记录蒲公英、Tailscale、EasyTier 的地址与可达性限制，不在记录中保留真实地址。
 4. 在原会话核对目标、模型来源和委托文字，先取消再确认，测试连续点击、断网、停任务、手机杀进程与电脑重启。结果仅回原会话，任务只创建一次。换模型、撤权和重新配对均不得自动重投。
 5. 真机复查覆盖安装后的草稿、配对和任务，核对两种语言、屏幕阅读器、字号和减少动态效果。Android 再验 Play 服务缺失、扫码服务可用和 AICore 可用的机型。各平台未测项保留到实际验证。
@@ -213,6 +241,8 @@ Flutter SDK 和现有依赖均不提供 SQLite 接口。手机采用 Simon Binde
 
 iPhone 优先选用 [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels/generating-content-and-performing-tasks-with-foundation-models) 的本机系统模型。按[可用性](https://developer.apple.com/documentation/foundationmodels/detecting-available-apple-foundation-models)和[使用要求](https://developer.apple.com/support/terms/acceptable-use-requirements-for-the-foundation-models-framework)核对。仅在系统报告可用、用户明确启用后处理。保留系统防护，不申请云端服务、不接收 Key、不把内容转发到其他模型。
 
+iPhone 真机补测时系统报告模型不可用。当前 Flutter 和系统接口都不能在该状态下运行独立文字对话。另提供可选的本地模型构建，用 [ggml-org 维护的 llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0)（v1.2.0、MIT）在 CPU 上运行[通义千问 2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf)（Apache 2.0）。只在开发机构建时显式下载并校验源码和模型，随此包附带许可。使用外部服务还需单独验证账号授权和数据去向，当前不引入。模型和依赖不入库，普通 iOS、Android、桌面和网页构建不下载。切换模型须重新核对本机授权，生成失败不会切到别的模型。
+
 ### M3 验证记录
 
 2026-12-23（北京时间）。基线 `242feff`，桌面 1.0.2、手机开发版 0.1.0+1，独立连接协议仍为 1。M2 的配对继续使用原钥匙串，不接入手机数据库。此前仅内存保存的草稿没有旧文件可迁移。
@@ -222,13 +252,15 @@ iPhone 优先选用 [Apple Foundation Models](https://developer.apple.com/docume
 3. [手机数据库](../mobile/lib/storage/phone_store.dart)位于 App 私有目录，iOS 排除系统备份。结构版本 2，迁移前在同目录用 SQLite 保存 `phone.db.v版本` 副本，已存在时用时间区分。迁移失败整个事务回滚，用上一个可用版本打开原库。保留原库和副本，勿卸载或删除文件。版本 1 是测试构造的旧结构，未发行。模型输入限当前 Bot、职责、记忆、最近六条消息和本次文字。完整回答和清除匹配草稿同一事务写入，在生成期间编辑的新草稿不清除。
 4. 上方命令中根检查 2,411 通过、3 跳过，两个构建 83 个文件哈希与 M2 相同。隔离 Electron 引导、聊天、设置以及 Chromium 和 WebKit 网页演示、原浏览器设备页拒绝、重试、允许、面板、关停重连及撤销通过。本阶段未改桌面构建、依赖与发布配置。手机格式、分析、36 项 Flutter 测试通过，覆盖旧库、迁移失败回滚、未来版本、重启、未授权、撤回、生成失败和短任务。
 5. iPhone 17e 模拟器 iOS 27.2 上两入口 XCUITest 通过。实际输入、拒绝未授权发送、杀进程后恢复、创建 Bot、查看职责和切换语言。首次校验未授权提示时系统按组合标签呈现，改查可访问性标签后通过。Debug 模拟器、未签名 iOS Release（约 15.8 MB）和包内容检查通过。桌面打包复用 M2 的同哈希产物检查，未重新打包。
-6. 当前真机验收待用户集中执行。不能用模拟器或测试替身代替真机模型对话。运行中的系统模型、地区及语言可用性仍须在目标机核验。
+6. 2026-12-23 补测，基线 `c225e32`，iPhone 16 Pro Max、iOS 27.2.1。+3 报告系统模型不可用。+4 在独立的测试应用目录内进行，未配对任何电脑，没有运行 Mac 对话服务。确认开关初始关闭，打开后由 [Qwen.swift](../mobile/ios/Runner/Qwen.swift) 直接推理。分别发送简单加法问题、执行另一道加法短任务，两次所得数值均符合预期。另建 Bot 生成长文，点停止，保留输入。杀进程重开后原会话的两次结果和新 Bot 的草稿都在，撤权后再次发送被拦截。测试应用和临时测试运行器已移除。原 App 覆盖安装 +4 后只查看模型名称、就绪状态和开关，未启用，未向原会话写测试文字。没有切换系统网络开关，没有验证系统模型的实际生成。
+7. 数据库结构仍为 4。授权字段 0 代表关闭、1 代表系统模型、2 代表此版 Qwen，读取时仅匹配当前接收方。切换包不会把一种模型的授权转给另一种。上下文最多取最近六条消息，超长按最早完整轮次移出本次输入，保留本地历史。离线版共 4096 个 token，预留 640 个用于回答。单次输入仍超长时提示缩短，保留草稿。模型较小，不能由两次验证推断一般准确率。
 
 ### M2 验证记录
 
 **2026-12-23 继续验证**（北京时间，基线 `fc5f7ce`，版本和协议不变）。[连接恢复](../mobile/lib/pairing/computer_link.dart)保留身份失败和协议不兼容的原因，切入前台不会重新发起这两种连接。冷启动读取钥匙串失败时保留本机入口，解锁回前台重读，也可以点「重新连接」。验证时新增的身份、协议、解锁和界面测试先失败，修复后通过。
 
-- 真机 iPhone 16 Pro Max，iOS 27.2.1。使用已有开发签名构建，校验、覆盖安装、启动成功。用户在设置关闭了两项权限，此后暂缓手工操作。未收到真机拒绝提示、手动连接、切网、锁屏及恢复结果。集中验收时先尝试扫码，再粘贴邀请。核对拒绝提示，恢复权限后再次手动配对。切到蜂窝网络检查列表清空，切回原 Wi-Fi、锁屏再解锁，确认只恢复原授权。
+- 真机 iPhone 16 Pro Max，iOS 27.2.1。使用已有开发签名构建，校验、覆盖安装、启动成功。用户在设置关闭了两项权限。随后在 +3 上操作扫码，出现相机权限提示并保留手动输入。输入有效邀请，核对并发起请求，手机提示检查网络和权限，Mac 未收到配对请求且没有新增授权。按 Home 后回到前台，本机设置可用。+4 覆盖安装后重新核对扫码提示和手动入口。原 App 的两项系统权限没有恢复。
+- 同日另用隔离测试应用验证手动配对，系统弹窗允许该临时应用访问本地网络后再次连接，仍收到系统网络不可用错误（`NSURLErrorDomain -1009`），Mac 无待授权请求。不能仅凭这一现象判断原 App 拒绝连接的唯一原因。保留此前扫码配对成功记录。本轮未通过真机手动配对、远程对话和交接，仍待网络可达后复核。
 - 模拟器 iPhone 17e，iOS 27.2。按上方命令运行，格式、分析、27 项 Flutter 测试、两入口 XCUITest、模拟器与未签名 Release 构建、权限和包内容检查通过。再用独立 Electron 实例联调，手输邀请、伪造指纹被拒、仅授权主 Bot、按 Home 后返回、杀进程重启、关停重开、换证、撤权与移除通过。
 - Mac 按上方命令执行，根检查 2,411 通过、3 跳过。两项构建的 83 个文件 SHA-256 与基线逐一相同。隔离 Electron 引导、聊天输入、设备设置通过，Chromium 和 WebKit 各自跑过网页演示与浏览器四位码拒绝、重试、允许、聊天面板、断开、重连与移除。沿用 M1 离线打包步骤，arm64 DMG 127,114,319 字节、ZIP 123,461,068 字节，校验内容一致，无手机资源。未改桌面依赖、监听、更新或发布。
 
@@ -315,7 +347,7 @@ Flutter 3.50 的空工程使用 Material，SDK 内旧的 Cupertino 入口已标�
 | `mobile/lib/pairing/` | 解析邀请、授权与操作回执，隔离每台电脑的连接、会话快照、重连和撤权 |
 | `mobile/lib/handoff/` | 确认与落盘、按原授权查询委托、在原会话显示任务进度和结果 |
 | `mobile/lib/runtime/`、`mobile/lib/storage/` | M3 接入本机 Bot、模型和短任务，管理数据库、迁移、缓存和凭据引用。M2 仅落地配对所需存储 |
-| `mobile/ios/` | iPhone 宿主和系统配置。优先采用已验证的 Flutter 能力。需要原生实现时，用 Swift 和受限的平台通道处理具体系统操作 |
+| `mobile/ios/` | iPhone 宿主和系统配置。优先采用已验证的 Flutter 能力。用 Swift 和受限的平台通道处理系统操作。可选 [Offline.xcconfig](../mobile/ios/Flutter/Offline.xcconfig) 只在显式构建离线版时链接本地静态库 |
 | `mobile/test/`、`mobile/integration_test/` | Dart 单元与 Widget 测试在 `test/`，iOS 真正操作界面的 XCUITest 在 `integration_test/RunnerUITests.swift`。测试入口和正式入口隔离 |
 | `mobile/android/` | Kotlin 接入扫码、安全存储、固定电脑身份的 HTTPS 与端侧模型。和 iOS 共用 Dart 界面、持久化及协议。鸿蒙工程暂未引入 |
 | 根目录 `src/`、`electron/`、`harness/`、`shared/` | 保持现有依赖方向。M2 起电脑接入在 `electron/`，执行与事务在 `harness/`，TypeScript 契约在 `shared/`。各目录不导入 Flutter 源码 |
@@ -466,7 +498,8 @@ Flutter 界面随 App 安装，电脑只返回数据。平台通道按操作限�
 
 - [x] 一台真实 iPhone 扫码连接一台 Mac，双方确认，按 Bot 只读授权，开关关闭后可重连。手动输入另在模拟器联调。
 - [x] 验证身份不符、过期、重用、取消、错误核对码、撤权、越权和协议不兼容。两条设备路径独立验证。
-- [ ] 真机补验手动输入、权限拒绝、切网和前后台恢复。详情见 [M2 验证记录](#m2-验证记录)。
+- [x] 真机拒绝相机、本地网络关闭时的手输错误提示和本机前后台恢复。
+- [ ] 真机手动配对成功、Wi-Fi 与蜂窝切换、锁屏与原授权恢复。详情见 [M2 验证记录](#m2-验证记录)。
 
 ### 跨阶段验收清单
 
