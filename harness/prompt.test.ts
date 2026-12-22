@@ -282,7 +282,7 @@ it('tells the chat how to report on its OKR only while OKR mode is on', () => {
 })
 
 it('shows both chat and task bots how to link a file by its library path', () => {
-  const example = '[周报.md](报告/周报.md)'
+  const example = '[周报 #1.md](报告/周报%20%231.md)'
   expect(chatSystem(state, null, bot, [], [], MODELS, false)).toContain(example)
   expect(taskSystem(state, bot, [], [], [], undefined, undefined, false)).toContain(example)
 })

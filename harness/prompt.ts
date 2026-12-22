@@ -110,7 +110,7 @@ const REPLY_LANGUAGE_RULES: Record<Language, string> = {
 }
 
 const baseRules = () => [
-  '- 提到资料库里的文件时，用 Markdown 链接，如 [周报.md](报告/周报.md)。链接用资料库里的完整相对路径，保留目录，空格写成 %20。资料库外的文件只写成行内代码，不能在应用里打开。',
+  '- 提到资料库里的文件时，用 Markdown 链接，如 [周报 #1.md](报告/周报%20%231.md)。链接用资料库里的完整相对路径，目录用正斜杠 / 分隔，路径各段分别做 URL 编码。资料库外的文件只写成行内代码，不能在应用里打开。',
   '- 没做完的事不要说做完了。你没有的能力（比如发邮件、付款）就直说做不到。',
   REPLY_LANGUAGE_RULES[currentLanguage()],
 ]

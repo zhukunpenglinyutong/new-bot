@@ -211,6 +211,20 @@ it('shows the new OpenAI protocol in the test confirmation without sending on ca
   expect(screen.getByLabelText('API Key')).toHaveValue('sk-test')
 })
 
+it('shows the proxy protocol when testing an existing OpenAI account at a new address', async () => {
+  const { user } = renderPage({ ...CONNECTED, accounts: [DEEPSEEK, { ...OPENAI, protocol: 'responses' }] })
+  await user.click(screen.getByRole('button', { name: /^OpenAI/ }))
+  await user.click(screen.getByRole('button', { name: '自定义接口地址' }))
+  const address = screen.getByLabelText('接口地址')
+  await user.clear(address)
+  await user.paste(CUSTOM.baseURL)
+  await user.type(screen.getByLabelText('API Key'), 'sk-proxy')
+  await user.click(screen.getByRole('button', { name: '测试连接' }))
+  expect(await screen.findByRole('dialog', { name: '测试连接' })).toHaveTextContent(
+    CUSTOM.baseURL + '/chat/completions',
+  )
+})
+
 it('requires explicit confirmation before testing the chosen model and never saves it', async () => {
   const { user, bridge, onServicesChange } = renderPage()
   await user.click(screen.getByRole('button', { name: /DeepSeek.*在用/ }))

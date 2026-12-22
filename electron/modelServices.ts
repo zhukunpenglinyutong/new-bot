@@ -115,7 +115,7 @@ export function createModelServices(dir: string) {
       if (cached) return cached
       const listed = await modelsFor(account)
       if (accountOf(account.id) !== account) throw new Error(strings().models.menu.accountChanged)
-      modelsByAccount.set(account.id, listed)
+      if (listed.length) modelsByAccount.set(account.id, listed)
       return listed
     },
     async previewAccount(input: unknown) {
@@ -203,7 +203,7 @@ function prepareAccount(saved: Saved, input: z.output<typeof AccountInput>): Acc
   if ((service.kind === 'key' || existing?.apiKey) && !apiKey) throw new Error(words.needKey)
   if (service.kind === 'custom' && !input.name) throw new Error(words.needName)
   const name = service.kind === 'custom' ? input.name : service.name
-  const protocol = service.kind !== 'custom' && existing ? existing.protocol : accountProtocol(input)
+  const protocol = accountProtocol(input, existing)
   const { baseURL, manualModel } = input
   if (apiKey && (containsApiKey(name, apiKey) || (manualModel && containsApiKey(manualModel, apiKey))))
     throw new Error(words.keyInField)
@@ -213,7 +213,7 @@ function prepareAccount(saved: Saved, input: z.output<typeof AccountInput>): Acc
     name,
     baseURL,
     apiKey,
-    ...(protocol && protocol !== 'chat' && { protocol }),
+    ...(protocol !== 'chat' && { protocol }),
     ...(manualModel && { manualModel }),
   }
 }

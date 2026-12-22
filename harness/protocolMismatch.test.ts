@@ -33,9 +33,13 @@ it('recognizes Chat Completions when the service explicitly requires it', () => 
   expect(protocolMismatch(error)).toBe('chat')
 })
 
-it('reads an explicit suggestion from a relay whose error format the SDK does not recognize', () => {
-  const body = JSON.stringify({ error: { message: 'Please use /v1/messages' } })
-  expect(protocolMismatch(failedCall('Not found', 404, body))).toBe('messages')
+it.each([
+  { error: { message: 'Please use /v1/messages' } },
+  { error: 'Please use /v1/messages' },
+  { error: { code: 404, message: 'Please use /v1/messages' } },
+  { type: 'response.failed', response: { error: { message: 'Please use /v1/messages' } } },
+])('reads an explicit suggestion from a relay whose error format the SDK does not recognize (%j)', (body) => {
+  expect(protocolMismatch(failedCall('Not found', 404, JSON.stringify(body)))).toBe('messages')
 })
 
 it.each([

@@ -9,8 +9,21 @@ const LICENSE_FILES = [
   'COMMERCIAL.md',
   'docs/licenseGuide.md',
   'docs/licenseGuide.zh-CN.md',
+  'docs/Apache-2.0.txt',
   'THIRD_PARTY_NOTICES.md',
 ]
+
+it('ships the Apache license and lists the AI SDK packages in the third-party notices', () => {
+  const notices = fs.readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')
+  const { dependencies } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  for (const name of Object.keys(dependencies).filter((name) => name === 'ai' || name.startsWith('@ai-sdk/'))) {
+    expect(notices).toContain(`\`${name}\``)
+  }
+  expect(notices).toContain('](docs/Apache-2.0.txt)')
+  const license = fs.readFileSync('docs/Apache-2.0.txt', 'utf8')
+  expect(license).toContain('Version 2.0, January 2004')
+  expect(license).toContain('END OF TERMS AND CONDITIONS')
+})
 
 it.each(['', '.zh-CN'])('links the matching license documents from README%s.md', (suffix) => {
   const readme = fs.readFileSync(`README${suffix}.md`, 'utf8')

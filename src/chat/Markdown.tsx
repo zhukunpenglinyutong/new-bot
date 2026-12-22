@@ -16,6 +16,7 @@ import { HighlightText } from '../ui/HighlightText'
 import { ImagePreview } from './ImagePreview'
 import { useMentions } from './MentionContext'
 import { remarkNumberedList } from './remarkNumberedList'
+import { remarkWindowsPaths } from './remarkWindowsPaths'
 import { MarkdownTable, ReportTable } from './MarkdownTable'
 import { rehypeReply } from './rehypeReply'
 import { remarkHighlight } from './remarkHighlight'
@@ -72,7 +73,7 @@ export const Markdown = memo(function Markdown({
 })
 
 const REHYPE_PLUGINS = [rehypeReply]
-const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly, remarkNumberedList]
+const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly, remarkWindowsPaths, remarkNumberedList]
 
 const MENTION_SCHEMES = ['bot:', 'flow:', 'skill:', 'app:', 'file:']
 const WINDOWS_PATH = /^[a-z]:(?:[\\/]|%5c)/i

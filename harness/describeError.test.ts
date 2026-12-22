@@ -1,6 +1,6 @@
 import { APICallError, InvalidResponseDataError, RetryError } from 'ai'
 import { expect, it } from 'vitest'
-import { describeError } from './describeError'
+import { describeError, isUnreachable } from './describeError'
 
 const unreachable = new APICallError({
   message: 'Cannot connect to API: ',
@@ -23,6 +23,21 @@ it('says which model service it cannot reach, after the retries gave up, instead
 it('says which model service it cannot reach when the call was not retried', () => {
   expect(describeError(unreachable).message).toContain('连不上模型服务 127.0.0.1:1234')
 })
+
+it.each([{ responseBody: 'sk-test-secret' }, { responseHeaders: {} }, { data: { choices: [] } }, { statusCode: 200 }])(
+  'treats a malformed reply as a response and keeps it private (%j)',
+  (details) => {
+    const error = new APICallError({
+      message: 'Unexpected response: sk-test-secret',
+      url: 'https://relay.example.com/v1/responses',
+      requestBodyValues: {},
+      ...details,
+    })
+    expect(isUnreachable(error)).toBe(false)
+    expect(describeError(error).message).toContain('接口协议')
+    expect(describeError(error).message).not.toContain('sk-test-secret')
+  },
+)
 
 it('reports the HTTP status without echoing private details from the service', () => {
   const answered = new APICallError({

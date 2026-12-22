@@ -30,6 +30,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Vercel AI SDK
+
+New Bot bundles `ai`, `@ai-sdk/anthropic`, `@ai-sdk/deepseek`, `@ai-sdk/mcp`, `@ai-sdk/openai`,
+`@ai-sdk/openai-compatible`, `@ai-sdk/provider`, `@ai-sdk/provider-utils` and `@ai-sdk/gateway`
+from the [Vercel AI SDK](https://github.com/vercel/ai).
+
+Copyright 2023 Vercel, Inc.
+
+These packages are distributed under the [Apache License, Version 2.0](docs/Apache-2.0.txt).
+
 ## LiteLLM model catalog
 
 `harness/modelCatalog.json` is a copy of `model_prices_and_context_window.json` from LiteLLM

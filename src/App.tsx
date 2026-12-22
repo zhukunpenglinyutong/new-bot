@@ -2,7 +2,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useReducer, useRef, useState } from 'react'
 import { z } from 'zod'
 import { BotId, MAIN_BOT_ID, secretary } from '../shared/bot'
-import { isUnfinished, type AppBridge, type LibraryFile } from '../shared/bridge'
+import { isUnfinished, type AppBridge } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
@@ -24,10 +24,10 @@ import { GuideOverlay } from './guide/GuideOverlay'
 import { GuidePage } from './guide/GuidePage'
 import { GuideCount, GuideTabs } from './guide/GuideTabs'
 import { useGuide } from './guide/useGuide'
-import { type Loaded, settle } from './ipcErrorMessage'
 import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
+import { useLibraryFile } from './library/useLibraryFile'
 import { MiniAppHost } from './miniApp/MiniAppHost'
 import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { type MessageFocus, NavigationContext, type TaskRef } from './NavigationContext'
@@ -85,7 +85,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
   const [ability, setAbility] = useState<OpenedAbility | null>(null)
-  const [libraryFile, setLibraryFile] = useState<{ botId: string; file: Loaded<LibraryFile> } | null>(null)
   const focusNonce = useRef(0)
   const [focusedMessage, setFocusedMessage] = useState<(MessageFocus & { botId: string }) | null>(null)
   const [drafts] = useState(createDrafts)
@@ -114,8 +113,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     notices.seen(id)
   }
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
-  const openLibraryFile = async (botId: string, path: string) =>
-    setLibraryFile({ botId, file: await settle(bridge.readLibraryFile(path)) })
   const harness = useHarness(bridge, {
     activeId: bot.id,
     drafts,
@@ -191,6 +188,11 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     .filter(({ id }) => harness.thread(id).progress || harness.thread(id).panel.tasks.some(isUnfinished))
     .map(({ name }) => name)
   const thread = harness.thread(bot.id)
+  const {
+    request: libraryFile,
+    open: openLibraryFile,
+    close: closeLibrary,
+  } = useLibraryFile(bridge, bot.id, thread.panel.library)
   const onSuggest = (texts: string[]) => drafts.edit(bot.id, suggest(texts))
   const accent = preferences.accent === 'bot' ? bot.color : undefined
   const answerDuty = (offer: string, isAccepted: boolean, isReviewOn: boolean) =>
@@ -276,7 +278,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     bubbleColor={accent}
                     sendKey={preferences.sendKey}
                     attachmentUrl={bridge.attachmentUrl}
-                    onOpenFile={(path) => openLibraryFile(bot.id, path)}
+                    onOpenFile={openLibraryFile}
                     onSend={(text, files, quoteSeq) => {
                       const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
                       if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
@@ -346,7 +348,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                       miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(id, isEnabled) => harness.setRoutineEnabled(bot.id, id, isEnabled)}
-                      onOpenLibraryItem={(path) => openLibraryFile(bot.id, path)}
+                      onOpenLibraryItem={openLibraryFile}
                       onRename={(name) => setSidebar((state) => renameBot(state, bot.id, name))}
                       onPickLook={(look) => setSidebar((state) => setBotLook(state, bot.id, look))}
                       onPickAvatar={(avatar) => setSidebar((state) => setBotAvatar(state, bot.id, avatar))}
@@ -378,16 +380,16 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
               <AnimatePresence>
                 {libraryFile && (
                   <LibraryDialog
-                    botId={libraryFile.botId}
+                    key={libraryFile.key}
+                    initial={libraryFile}
                     botName={bots.find((candidate) => candidate.id === libraryFile.botId)?.name ?? libraryFile.botId}
                     library={harness.thread(libraryFile.botId).panel.library}
-                    initial={libraryFile.file}
                     reader={bridge}
                     onAsk={(text) => {
-                      setLibraryFile(null)
+                      closeLibrary()
                       fill(libraryFile.botId, text)
                     }}
-                    onClose={() => setLibraryFile(null)}
+                    onClose={closeLibrary}
                   />
                 )}
               </AnimatePresence>

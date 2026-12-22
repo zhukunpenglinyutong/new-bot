@@ -299,7 +299,7 @@ export function AccountForm({
           <TestAccountDialog
             name={preview.input.name || service.name}
             baseURL={preview.input.baseURL}
-            protocol={accountProtocol({ ...preview.input, protocol: preview.input.protocol ?? account?.protocol })}
+            protocol={accountProtocol(preview.input, account)}
             models={preview.models}
             preferred={
               feedback?.kind === 'reply'

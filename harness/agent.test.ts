@@ -3607,6 +3607,10 @@ describe('model choices', () => {
 
   it.each([
     { message: "Model 'kimi-k2' not found. Available models: qwen3" },
+    { message: 'The model `kimi-k2` was not found' },
+    { message: 'Not Found', data: { error: "model 'kimi-k2' not found" } },
+    { message: 'Not Found', data: { error: 'Not Found', message: "Model 'kimi-k2' was not found" } },
+    { message: 'Not Found', data: { error: { code: 404, message: "Model 'kimi-k2' does not exist" } } },
     { message: 'Not found', data: { error: { code: 'model_not_found' } } },
     { message: 'Not found', data: { type: 'error', error: { type: 'not_found_error', message: 'model: kimi-k2' } } },
   ])(
@@ -3628,6 +3632,11 @@ describe('model choices', () => {
 
   it.each([
     { message: 'Not Found' },
+    { message: 'Not Found', data: { error: 'Route /model was not found' } },
+    { message: 'Not Found', data: { error: "Model 'kimi-k2' not found", message: 'Please use /v1/responses' } },
+    { message: 'Not Found', data: { error: 'Route not found', message: "Model 'kimi-k2' not found" } },
+    { message: 'Not Found', data: { error: { code: 'model_not_found' }, message: 'Endpoint not found' } },
+    { message: 'Not Found', data: { error: { code: 404, message: 'Not Found' } } },
     { message: 'Model endpoint not found. Please use /v1/responses instead.' },
     { message: 'Unsupported endpoint /v1/chat/completions', data: { error: { code: 'model_not_found' } } },
   ])('keeps a request off the main model when the chosen API says "$message"', async ({ message, data }) => {

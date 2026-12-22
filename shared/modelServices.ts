@@ -244,13 +244,13 @@ export function splitModelAddress(value: string) {
   return { baseURL, protocol }
 }
 
-export function accountProtocol({
-  id,
-  service,
-  baseURL,
-  protocol,
-}: Pick<AccountInput, 'id' | 'service' | 'baseURL' | 'protocol'>): ModelProtocol {
-  if (service === 'custom' || id !== null) return protocol ?? 'chat'
+export function accountProtocol(
+  input: Pick<AccountInput, 'id' | 'service' | 'baseURL' | 'protocol'>,
+  existing: Pick<AccountView, 'baseURL' | 'protocol'> | null = input.id === null ? null : input,
+): ModelProtocol {
+  const { service, baseURL } = input
+  if (service === 'custom') return input.protocol ?? 'chat'
+  if (existing?.baseURL === baseURL) return existing.protocol ?? 'chat'
   if (URL.parse(baseURL)?.href.replace(/\/+$/, '') !== SERVICES[service].baseURL) return 'chat'
   if (service === 'openai') return 'responses'
   if (service === 'anthropic') return 'messages'

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Markdown } from './Markdown'
@@ -90,10 +90,29 @@ it.each([
   ['C:/data/library/说明.md', 'C:/data/library/说明.md'],
   ['file:///C:/data/library/说明.md', 'C:/data/library/说明.md'],
   ['C:\\data\\library\\说明.md', 'C:/data/library/说明.md'],
+  ['C:\\Users\\alice\\.new-bot\\data\\library\\说明.md', 'C:/Users/alice/.new-bot/data/library/说明.md'],
+  ['C:\\_files\\报告%20%231.md', 'C:/_files/报告 #1.md'],
+  ['<C:\\Users\\alice\\.new-bot\\项目 1.md>', 'C:/Users/alice/.new-bot/项目 1.md'],
 ])('opens %s through the library using the target rather than the displayed name', (target, path) => {
   const openFile = renderReply(`[查看说明](${target})`)
   fireEvent.click(screen.getByRole('button', { name: '查看说明' }))
   expect(openFile).toHaveBeenCalledWith(path)
+})
+
+it('copies the Windows path from a reference link without changing an inline code sample', async () => {
+  const user = userEvent.setup()
+  const path = 'D:\\工作\\.new-bot\\data\\library\\周报.md'
+  const example = `[示例](${path})`
+  renderReply(`[周报][file]\n\n\`${example}\`\n\n[file]: ${path}`)
+  expect(screen.getByRole('code')).toHaveTextContent(example)
+  await user.pointer({ target: screen.getByRole('button', { name: '周报' }), keys: '[MouseRight]' })
+  await user.click(screen.getByRole('menuitem', { name: '复制路径' }))
+  expect(await navigator.clipboard.readText()).toBe('D:/工作/.new-bot/data/library/周报.md')
+})
+
+it('keeps parent directories in Windows paths out of the library links', () => {
+  renderReply('[越界](C:\\library\\..\\私有.md)')
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 it('copies the decoded path from the file menu without opening the file', async () => {
@@ -102,7 +121,7 @@ it('copies the decoded path from the file menu without opening the file', async 
   await user.pointer({ target: screen.getByRole('button', { name: '原图' }), keys: '[MouseRight]' })
   await user.click(screen.getByRole('menuitem', { name: '复制路径' }))
   expect(await navigator.clipboard.readText()).toBe(LIBRARY_IMAGE)
-  expect(screen.getByRole('menuitem', { name: '已复制' })).toBeVisible()
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: '已复制' })).toBeVisible())
   expect(openFile).not.toHaveBeenCalled()
 })
 
