@@ -153,9 +153,10 @@ src/        渲染进程（React）。只 import shared。
   | settings | 设置窗口及其数据。不用 key 代指 |
   | community | 设置「社区与反馈」页（`CommunitySettings`）：用微信扫公众号二维码，点二维码可以放大。GitHub 的「前往反馈」在系统浏览器里打开项目的 Issues 列表。 |
   | font size | 字体大小（`Preferences.fontSize`）。桌面端在「设置 → 通用 → 外观」选小、默认、大或特大，聊天和界面文字一起调整。选择保存在本机，设备端沿用默认字号。 |
-  | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
+  | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、浏览器局域网访问开关与设备（`devices.json`，只存令牌的哈希）、Mac 的独立 App 身份和授权（`mobile.bin`，加密保存私钥、令牌摘要与 Bot 范围）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
-  | mobile app | 独立手机 App（`mobile/`，Flutter + Dart）：默认使用「这台手机」，设备和 Bot 分别管理各自的会话、草稿和未读。M1 只在演示入口提供模拟电脑，真实配对从 M2 开始 |
+  | mobile app | 独立手机 App（`mobile/`，Flutter + Dart）：默认使用「这台手机」，设备和 Bot 分别管理各自的会话、草稿和未读。模拟电脑只在演示入口。正常入口可配对一台 Mac，仅读取经授权的 Bot 名称 |
+  | mobile access | 独立手机 App 访问：Mac 在「设置 → 设备」单独开启，默认关闭。HTTPS 4318 仅接收一次性邀请配对、读取授权列表和解绑。手机核实电脑身份，Mac 输入手机上的 6 位核对码，逐个选择 Bot。和浏览器的 4317、4 位码与 Cookie 相互独立，协议见 `shared/mobile.ts`、`docs/mobile-protocol.json` |
   | handoff | 「交给电脑做」（规划中）：用户在手机确认交给指定电脑的内容，电脑执行 Task，手机把结果关联回原会话。切换设备本身不发送任何内容 |
   | LAN access | 局域网访问：设置「设备」页的开关，默认关。开着时主进程在 4317 端口开 HTTP 服务（`electron/lanServer.ts`）：给设备页面，转发它的 bridge 调用，用 server-sent events 推 `DEVICE_EVENTS` 里的事件。关掉时所有设备立刻断开，配对保留，再开时自己连回来 |
   | pairing | 配对：没连过的浏览器打开局域网地址时请求进来，它的屏幕上显示 4 位配对码，用户在电脑弹出的确认框（`PairingDialog`）里输入这组码，对上了它才拿到设备 Cookie。码只在发请求的那台设备上，别人同时发来的请求放不进来。同一时间只留最新的一个请求，2 分钟没答复就作废 |

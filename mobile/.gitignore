@@ -61,3 +61,4 @@ app.*.map.json
 .gradle/
 local.properties
 /flutter/
+/ios/Flutter/permissions/

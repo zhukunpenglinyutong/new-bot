@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 final class Device extends ChangeNotifier {
-  Device.phone() : id = 'phone', name = null;
-  Device.computer({required this.id, required String this.name});
+  Device.phone() : id = 'phone', name = null, isLocal = true;
+  Device.mac(this.id) : name = null, isLocal = false;
+  Device.computer({required this.id, required String this.name})
+    : isLocal = false;
 
   final String id;
   final String? name;
-  bool get isLocal => name == null;
+  final bool isLocal;
   final _threads = <Bot, Thread>{};
   Connection? _connection;
   DateTime? _lastSynced;

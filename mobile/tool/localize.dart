@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 void main() {
+  permissions();
   generate('mobile', 'lib/generated', 'Strings', 'strings.dart');
   generate(
     'mobileDemo',
@@ -53,5 +54,38 @@ void generate(String domain, String output, String type, String filename) {
     stderr.write(result.stdout);
     stderr.write(result.stderr);
     exit(result.exitCode);
+  }
+}
+
+void permissions() {
+  const keys = ['NSCameraUsageDescription', 'NSLocalNetworkUsageDescription'];
+  final directory = Directory('ios/Flutter/permissions')
+    ..createSync(recursive: true);
+  for (final language in ['zh', 'en']) {
+    final file = File('../shared/strings/$language/mobileIOS.arb');
+    final values = jsonDecode(file.readAsStringSync());
+    if (values is! Map<String, dynamic> || values.length != keys.length) {
+      throw FormatException(file.path);
+    }
+    final plist = StringBuffer();
+    final config = StringBuffer();
+    for (final key in keys) {
+      final text = values[key];
+      if (text is! String ||
+          text.isEmpty ||
+          text.contains(RegExp(r'[\r\n$/]'))) {
+        throw FormatException(file.path);
+      }
+      plist.writeln('"$key" = ${jsonEncode(text)};');
+      config.writeln('$key = $text');
+    }
+    final locale = language == 'zh' ? 'zh-Hans' : language;
+    final folder = Directory('${directory.path}/$locale.lproj')..createSync();
+    File('${folder.path}/InfoPlist.strings')
+        .writeAsStringSync(plist.toString());
+    if (language == 'en') {
+      File('${directory.path}/Permissions.xcconfig')
+          .writeAsStringSync(config.toString());
+    }
   }
 }

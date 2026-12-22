@@ -1,0 +1,4 @@
+{
+  "NSCameraUsageDescription": "Scan a one-time invitation on your Mac to pair this iPhone.",
+  "NSLocalNetworkUsageDescription": "Connect to the Mac you confirm to see only the bot names you allow."
+}

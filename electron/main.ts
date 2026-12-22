@@ -14,6 +14,8 @@ import { createShutdown } from './shutdown'
 import { createHandlers, type Handler } from './handlers'
 import { configureProfile, loadPage, startup, warnIfPreviousRunning } from './startup'
 import { offerPreviousCleanup } from './upgradePrompt'
+import { createMobileAccess } from './mobileAccess'
+import { lanAddresses } from './lanAddresses'
 import { createLanAccess, type LanAccess } from './lanAccess'
 import { imageResponse, miniAppResponse, pdfResponse } from './libraryResponses'
 
@@ -65,13 +67,37 @@ function registerIpc(home: string, dataDir: string, store: Store, previousLibrar
     emit,
     devUrl: DEV_URL,
   })
-  const shutdown = createShutdown({ closeAccess: access.close, stopTasks: core.harness.stopAllTasks, restart })
+  const mobile = createMobileAccess({
+    home,
+    port: 4318,
+    host: () => lanAddresses().find((address) => /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(address)),
+    bots: () => store.sidebar()?.bots.map(({ id, name }) => ({ id, name })) ?? [],
+    changed: (view) => win?.webContents.send('mobile:changed', view),
+  })
+  const shutdown = createShutdown({
+    closeAccess: () => {
+      mobile.close()
+      access.close()
+    },
+    stopTasks: core.harness.stopAllTasks,
+    restart,
+  })
   const data = { home, dataDir, appDir: APP_DIR, store, window: () => win, changeData: shutdown.changeData }
   const backups = createBackups({ ...data, emit })
   backups.start()
   const handlers: Record<string, Handler> = {
     ...core.handlers,
     ...access.handlers,
+    ...(process.platform === 'darwin'
+      ? {
+          mobileRead: mobile.view,
+          mobileEnable: mobile.setEnabled,
+          mobileInvite: mobile.invite,
+          mobileCancel: mobile.cancel,
+          mobileAnswer: mobile.answer,
+          mobileRevoke: mobile.revoke,
+        }
+      : {}),
     ...createDataDirHandlers(data),
     ...backups.handlers,
   }

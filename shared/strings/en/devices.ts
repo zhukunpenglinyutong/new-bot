@@ -2,6 +2,27 @@ import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
 export const devices: Strings['devices'] = {
+  mobile: {
+    title: 'Mobile app',
+    hint: 'Share only selected bot names. Turning this off disconnects phones but keeps pairings.',
+    invite: 'Invite iPhone',
+    cancel: 'Cancel invitation',
+    qr: 'One-time mobile app invitation',
+    copy: 'Copy invitation',
+    instructions: 'Scan with the app or enter the invitation below. It expires in 2 minutes and works once.',
+    request: 'wants to see bot names',
+    code: '6-digit code on the phone',
+    allow: 'Allow access',
+    deny: 'Deny',
+    choose: 'Select the bots this phone may see. Messages, chat and tasks stay private.',
+    revoke: 'Revoke access',
+    revoking: 'Revoke access for this phone?',
+    notice: 'The phone will disconnect immediately and need a new invitation to reconnect.',
+    browser: 'Browser access',
+    unavailable: 'Check your network, Keychain and port availability.',
+    expired: 'Invite the phone again. This invitation expired.',
+    mismatch: 'The code or selected bots did not match. Connection denied.',
+  },
   settings: {
     title: 'Devices',
     intro:

@@ -190,7 +190,8 @@ class _DeviceRow extends StatelessWidget {
 }
 
 extension DeviceLabel on Device {
-  String label(Strings strings) => name ?? strings.phone;
+  String label(Strings strings) =>
+      isLocal ? strings.phone : name ?? strings.mac(id.substring(0, 6));
   String status(Strings strings) {
     if (isLocal) return strings.independent;
     return isOnline ? strings.online : strings.offline;

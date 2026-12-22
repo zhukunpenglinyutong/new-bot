@@ -52,7 +52,9 @@ bool allowed(String source, String uri) {
       'intl',
     ].contains(Uri.parse(uri).pathSegments.first);
   }
-  if (uri.startsWith('dart:')) return uri == 'dart:async' || uri == 'dart:math';
+  if (uri.startsWith('dart:')) {
+    return uri == 'dart:async' || uri == 'dart:math' || uri == 'dart:convert';
+  }
   final target = uri.startsWith(package)
       ? root.resolve(uri.substring(package.length))
       : root.resolve(source).resolve(uri);

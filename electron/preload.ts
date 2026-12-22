@@ -1,8 +1,25 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { MobileView } from '../shared/mobile'
 import type { AppBridge, HarnessEvent } from '../shared/bridge'
 
 // The only surface the page gets: no Node, no raw ipcRenderer.
 const bridge: AppBridge = {
+  mobileAccess:
+    process.platform === 'darwin'
+      ? {
+          read: () => ipcRenderer.invoke('app:mobileRead'),
+          setEnabled: (enabled) => ipcRenderer.invoke('app:mobileEnable', enabled),
+          invite: () => ipcRenderer.invoke('app:mobileInvite'),
+          cancel: () => ipcRenderer.invoke('app:mobileCancel'),
+          answer: (requestId, approval) => ipcRenderer.invoke('app:mobileAnswer', requestId, approval),
+          revoke: (id) => ipcRenderer.invoke('app:mobileRevoke', id),
+          subscribe: (callback) => {
+            const listener = (_event: IpcRendererEvent, view: MobileView) => callback(view)
+            ipcRenderer.on('mobile:changed', listener)
+            return () => ipcRenderer.removeListener('mobile:changed', listener)
+          },
+        }
+      : undefined,
   isMac: process.platform === 'darwin',
   getLanguage: () => ipcRenderer.invoke('app:getLanguage'),
   setLanguage: (language) => ipcRenderer.invoke('app:setLanguage', language),

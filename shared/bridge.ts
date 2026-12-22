@@ -4,6 +4,7 @@ import type { BackupSnapshotView, BackupTargetInput, BackupView, SavedBackupTarg
 import { Bot, type NewBot, type SectionByName } from './bot'
 import type { ChatSearchRequest, ChatSearchResult } from './chatSearch'
 import type { ContextView, Trace } from './debug'
+import type { MobileBridge } from './mobile'
 import type { DevicesView, PairingRequest } from './devices'
 import type { Duty } from './duty'
 import type { Flow } from './flow'
@@ -30,6 +31,7 @@ import type { Price, UsageView } from './usage'
 
 /** What preload exposes as window.appBridge; a paired device's browser gets the methods it may use over HTTP (src/remote). */
 export interface AppBridge {
+  mobileAccess?: MobileBridge
   isMac: boolean // macOS draws its window buttons over the sidebar's top bar; other platforms keep that space free
   getLanguage: () => Promise<Language> // the app's, which the renderer sets before it shows anything
   setLanguage: (language: Language) => Promise<void> // from the next text made; the renderer reloads to show it

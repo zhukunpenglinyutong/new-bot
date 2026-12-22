@@ -1,0 +1,47 @@
+[
+  {
+    "valid": true,
+    "frame": { "kind": "grant", "protocol": 1, "botNames": 1, "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }
+  },
+  { "valid": true, "frame": { "kind": "removed" } },
+  { "valid": false, "frame": { "kind": "grant", "protocol": 1, "botNames": 1, "token": "short" } },
+  {
+    "valid": false,
+    "frame": { "kind": "grant", "protocol": 1, "botNames": 1, "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB" }
+  },
+  {
+    "valid": true,
+    "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": 0, "bots": [{ "id": "chief", "name": "Example" }] }
+  },
+  { "valid": true, "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": 1, "bots": [] } },
+  { "valid": true, "frame": { "kind": "error", "error": "revoked" } },
+  { "valid": true, "frame": { "kind": "error", "error": "upgrade" } },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": 0 } },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 0, "botNames": 1, "seq": 0, "bots": [] } },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 2, "botNames": 1, "seq": 0, "bots": [] } },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 1, "botNames": 2, "seq": 0, "bots": [] } },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": -1, "bots": [] } },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "bots",
+      "protocol": 1,
+      "botNames": 1,
+      "seq": 0,
+      "bots": [{ "id": "chief", "name": "A" }, { "id": "chief", "name": "B" }]
+    }
+  },
+  {
+    "valid": false,
+    "frame": {
+      "kind": "bots",
+      "protocol": 1,
+      "botNames": 1,
+      "seq": 0,
+      "bots": [{ "id": "chief", "name": "Example", "history": [] }]
+    }
+  },
+  { "valid": false, "frame": { "kind": "bots", "protocol": 1, "botNames": 1, "seq": 0, "bots": [], "write": true } },
+  { "valid": false, "frame": { "kind": "error", "error": "unknown" } },
+  { "valid": false, "frame": { "kind": "command", "protocol": 1 } }
+]

@@ -47,6 +47,16 @@ final class RunnerUITests: XCTestCase {
       tap("返回")
       tap("主 Bot")
       XCTAssertEqual(draft.value as? String, "周末计划")
+      tap("返回")
+      tap("连接电脑")
+      write("http://127.0.0.1:4317")
+      tap("核对电脑")
+      let invalid = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "邀请或返回的数据无效"))
+      XCTAssertTrue(invalid.firstMatch.waitForExistence(timeout: 5))
+      XCTAssertFalse(button("确认并请求连接").exists)
+      tap("取消")
+      tap("主 Bot")
+      XCTAssertEqual(draft.value as? String, "周末计划")
     case "main_demo.dart":
       try checkComputers()
     default:

@@ -4,13 +4,17 @@ import 'package:new_bot_mobile/devices/bot_avatar.dart';
 import 'package:new_bot_mobile/devices/device.dart';
 import 'package:new_bot_mobile/devices/device_menu.dart';
 import 'package:new_bot_mobile/generated/strings.dart';
+import 'package:new_bot_mobile/pairing/computer_link.dart';
+import 'package:new_bot_mobile/pairing/connect_page.dart';
+import 'package:new_bot_mobile/pairing/shared_bots.dart';
 import 'package:new_bot_mobile/theme.dart';
 
 class BotList extends StatefulWidget {
-  const BotList({super.key, this.computers = const [], this.action});
+  const BotList({super.key, this.computers = const [], this.action, this.link});
 
   final List<Device> computers;
   final Widget? action;
+  final ComputerLink? link;
 
   @override
   State<BotList> createState() => _BotListState();
@@ -18,8 +22,21 @@ class BotList extends StatefulWidget {
 
 class _BotListState extends State<BotList> {
   final phone = Device.phone();
-  late final devices = [phone, ...widget.computers];
+  List<Device> get devices => [phone, ...widget.computers];
   late Device current = phone;
+
+  @override
+  void didUpdateWidget(BotList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!devices.contains(current)) current = phone;
+  }
+
+  Future<void> _connect(ComputerLink link) async {
+    final selected = await Navigator.of(context).push(
+      CupertinoPageRoute<Device>(builder: (context) => ConnectPage(link: link)),
+    );
+    if (mounted && selected != null) _select(selected);
+  }
 
   @override
   void dispose() {
@@ -69,6 +86,15 @@ class _BotListState extends State<BotList> {
                       ),
                     ),
                     ?widget.action,
+                    if (widget.link case final link? when link.computer == null)
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: link.busy ? null : () => _connect(link),
+                        child: Icon(
+                          CupertinoIcons.plus,
+                          semanticLabel: strings.connectComputer,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -89,27 +115,32 @@ class _BotListState extends State<BotList> {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  key: ValueKey(current.id),
-                  padding: const EdgeInsets.symmetric(vertical: 22),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
-                      child: Text(
-                        strings.bots,
-                        style: Font.detail.copyWith(
-                          color: Palette.soft.resolveFrom(context),
+                child: switch (widget.link) {
+                  final link? when current == link.computer => SharedBots(
+                    link: link,
+                  ),
+                  _ => ListView(
+                    key: ValueKey(current.id),
+                    padding: const EdgeInsets.symmetric(vertical: 22),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 4),
+                        child: Text(
+                          strings.bots,
+                          style: Font.detail.copyWith(
+                            color: Palette.soft.resolveFrom(context),
+                          ),
                         ),
                       ),
-                    ),
-                    for (final bot in Bot.values)
-                      _BotRow(
-                        bot: bot,
-                        thread: current.thread(bot),
-                        onOpen: () => _open(bot),
-                      ),
-                  ],
-                ),
+                      for (final bot in Bot.values)
+                        _BotRow(
+                          bot: bot,
+                          thread: current.thread(bot),
+                          onOpen: () => _open(bot),
+                        ),
+                    ],
+                  ),
+                },
               ),
             ],
           ),

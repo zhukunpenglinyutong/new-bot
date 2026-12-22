@@ -1,3 +1,4 @@
+import { MobileSettings } from './MobileSettings'
 import { AnimatePresence } from 'motion/react'
 import { Suspense, use, useState } from 'react'
 import type { AppBridge } from '../../shared/bridge'
@@ -14,7 +15,7 @@ import { Switch } from '../ui/Switch'
 import { COPIED_LABEL, useCopy } from '../ui/useCopy'
 
 interface Props {
-  bridge: Pick<AppBridge, 'getDevices' | 'setLanAccess' | 'removeDevice'>
+  bridge: Pick<AppBridge, 'mobileAccess' | 'getDevices' | 'setLanAccess' | 'removeDevice'>
   live: DevicesView | null // what the harness reported last: it changes while the page is open
 }
 
@@ -30,6 +31,7 @@ export function DevicesSettings({ bridge, live }: Props) {
       <Suspense>
         <LoadedDevices loading={loading} live={live} bridge={bridge} />
       </Suspense>
+      {bridge.mobileAccess && <MobileSettings bridge={bridge.mobileAccess} />}
     </SettingsPage>
   )
 }
@@ -54,7 +56,7 @@ function LoadedDevices({ loading, live, bridge }: Props & { loading: Promise<Loa
 
   return (
     <>
-      <SettingsSection>
+      <SettingsSection title={bridge.mobileAccess ? strings().devices.mobile.browser : undefined}>
         <SettingsRow id="lan-access" label={words.lanAccess} hint={words.lanAccessHint}>
           <Switch id="lan-access" isOn={view.isLanOn} onChange={switchTo} />
         </SettingsRow>
