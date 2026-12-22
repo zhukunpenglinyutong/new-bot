@@ -15,7 +15,7 @@
   "bugs": {
     "url": "https://github.com/zhukunpenglinyutong/new-bot/issues"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=24"

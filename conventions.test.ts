@@ -3,6 +3,53 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 
+const LICENSE_FILES = [
+  'LICENSE',
+  'TRADEMARKS.md',
+  'COMMERCIAL.md',
+  'docs/licenseGuide.md',
+  'docs/licenseGuide.zh-CN.md',
+  'THIRD_PARTY_NOTICES.md',
+]
+
+it.each(['', '.zh-CN'])('links the matching license documents from README%s.md', (suffix) => {
+  const readme = fs.readFileSync(`README${suffix}.md`, 'utf8')
+  for (const file of [
+    'LICENSE',
+    `docs/licenseGuide${suffix}.md`,
+    'COMMERCIAL.md',
+    'TRADEMARKS.md',
+    'THIRD_PARTY_NOTICES.md',
+  ]) {
+    expect(readme, `Link ${file} from README${suffix}.md`).toContain(`](${file})`)
+    expect(fs.existsSync(file), `Missing license document: ${file}`).toBe(true)
+  }
+})
+
+it('packs every license document with self-contained links into the installer resources', () => {
+  const builder = fs.readFileSync('electron-builder.yml', 'utf8')
+  const block = builder.match(/to: licenses\n\s+filter:\n((?:\s+- [^\n]+\n?)+)/)?.[1] ?? ''
+  const packed = [...block.matchAll(/^\s+- ([^\s#]+)/gm)].map((match) => match[1])
+  expect(packed).toEqual(LICENSE_FILES)
+  for (const file of LICENSE_FILES) {
+    expect(fs.existsSync(file), `Missing packed license document: ${file}`).toBe(true)
+    if (!file.endsWith('.md')) continue
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
+      const link = match[1]
+      if (/^(?:https?:|mailto:)/.test(link)) continue
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), link))
+      expect(LICENSE_FILES, `${file} links to ${target}, which is missing from resources/licenses`).toContain(target)
+    }
+  }
+})
+
+it('points both npm manifests at the project license', () => {
+  const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  const lockfile = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
+  expect(manifest.license).toBe('SEE LICENSE IN LICENSE')
+  expect(lockfile.packages[''].license).toBe(manifest.license)
+})
+
 // AGENTS.md「目录」: shared ← harness ← electron, shared ← src
 const ALLOWED_IMPORTS: Record<string, string[]> = {
   shared: [],
