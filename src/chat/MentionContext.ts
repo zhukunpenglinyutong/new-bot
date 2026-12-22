@@ -12,7 +12,7 @@ interface Mentions {
   miniApps: MiniApp[] // what [name](app:id) links resolve against: the mini apps of the bot whose chat this is
   thumbUrl: (app: MiniApp) => string // a card's live picture of it
   attachmentUrl: (path: string) => string // where an image in the library loads from: one sent, or a reply's ![](file://…)
-  openFile: (path: string) => void // what a reply's [name](file://…) link does: opens that file in the library
+  openFile: (path: string) => void
   skills: SkillView[] // what [name](skill:name) and [name](skill:botId/name) resolve against: what the chat's bot can use
 }
 

@@ -281,6 +281,12 @@ it('tells the chat how to report on its OKR only while OKR mode is on', () => {
   expect(chatSystem(state, null, bot, [], [], MODELS, false)).not.toContain('report_progress')
 })
 
+it('shows both chat and task bots how to link a file by its library path', () => {
+  const example = '[周报.md](报告/周报.md)'
+  expect(chatSystem(state, null, bot, [], [], MODELS, false)).toContain(example)
+  expect(taskSystem(state, bot, [], [], [], undefined, undefined, false)).toContain(example)
+})
+
 it('asks for a summary with a link to existing report details unless the user requested the full data', () => {
   const chat = chatSystem(state, null, bot, [], [], MODELS, false)
   expect(chat).toContain('先说结论')

@@ -98,6 +98,8 @@ export const chat: Strings['chat'] = {
   actions: {
     label: 'Message actions',
     copy: 'Copy',
+    openFile: 'Open file',
+    copyPath: 'Copy path',
     copyRequestId: 'Copy request ID',
     select: 'Select',
     delete: 'Delete',

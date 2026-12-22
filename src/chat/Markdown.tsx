@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'motion/react'
-import { type ComponentProps, memo, useMemo, useState } from 'react'
+import { type ComponentProps, memo, type ReactNode, useMemo, useState } from 'react'
 import ReactMarkdown, { type Components, defaultUrlTransform } from 'react-markdown'
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly'
 import remarkGfm from 'remark-gfm'
@@ -10,6 +10,7 @@ import type { MiniApp } from '../../shared/miniApp'
 import { BotAvatar } from '../bot/BotAvatar'
 import { MiniAppTile } from '../miniApp/MiniAppTile'
 import { useNavigation } from '../NavigationContext'
+import { ContextMenu } from '../ui/ContextMenu'
 import { Icon } from '../ui/Icon'
 import { HighlightText } from './HighlightText'
 import { ImagePreview } from './ImagePreview'
@@ -73,11 +74,10 @@ export const Markdown = memo(function Markdown({
 const REHYPE_PLUGINS = [rehypeReply]
 const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly, remarkNumberedList]
 
-// bots are told to write mentions as [name](bot:ID), [name](flow:ID), [name](skill:name) and [name](app:ID), and link local
-// files as file:// URLs on their own; everything else goes through the safe default (no javascript: etc.)
 const MENTION_SCHEMES = ['bot:', 'flow:', 'skill:', 'app:', 'file:']
+const WINDOWS_PATH = /^[a-z]:(?:[\\/]|%5c)/i
 const urlTransform = (url: string) =>
-  MENTION_SCHEMES.some((scheme) => url.startsWith(scheme)) ? url : defaultUrlTransform(url)
+  WINDOWS_PATH.test(url) || MENTION_SCHEMES.some((scheme) => url.startsWith(scheme)) ? url : defaultUrlTransform(url)
 
 const COMPONENTS: Components = {
   table: MarkdownTable,
@@ -90,7 +90,7 @@ const COMPONENTS: Components = {
 function Image({ src, alt }: ComponentProps<'img'>) {
   const { attachmentUrl } = useMentions()
   const [isPreviewing, setIsPreviewing] = useState(false)
-  const file = typeof src === 'string' ? localPath(src) : null
+  const file = typeof src === 'string' && src.startsWith('file:') ? localPath(src) : null
   if (!file) return <>{alt}</>
   const name = alt || strings().chat.messages.image
   return (
@@ -114,24 +114,18 @@ function Image({ src, alt }: ComponentProps<'img'>) {
 
 /** Reads the mentions itself, so a renamed bot updates its mentions without parsing the replies again. */
 function Link({ href, children }: ComponentProps<'a'>) {
-  const { bots, open, flows, skills, miniApps, openFile, chatBotId } = useMentions()
+  const { bots, open, flows, skills, miniApps, chatBotId } = useMentions()
   const { openFlow, openSkill, openMiniApp } = useNavigation()
-  const file = href ? localPath(href) : null
-  if (file)
-    return (
-      <button type="button" onClick={() => openFile(file)} className="text-accent hover:underline">
-        {children}
-      </button>
-    )
-  if (href?.startsWith('app:')) {
+  if (!href) return <>{children}</>
+  if (href.startsWith('app:')) {
     const app = miniApps.find((candidate) => candidate.id === href.slice(4))
     return app ? <MiniAppMention app={app} onOpen={(from) => openMiniApp(app.id, from)} /> : <>{children}</>
   }
-  if (href?.startsWith('flow:')) {
+  if (href.startsWith('flow:')) {
     const flow = flows.find((candidate) => candidate.id === href.slice(5)) ?? flows.find((f) => f.name === children)
     return flow ? <FlowMention flow={flow} onOpen={() => openFlow(chatBotId, flow.id)} /> : <>{children}</>
   }
-  if (href?.startsWith('skill:')) {
+  if (href.startsWith('skill:')) {
     // [name](skill:name) for a skill of the chat's bot; the main bot writes another bot's as skill:<bot id>/<name>
     const target = href.slice('skill:'.length)
     const slash = target.indexOf('/')
@@ -144,15 +138,61 @@ function Link({ href, children }: ComponentProps<'a'>) {
       <>{children}</>
     )
   }
-  if (href === 'bot' || href?.startsWith('bot:')) {
+  if (href === 'bot' || href.startsWith('bot:')) {
     // models sometimes mention a bot before create_bot returned its id: fall back to the link text as a name
     const bot = bots.find((b) => b.id === href.slice(4)) ?? bots.find((b) => b.name === children)
     return bot ? <BotMention bot={bot} onOpen={() => open(bot.id)} /> : <>{children}</>
   }
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+  if (/^https?:\/\//i.test(href))
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+        {children}
+      </a>
+    )
+  const path = localPath(href)
+  return path ? (
+    <FileLink key={path} path={path}>
       {children}
-    </a>
+    </FileLink>
+  ) : (
+    <>{children}</>
+  )
+}
+
+function FileLink({ path, children }: { path: string; children: ReactNode }) {
+  const { openFile } = useMentions()
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const words = strings().chat.actions
+  const open = () => openFile(path)
+  return (
+    <>
+      <button
+        type="button"
+        title={path}
+        onClick={open}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setMenuAt({ x: event.clientX, y: event.clientY })
+        }}
+        className="max-w-full text-left text-accent hover:underline"
+      >
+        {children}
+      </button>
+      <AnimatePresence>
+        {menuAt && (
+          <ContextMenu
+            key={`${menuAt.x},${menuAt.y}`}
+            {...menuAt}
+            label={path}
+            items={[
+              { label: words.openFile, icon: 'file', onSelect: open },
+              { label: words.copyPath, icon: 'copy', copy: path },
+            ]}
+            onClose={() => setMenuAt(null)}
+          />
+        )}
+      </AnimatePresence>
+    </>
   )
 }
 
@@ -217,9 +257,15 @@ function BotMention({ bot, onOpen }: { bot: Bot; onOpen: () => void }) {
 }
 
 function localPath(url: string) {
-  if (!url.startsWith('file:')) return null
   try {
-    return decodeURIComponent(new URL(url).pathname)
+    const file = url.startsWith('file:') ? new URL(url) : null
+    if (file?.host) return null
+    const path = decodeURIComponent(file?.pathname ?? url.split(/[?#]/, 1)[0])
+    if (/\p{Cc}/u.test(path) || /^[\\/]{2}/.test(path)) return null
+    if (path.endsWith('/') || path.split(/[\\/]/).includes('..')) return null
+    const drivePath = file ? path.slice(1) : path
+    if (WINDOWS_PATH.test(drivePath)) return drivePath.replaceAll('\\', '/')
+    return /^[a-z][a-z\d+.-]*:/i.test(path) ? null : path
   } catch {
     return null // a malformed escape names no path to open
   }

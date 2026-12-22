@@ -2,7 +2,7 @@ import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useReducer, useRef, useState } from 'react'
 import { z } from 'zod'
 import { BotId, MAIN_BOT_ID, secretary } from '../shared/bot'
-import { isUnfinished, type AppBridge } from '../shared/bridge'
+import { isUnfinished, type AppBridge, type LibraryFile } from '../shared/bridge'
 import { latestVersion, type MiniApp } from '../shared/miniApp'
 import type { SidebarState } from '../shared/sidebar'
 import { AbilityDialog, type OpenedAbility, openedSkill } from './bot/AbilityDialog'
@@ -24,6 +24,7 @@ import { GuideOverlay } from './guide/GuideOverlay'
 import { GuidePage } from './guide/GuidePage'
 import { GuideCount, GuideTabs } from './guide/GuideTabs'
 import { useGuide } from './guide/useGuide'
+import { type Loaded, settle } from './ipcErrorMessage'
 import { BotIsland } from './island/BotIsland'
 import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
@@ -84,7 +85,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const panelNav = usePanelNav(() => setPanelOpen(true))
   const [skillFiles, setSkillFiles] = useState<SkillFilesTarget | null>(null)
   const [ability, setAbility] = useState<OpenedAbility | null>(null)
-  const [libraryFile, setLibraryFile] = useState<{ botId: string; path: string } | null>(null)
+  const [libraryFile, setLibraryFile] = useState<{ botId: string; file: Loaded<LibraryFile> } | null>(null)
   const focusNonce = useRef(0)
   const [focusedMessage, setFocusedMessage] = useState<(MessageFocus & { botId: string }) | null>(null)
   const [drafts] = useState(createDrafts)
@@ -113,12 +114,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     notices.seen(id)
   }
   const fill = (id: string, text: string) => drafts.edit(id, fillWith(text))
-  // a reply links a file by its absolute path; the dialog knows it by its path in the library, as the panel lists it
-  const openLibraryFile = (botId: string, path: string) =>
-    bridge.readLibraryFile(path).then(
-      (file) => setLibraryFile({ botId, path: file.path }),
-      (error) => harness.reportFailure(strings().app.failures.openFile, error),
-    )
+  const openLibraryFile = async (botId: string, path: string) =>
+    setLibraryFile({ botId, file: await settle(bridge.readLibraryFile(path)) })
   const harness = useHarness(bridge, {
     activeId: bot.id,
     drafts,
@@ -384,7 +381,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     botId={libraryFile.botId}
                     botName={bots.find((candidate) => candidate.id === libraryFile.botId)?.name ?? libraryFile.botId}
                     library={harness.thread(libraryFile.botId).panel.library}
-                    path={libraryFile.path}
+                    initial={libraryFile.file}
                     reader={bridge}
                     onAsk={(text) => {
                       setLibraryFile(null)

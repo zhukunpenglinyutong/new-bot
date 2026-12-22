@@ -94,6 +94,8 @@ export const chat = {
   actions: {
     label: '消息操作',
     copy: '复制',
+    openFile: '打开文件',
+    copyPath: '复制路径',
     copyRequestId: '复制请求 ID',
     select: '多选',
     delete: '删除',

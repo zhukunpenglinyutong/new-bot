@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Markdown } from './Markdown'
 import { NavigationContext } from '../NavigationContext'
@@ -79,6 +80,45 @@ it('opens the file a file:// link points to', () => {
   const openFile = renderReply(`[原图链接](${LIBRARY_IMAGE_URL})`)
   fireEvent.click(screen.getByRole('button', { name: '原图链接' }))
   expect(openFile).toHaveBeenCalledWith(LIBRARY_IMAGE)
+})
+
+it.each([
+  ['082-平台组件使用说明.md', '082-平台组件使用说明.md'],
+  ['报告/周报%20%231.md#摘要', '报告/周报 #1.md'],
+  ['notes%5Cfile.md', 'notes\\file.md'],
+  ['/Users/me/library/说明.md', '/Users/me/library/说明.md'],
+  ['C:/data/library/说明.md', 'C:/data/library/说明.md'],
+  ['file:///C:/data/library/说明.md', 'C:/data/library/说明.md'],
+  ['C:\\data\\library\\说明.md', 'C:/data/library/说明.md'],
+])('opens %s through the library using the target rather than the displayed name', (target, path) => {
+  const openFile = renderReply(`[查看说明](${target})`)
+  fireEvent.click(screen.getByRole('button', { name: '查看说明' }))
+  expect(openFile).toHaveBeenCalledWith(path)
+})
+
+it('copies the decoded path from the file menu without opening the file', async () => {
+  const user = userEvent.setup()
+  const openFile = renderReply(`[原图](${LIBRARY_IMAGE_URL})`)
+  await user.pointer({ target: screen.getByRole('button', { name: '原图' }), keys: '[MouseRight]' })
+  await user.click(screen.getByRole('menuitem', { name: '复制路径' }))
+  expect(await navigator.clipboard.readText()).toBe(LIBRARY_IMAGE)
+  expect(screen.getByRole('menuitem', { name: '已复制' })).toBeVisible()
+  expect(openFile).not.toHaveBeenCalled()
+})
+
+it('keeps web URLs ending in file extensions as external links', () => {
+  const url = 'https://example.com/guide.md'
+  renderReply(`[网页](${url})`)
+  expect(screen.getByRole('link', { name: '网页' })).toHaveAttribute('href', url)
+})
+
+it('leaves invalid and unsafe file targets as plain text', () => {
+  renderReply(
+    '[无效](%FF.md) [越界](%2e%2e/私有.md) [共享](file://host/share.md) [脚本](javascript:alert(1)) [换行](a%0Ab.md)',
+  )
+  expect(screen.getByText(/无效/)).toHaveTextContent('无效 越界 共享 脚本 换行')
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 it('opens a library image at full size when clicked', () => {

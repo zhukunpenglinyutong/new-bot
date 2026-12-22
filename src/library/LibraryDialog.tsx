@@ -13,7 +13,7 @@ interface Props {
   botId: string
   botName: string
   library: LibraryItem[] // the bot's panel lists them; kept up to date by the harness's events
-  path: string // the file to open first
+  initial: Loaded<LibraryFile>
   reader: LibraryReader
   onAsk: (text: string) => void // closes the dialog and puts the text in the bot's message box
   onClose: () => void
@@ -27,8 +27,9 @@ interface Opened {
 }
 
 /** A bot's library in the app: its files on the left, the open one on the right to look at, edit and compare. */
-export function LibraryDialog({ botId, botName, library, path, reader, onAsk, onClose }: Props) {
+export function LibraryDialog({ botId, botName, library, initial, reader, onAsk, onClose }: Props) {
   const words = strings().library
+  const path = initial.kind === 'loaded' ? initial.value.path : ''
   const writtenAtOf = (file: string) => library.find((item) => item.path === file)?.writtenAt ?? 0
   const [opened, setOpened] = useState<Opened>(() => ({ path, loads: 0, knownAt: writtenAtOf(path) }))
   const [draft, setDraft] = useState<string | null>(null)
@@ -39,7 +40,8 @@ export function LibraryDialog({ botId, botName, library, path, reader, onAsk, on
   // the bot wrote the open file and the user has changed nothing: show what it wrote
   if (draft === null && listedAt > opened.knownAt) setOpened({ ...opened, loads: opened.loads + 1, knownAt: listedAt })
   const key = `${opened.loads}:${opened.path}`
-  const read = reads.get(key) ?? settle(reader.readLibraryFile(opened.path))
+  const read =
+    reads.get(key) ?? (opened.loads === 0 ? Promise.resolve(initial) : settle(reader.readLibraryFile(opened.path)))
   reads.set(key, read)
 
   const guard = (action: () => void) => (draft === null ? action() : setPending(() => action))

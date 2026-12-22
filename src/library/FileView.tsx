@@ -37,7 +37,11 @@ interface Props {
 export function FileView({ file, ...rest }: Props) {
   const loaded = use(file)
   if (loaded.kind === 'failed')
-    return <p className="p-6 text-sm text-danger">{strings().library.failed(loaded.message)}</p>
+    return (
+      <p role="alert" className="min-w-0 overflow-y-auto p-6 pr-14 text-sm wrap-anywhere text-danger">
+        {strings().library.failed(loaded.message)}
+      </p>
+    )
   return <OpenFile initial={loaded.value} {...rest} />
 }
 
