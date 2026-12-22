@@ -105,17 +105,38 @@ it('resolves old image links inside the current library and preserves the render
   expect(() => workspace.resolve('../old/library/photo.png')).toThrow(/超出/)
 })
 
+it('rejects an external picture without inspecting its file or the drive it is on', () => {
+  const workspace = createWorkspace(path.join(dir, 'library'))
+  const inspect = vi.spyOn(fs, 'lstatSync')
+  try {
+    expect(() => workspace.resolve(path.join(dir, 'library-other', 'photo.png'))).toThrow(/超出/)
+    expect(inspect).not.toHaveBeenCalled()
+  } finally {
+    inspect.mockRestore()
+  }
+})
+
+it('accepts the configured library path as well as its real location when the root is a link', () => {
+  const linked = path.join(dir, 'linked')
+  const library = path.join(dir, 'library')
+  fs.mkdirSync(library)
+  fs.symlinkSync(library, linked, 'junction')
+  const workspace = createWorkspace(linked)
+  workspace.write('photo.png', 'image')
+  expect(workspace.resolve(path.join(linked, 'photo.png'))).toBe(path.join(library, 'photo.png'))
+})
+
 it('stops at a missing volume root when an old file link points to a disconnected drive', () => {
   const workspace = createWorkspace(path.join(dir, 'library'))
-  const inspect = vi
-    .spyOn(fs, 'lstatSync')
-    .mockReturnValueOnce(undefined)
-    .mockImplementationOnce(() => {
-      throw new Error('inspected the same missing root twice')
-    })
+  const visited = new Set<string>()
+  const inspect = vi.spyOn(fs, 'lstatSync').mockImplementation((file) => {
+    if (visited.has(String(file))) throw new Error('inspected the same missing root twice')
+    visited.add(String(file))
+    return undefined
+  })
   try {
-    expect(() => workspace.resolve(path.parse(dir).root)).toThrow(/超出/)
-    expect(inspect).toHaveBeenCalledTimes(1)
+    expect(() => workspace.resolve('photo.png')).toThrow(/超出/)
+    expect(visited.has(path.parse(dir).root)).toBe(true)
   } finally {
     inspect.mockRestore()
   }

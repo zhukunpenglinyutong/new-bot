@@ -64,5 +64,5 @@ function isMissing(error: unknown, model: string): boolean {
   const reason = message.toLowerCase().replace(model.toLowerCase(), '').replace(/['"`]/g, '').trim()
   if (/\b(?:endpoint|protocol|route)\b|协议|接口|路由/.test(reason)) return false
   if (code === 'model_not_found' || (code === 'not_found_error' && message === `model: ${model}`)) return true
-  return /\bmodel\s+(?:not found|does not exist)\b|\bno such model\b|模型\s*不存在/.test(reason)
+  return /(?:^|\s)model\s+(?:(?:was\s+)?not found|does not exist)\b|\bno such model\b|模型\s*不存在/.test(reason)
 }

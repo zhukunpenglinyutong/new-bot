@@ -43,6 +43,7 @@ export interface AppBridge {
     miniAppId: string | null,
   ) => Promise<void>
   attachmentUrl: (path: string) => string // images, plus PDF previews on desktop
+  pickChatImage?: (path: string) => Promise<AttachmentFile | null>
   miniAppUrl: (botId: string, miniAppId: string, version: number, dataAt: number | null) => string // a sandboxed iframe's src
   askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // newbot.ask: sent to its bot as the user
   saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // newbot.save

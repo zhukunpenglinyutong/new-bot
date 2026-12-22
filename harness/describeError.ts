@@ -16,11 +16,9 @@ export function describeError(error: unknown): { message: string; code?: 'no-key
   const { modelErrors, modelList } = strings().harness
   if (APICallError.isInstance(call) || StreamProviderError.isInstance(call)) {
     const status = call.statusCode
-    if (status === undefined)
+    if (status === undefined || (status >= 200 && status < 300))
       return {
-        message: APICallError.isInstance(call)
-          ? modelErrors.unreachable(new URL(call.url).host)
-          : modelErrors.invalidResponse,
+        message: isUnreachable(call) ? modelErrors.unreachable(new URL(call.url).host) : modelErrors.invalidResponse,
       }
     if (status === 401) return { message: modelErrors.invalidKey, code: 'no-key' }
     if (status === 402) return { message: modelErrors.noBalance }
@@ -37,5 +35,11 @@ export function describeError(error: unknown): { message: string; code?: 'no-key
 
 /** A call that got no answer at all: the server is down, refused the connection or the network is out. */
 export function isUnreachable(error: unknown): error is APICallError {
-  return APICallError.isInstance(error) && error.statusCode === undefined
+  return (
+    APICallError.isInstance(error) &&
+    error.statusCode === undefined &&
+    error.responseHeaders === undefined &&
+    error.responseBody === undefined &&
+    error.data === undefined
+  )
 }

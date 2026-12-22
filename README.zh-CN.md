@@ -19,7 +19,7 @@
 
 [English](./README.md) · 简体中文
 
-[赞助商](#赞助商) · [快速开始](#快速开始) · [功能](#功能) · [安全与隐私](#安全与隐私) · [已知限制](#已知限制) · [开发](#开发) · [反馈](#反馈)
+[赞助商](#赞助商) · [快速开始](#快速开始) · [功能](#功能) · [安全与隐私](#安全与隐私) · [已知限制](#已知限制) · [开发](#开发) · [反馈](#反馈) · [许可证](#许可证)
 
 </div>
 
@@ -93,6 +93,7 @@ npm run dev     # 只在浏览器里看界面，用演示数据，不用接模�
 - 输入框里打 `@` 从菜单选一个 Bot，发出去是 `@名字`，Bot 按名字认出是谁；回复里提到的 Bot 显示成头像加名字，点一下打开它。
 - 输入框为空时按 `↑` 回溯当前 Bot 的历史用户消息，按 `↓` 往后看，翻过最新一条回到空输入框。连着发的相同消息只回溯一次，多行历史文本只在开头或末尾切换历史。回溯只填入文字，可修改后发送，不恢复旧附件或引用。
 - Bot 正在回复时你接着发的消息会排队，这一轮结束后一起读、只回一次。
+- 想在聊天里看本地图片，可以把路径发给 Bot，请它展示。回复中的资料库图片直接显示，点一下看大图。资料库外的图片需在电脑上点「选择本地图片」，在系统窗口选中后临时预览。预览不会把图片发给模型，也不会存入资料库。支持 PNG、JPEG、GIF 和 WebP。
 - 悬停消息点「回复」可以引用那一条；按住消息进入多选，可以一起删除、复制，或做成一张分享图片。
 - 聊天顶部的黑色胶囊是灵动岛：平时显示 Bot 和它的等级，有后台任务时显示任务；任务结束、别的 Bot 回复、升级、学会新流程时，它会变形提示一下。
 
@@ -213,7 +214,7 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 ## 反馈
 
 - 遇到问题或有建议，请提 [Issue](https://github.com/zhukunpenglinyutong/new-bot/issues)。报 bug 时写上版本号（设置左下角）、系统和复现步骤；附截图前先遮掉 Key 和隐私信息。
-- Beta 期间暂不接受 Pull Request。想改什么，先开 Issue 说说。
+- 仅仓库协作者可以新建 Pull Request。欢迎在 Issue 里讨论改进方案。
 
 <details>
 <summary><kbd>Star History</kbd></summary>
@@ -226,9 +227,13 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 ## 许可证
 
-代码以 [MIT 许可证](LICENSE)开源：可以自由使用、修改、分发和商用，保留版权与许可声明即可。
+New Bot 采用 [New Bot Community License 1.0](LICENSE)。[查看中文许可证说明与商业授权指引](docs/licenseGuide.zh-CN.md)。
 
-「New Bot」和「Nengyong Bot」这两个名字和应用图标不在 MIT 授权范围内，见 [TRADEMARKS.md](TRADEMARKS.md)。用到的第三方数据及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+个人使用、企业内部部署和定制均免费，不限规模。你也可以按协议出于非商业目的分享原版或修改版。
+
+将 New Bot、修改版或其功能作为产品或服务对外提供以获取直接或间接的商业收益，须事先取得[书面商业授权](COMMERCIAL.md)（中文申请说明见[许可证说明](docs/licenseGuide.zh-CN.md#如何申请商业授权)）。原样分发、公开源码或使用 AI 辅助开发均不免除这项要求。
+
+[品牌规则](TRADEMARKS.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 ## 声明
 
@@ -238,8 +243,8 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 [release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
 [release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
-[license-link]: ./LICENSE
+[license-shield]: https://img.shields.io/badge/license-New%20Bot%20Community%201.0-white?labelColor=black&style=flat-square
+[license-link]: ./docs/licenseGuide.zh-CN.md
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
 [stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
 [issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square

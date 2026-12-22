@@ -30,10 +30,13 @@ export const isEndpointStatus = (status: number | undefined) =>
 
 const ErrorDetail = z.object({
   message: z.string().optional(),
-  code: z.string().nullish(),
+  code: z.union([z.string(), z.number()]).nullish(),
   type: z.string().optional(),
 })
-const ErrorBody = ErrorDetail.extend({ error: ErrorDetail.optional() })
+const ErrorBody = ErrorDetail.extend({
+  error: z.union([ErrorDetail, z.string()]).optional(),
+  response: z.object({ error: ErrorDetail }).optional(),
+})
 
 export function serviceError(call: APICallError) {
   let data = call.data
@@ -46,6 +49,7 @@ export function serviceError(call: APICallError) {
     }
   }
   const body = ErrorBody.safeParse(data).data
-  const detail = body?.error ?? body
-  return { message: detail?.message ?? call.message, code: detail?.code ?? detail?.type }
+  const detail = typeof body?.error === 'string' ? { message: body.error } : (body?.error ?? body?.response?.error)
+  const message = [body?.message, detail?.message].filter(Boolean).join('\n') || call.message
+  return { message, code: detail?.code ?? detail?.type ?? body?.code ?? body?.type }
 }

@@ -1,6 +1,7 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import { createOpenAI } from '@ai-sdk/openai'
+import { openaiModelCatalog } from '@ai-sdk/openai/internal'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { APICallError, StreamProviderError, defaultSettingsMiddleware, streamText, wrapLanguageModel } from 'ai'
 import { describeError } from '../harness/describeError'
@@ -21,15 +22,23 @@ export function accountModel({ service, baseURL, apiKey, protocol = 'chat' }: En
       headers.delete('Authorization')
       headers.delete('x-api-key')
     }
-    return fetch(url, { ...init, headers, redirect: 'error' })
+    // With redirect: 'error', fetch hides the 3xx status and the SDK reports an unreachable model.
+    return fetch(url, { ...init, headers, redirect: 'manual' })
   }
   const config = { apiKey, baseURL, fetch: request }
   switch (protocol) {
-    case 'responses':
+    case 'responses': {
+      // The SDK only requests encrypted reasoning for bare model IDs when store is false.
+      const isReasoningAlias =
+        service === 'custom' &&
+        model.startsWith('openai/') &&
+        openaiModelCatalog[model.slice('openai/'.length)]?.capabilities?.language?.reasoning?.support === true
+      const openai = { store: false, ...(isReasoningAlias && { include: ['reasoning.encrypted_content'] }) }
       return wrapLanguageModel({
         model: createOpenAI(config).responses(model),
-        middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false } } } }),
+        middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai } } }),
       })
+    }
     case 'messages':
       return createAnthropic(config).messages(model)
     case 'chat':

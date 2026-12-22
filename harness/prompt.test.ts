@@ -57,6 +57,17 @@ it('notes the time, the running tasks with their progress, then as many that end
   expect(note).not.toContain('[tf]')
 })
 
+it('shows chat and task models how to display local images in replies without reading them', () => {
+  for (const system of [
+    chatSystem(state, null, bot, [], [], MODELS, false),
+    taskSystem(state, bot, [], [], [], undefined, undefined, false),
+  ]) {
+    expect(system).toContain('![海报](图片/海报%201.png)')
+    expect(system).toContain('![海报](E:/图片/海报.png)')
+    expect(system).toContain('无需读取')
+  }
+})
+
 it('keeps the clock and the tasks out of the chat system prompt, which the API caches from its first word on', () => {
   const system = chatSystem(state, null, bot, [], [], MODELS, false)
   expect(system).not.toContain('现在是')
@@ -282,7 +293,7 @@ it('tells the chat how to report on its OKR only while OKR mode is on', () => {
 })
 
 it('shows both chat and task bots how to link a file by its library path', () => {
-  const example = '[周报.md](报告/周报.md)'
+  const example = '[周报 #1.md](报告/周报%20%231.md)'
   expect(chatSystem(state, null, bot, [], [], MODELS, false)).toContain(example)
   expect(taskSystem(state, bot, [], [], [], undefined, undefined, false)).toContain(example)
 })

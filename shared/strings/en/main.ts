@@ -127,6 +127,13 @@ export const main: Strings['main'] = {
     desktopOnly: 'This file opens only on the computer',
     missing: 'The library has no such file',
   },
+  chatImage: {
+    title: 'Choose an image to preview in chat',
+    show: 'Preview image',
+    invalid: 'Choose a PNG, JPEG, GIF or WebP image on this computer.',
+    unreadable: 'Cannot read the image. Check the file and its permissions.',
+    tooLarge: (megabytes) => `Choose an image no larger than ${megabytes} MB.`,
+  },
   send: {
     attachmentTooLarge: 'The attachment is too large',
     tooLong: (max) => `The message is too long: at most ${max} characters`,

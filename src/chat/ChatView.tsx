@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { type DragEvent, type ReactNode, useRef, useState } from 'react'
 import type { Bot } from '../../shared/bot'
-import { isUnfinished, type TaskView } from '../../shared/bridge'
+import { type AppBridge, isUnfinished, type TaskView } from '../../shared/bridge'
 import type { MiniApp } from '../../shared/miniApp'
 import { plainText } from '../../shared/plainText'
 import type { SidebarState } from '../../shared/sidebar'
@@ -44,6 +44,7 @@ interface Props {
   bubbleColor?: string // fills the user's bubbles; without one they are ink
   sendKey: SendKey
   attachmentUrl: (path: string) => string
+  onPickChatImage?: AppBridge['pickChatImage']
   onOpenFile: (path: string) => void // a file a reply links to, in the library
   onSend: (text: string, files: File[], quoteSeq: number | null) => boolean // false: refused (the thread says why), keep what was typed
   onStopReply: () => void
@@ -75,6 +76,7 @@ export function ChatView({
   bubbleColor,
   sendKey,
   attachmentUrl,
+  onPickChatImage,
   onOpenFile,
   onSend,
   onStopReply,
@@ -225,6 +227,7 @@ export function ChatView({
               miniApps: thread.panel.miniApps,
               thumbUrl,
               attachmentUrl,
+              pickChatImage: onPickChatImage,
               openFile: onOpenFile,
               skills: thread.panel.skills,
             }}

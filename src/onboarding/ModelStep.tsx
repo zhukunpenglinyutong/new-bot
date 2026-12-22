@@ -45,7 +45,7 @@ interface ModelSelection {
 interface Address {
   value: string
   isTypingAddress?: boolean
-  accountId?: string
+  accountId?: string | null
   protocol?: ModelProtocol
   manualModel?: string
 }
@@ -65,8 +65,10 @@ export function ModelStep({ services, bridge, onServicesChange, onBack, onNext }
   const requestedProtocol = endpoint?.protocol ?? address?.protocol
   const baseURL = parsed.data && modelBaseFor(parsed.data, requestedProtocol)
   const matches = services?.accounts.filter((account) => account.baseURL === baseURL) ?? []
-  const preferredId = address?.accountId ?? current?.id
-  const saved = savedAccount(matches, preferredId, requestedProtocol)
+  const saved =
+    address?.accountId === undefined
+      ? savedAccount(matches, current?.id, requestedProtocol)
+      : matches.find((account) => account.id === address.accountId)
   const provider = serviceAt(baseURL, requestedProtocol)
   const service = saved ? SERVICES[saved.service] : matches.length ? SERVICES.custom : provider
   const isCustom = Boolean(baseURL && service.kind === 'custom')
@@ -94,8 +96,8 @@ export function ModelStep({ services, bridge, onServicesChange, onBack, onNext }
   }
 
   const changeProtocol = (next: ModelProtocol) => {
-    const account = savedAccount(matches, preferredId, next)
-    if (next === protocol && account === saved) return
+    const account = savedAccount(matches, address?.accountId ?? current?.id, next)
+    if (next === protocol && (isManual || account === saved)) return
     if (account !== saved) setKeyInput(EMPTY_KEY)
     setAddress({ value, protocol: next, accountId: account?.id })
     setSelection(null)
@@ -120,7 +122,7 @@ export function ModelStep({ services, bridge, onServicesChange, onBack, onNext }
       if ('kind' in next) {
         switch (next.kind) {
           case 'manual':
-            setAddress({ value: url, accountId, protocol, manualModel: '' })
+            setAddress({ value: url, accountId: input.id, protocol, manualModel: '' })
             return
           case 'confirm':
             setReplacing(next.model)

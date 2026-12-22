@@ -1,7 +1,10 @@
 // @vitest-environment node
+import { createServer } from 'node:http'
 import { generateText, streamText, stepCountIs, tool } from 'ai'
 import { afterEach, assert, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { describeError } from '../harness/describeError'
+import { runModel } from '../harness/runModel'
 import { MODEL_PROTOCOLS, ModelProtocol } from '../shared/modelServices'
 import { accountModel, testModel } from './accountModel'
 
@@ -97,10 +100,120 @@ function events(stream: unknown[]) {
   })
 }
 
+function chosenModel(baseURL: string, protocol: ModelProtocol) {
+  const main = accountModel({ ...relay, baseURL: baseURL + '/main', protocol: 'responses' }, 'main')
+  return runModel(
+    main,
+    { accountId: 'relay', model },
+    {
+      accounts: () => [],
+      listModels: async () => [],
+      modelOf: () => accountModel({ ...relay, baseURL: baseURL + '/chosen', protocol }, model),
+    },
+  )
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
+
+it.each(ModelProtocol.options)('rejects a %s redirect without following it or falling back', async (protocol) => {
+  const paths: string[] = []
+  const server = createServer((request, response) => {
+    paths.push(request.url ?? '')
+    if (paths.length === 1) response.writeHead(307, { Location: '/moved' }).end(relay.apiKey)
+    else response.writeHead(400).end()
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const address = server.address()
+    assert(address && typeof address !== 'string')
+    const run = chosenModel(`http://127.0.0.1:${address.port}`, protocol)
+    const result = streamText({ model: run.model, prompt: 'private', maxRetries: 0, onError: () => {} })
+    const errors: string[] = []
+    for await (const part of result.fullStream) {
+      if (part.type === 'error') errors.push(describeError(part.error).message)
+    }
+    expect(paths).toEqual(['/chosen' + MODEL_PROTOCOLS[protocol].path])
+    expect(run.fallbackFrom()).toBeUndefined()
+    expect(errors).toEqual(['接口返回错误（HTTP 307）'])
+  } finally {
+    server.close()
+  }
+})
+
+it('falls back on a missing model reported before any Responses output', async () => {
+  const failure = {
+    type: 'response.failed',
+    sequence_number: 1,
+    response: { error: { code: 'model_not_found', message: 'Unknown model: ' + model } },
+  }
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(events([failure]))
+    .mockResolvedValueOnce(events(responses(false).stream))
+  vi.stubGlobal('fetch', send)
+  const run = chosenModel(relay.baseURL, 'responses')
+  const answer = streamText({ model: run.model, prompt: 'hello', maxRetries: 0, onError: () => {} })
+  expect(await answer.text).toBe(reply)
+  expect(run.fallbackFrom()).toBe(model)
+  expect(send.mock.calls.map(([url]) => url)).toEqual([
+    relay.baseURL + '/chosen/responses',
+    relay.baseURL + '/main/responses',
+  ])
+})
+
+it('reports a protocol error when a Responses endpoint answers HTTP 200 with Chat Completions', async () => {
+  const send = vi.fn(async () =>
+    events([{ id: 'chat-1', choices: [{ index: 0, delta: { content: relay.apiKey }, finish_reason: 'stop' }] }]),
+  )
+  vi.stubGlobal('fetch', send)
+  await expect(testModel({ ...relay, protocol: 'responses' }, model)).rejects.toThrow('接口协议')
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('keeps encrypted reasoning across tools for a namespaced OpenAI reasoning model', async () => {
+  const alias = 'openai/gpt-5'
+  const reasoning = { id: 'rs_1', type: 'reasoning', summary: [], encrypted_content: 'opaque' }
+  const { response } = responses(true)
+  const first = { ...response, model: alias, output: [reasoning, call] }
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(
+      events([
+        { type: 'response.created', response: first },
+        { type: 'response.output_item.added', output_index: 0, item: { id: reasoning.id, type: 'reasoning' } },
+        { type: 'response.output_item.done', output_index: 0, item: reasoning },
+        { type: 'response.output_item.added', output_index: 1, item: { ...call, arguments: '' } },
+        { type: 'response.function_call_arguments.delta', output_index: 1, item_id: call.id, delta: toolInput },
+        { type: 'response.output_item.done', output_index: 1, item: call },
+        { type: 'response.completed', response: first },
+      ]),
+    )
+    .mockResolvedValueOnce(events(responses(false).stream))
+  vi.stubGlobal('fetch', send)
+  const answer = streamText({
+    model: accountModel({ ...relay, protocol: 'responses' }, alias),
+    prompt: 'hello',
+    tools: { lookup: tool({ inputSchema: z.object({ place: z.string() }), execute: async () => 'found' }) },
+    stopWhen: stepCountIs(2),
+  })
+  expect(await answer.text).toBe(reply)
+  const [start, followUp] = send.mock.calls.map(([, init]) => JSON.parse(init.body))
+  expect(start).toMatchObject({ model: alias, store: false, include: ['reasoning.encrypted_content'] })
+  expect(followUp.input).toContainEqual(reasoning)
+})
+
+it.each(['openai/gpt-4o', 'openai/unknown', 'other/gpt-5'])(
+  'leaves Responses requests for %s free of extra reasoning parameters',
+  async (id) => {
+    const send = vi.fn().mockResolvedValueOnce(events(responses(false).stream))
+    vi.stubGlobal('fetch', send)
+    await testModel({ ...relay, protocol: 'responses' }, id)
+    expect(JSON.parse(send.mock.calls[0][1].body)).not.toHaveProperty('include')
+  },
+)
 
 it.each(['responses', 'messages'] as const)(
   'streams tool calls and generates non-streaming summaries over %s',
@@ -112,7 +225,7 @@ it.each(['responses', 'messages'] as const)(
       const body = JSON.parse(init.body)
       requests.push(init.body)
       const headers = new Headers(init.headers)
-      expect(init.redirect).toBe('error')
+      expect(init.redirect).toBe('manual')
       if (protocol === 'responses') {
         expect(body.store).toBe(false)
         expect(headers.get('authorization')).toBe('Bearer ' + relay.apiKey)
@@ -166,7 +279,7 @@ it.each(ModelProtocol.options)('tests %s with no saved key, environment key, too
   const [url, init] = send.mock.calls[0]
   expect(url).toBe(relay.baseURL + MODEL_PROTOCOLS[protocol].path)
   const headers = new Headers(init.headers)
-  expect(init.redirect).toBe('error')
+  expect(init.redirect).toBe('manual')
   expect(headers.get('x-opencode-session')).toMatch(/^test-/)
   expect(headers.has('authorization')).toBe(false)
   expect(headers.has('x-api-key')).toBe(false)

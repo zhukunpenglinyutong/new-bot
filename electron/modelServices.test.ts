@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { safeStorage } from 'electron'
 import { assert, beforeEach, expect, it, vi } from 'vitest'
-import { TAVILY_ENDPOINT } from '../shared/modelServices'
+import { SERVICES, TAVILY_ENDPOINT } from '../shared/modelServices'
 import { setLanguage } from '../shared/language'
 import { createModelServices, modelCredentials } from './modelServices'
 
@@ -483,6 +483,39 @@ const relay = {
   apiKey: 'example-key',
   protocol: 'messages',
 }
+
+it('retries an empty custom model list and caches the recovered models', async () => {
+  await createModelServices(dir).saveAccount(relay, null)
+  const restored = createModelServices(dir)
+  const [account] = restored.view().accounts
+  listModels.mockClear().mockResolvedValueOnce([]).mockResolvedValueOnce(['recovered'])
+  expect(await restored.listModels(account.id)).toEqual([])
+  expect(await restored.listModels(account.id)).toEqual(['recovered'])
+  expect(await restored.listModels(account.id)).toEqual(['recovered'])
+  expect(listModels).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  { service: 'openai', provider: 'openai.responses' },
+  { service: 'anthropic', provider: 'anthropic.messages' },
+] as const)(
+  'uses the new endpoint protocol when moving $service to a proxy and back',
+  async ({ service, provider }) => {
+    const services = createModelServices(dir)
+    const input = { ...OPENAI, service, baseURL: SERVICES[service].baseURL }
+    const choice = { accountId: service, model: 'example' }
+    await services.saveAccount(input, null)
+    const moved = { ...input, id: service, baseURL: relay.baseURL, apiKey: relay.apiKey }
+    await services.previewAccount(moved)
+    expect(listModels).toHaveBeenLastCalledWith(
+      expect.objectContaining({ baseURL: relay.baseURL, protocol: undefined }),
+    )
+    await services.saveAccount(moved, null)
+    expect(services.modelOf(choice)?.provider).toBe(`${service}.chat`)
+    await services.saveAccount({ ...input, id: service }, null)
+    expect(createModelServices(dir).modelOf(choice)?.provider).toBe(provider)
+  },
+)
 
 it('previews without saving and lets an endpoint with no list use a persistent manual model', async () => {
   const services = createModelServices(dir)

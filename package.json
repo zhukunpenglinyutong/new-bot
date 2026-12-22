@@ -1,7 +1,7 @@
 {
   "name": "new-bot",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A team of AI assistants on your desktop: the main bot takes the work and hands it out, every other bot owns one job",
   "author": {
     "name": "Zhu Kunpeng",
@@ -15,7 +15,7 @@
   "bugs": {
     "url": "https://github.com/zhukunpenglinyutong/new-bot/issues"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=24"

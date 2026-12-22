@@ -111,6 +111,13 @@ export const main = {
     desktopOnly: '这个文件只能在电脑上打开',
     missing: '资料库里没有这个文件',
   },
+  chatImage: {
+    title: '选择要在聊天中预览的图片',
+    show: '预览图片',
+    invalid: '请选择本机的 PNG、JPEG、GIF 或 WebP 图片。',
+    unreadable: '无法读取图片，请检查文件和访问权限。',
+    tooLarge: (megabytes: number) => `只能预览不超过 ${megabytes} MB 的图片。`,
+  },
   send: {
     attachmentTooLarge: '附件太大',
     tooLong: (max: number) => `消息太长了：最多 ${max} 字`,

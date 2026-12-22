@@ -37,6 +37,12 @@ import fontSizeEn from './releases/1.0.1/font-size-en.webp'
 import fontSizeZh from './releases/1.0.1/font-size-zh.webp'
 import tavilyEn from './releases/1.0.1/tavily-en.webp'
 import tavilyZh from './releases/1.0.1/tavily-zh.webp'
+import chatFilesEn from './releases/1.0.2/chat-files-en.webp'
+import chatFilesZh from './releases/1.0.2/chat-files-zh.webp'
+import modelSearchEn from './releases/1.0.2/model-search-en.webp'
+import modelSearchZh from './releases/1.0.2/model-search-zh.webp'
+import protocolsEn from './releases/1.0.2/protocols-en.webp'
+import protocolsZh from './releases/1.0.2/protocols-zh.webp'
 
 export type ReleaseMedia =
   | { kind: 'image'; src: string; alt: string }
@@ -60,6 +66,16 @@ const words = strings().releases
 
 /** Newest first; the first one is the version running now. */
 export const RELEASES: Release[] = [
+  {
+    version: '1.0.2',
+    date: '2026-12-22',
+    ...words.versions['1.0.2'],
+    highlights: [
+      image(words.highlights.modelSearch, { zh: modelSearchZh, en: modelSearchEn }),
+      image(words.highlights.modelProtocols, { zh: protocolsZh, en: protocolsEn }),
+      image(words.highlights.chatFiles, { zh: chatFilesZh, en: chatFilesEn }),
+    ],
+  },
   {
     version: '1.0.1',
     date: '2026-12-21',

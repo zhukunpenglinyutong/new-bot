@@ -160,6 +160,46 @@ it('accepts a manual model when an existing relay no longer lists models', async
   )
 })
 
+it('keeps a new account separate when manual entry would match a saved protocol at the same address', async () => {
+  const other = { ...RELAY, id: 'custom-other', protocol: 'messages' as const, keyHint: '••••5678' }
+  const accounts = [RELAY, other]
+  const { user, key, bridge, changeProtocol } = renderStep({ ...EMPTY, accounts })
+  const created = { ...RELAY, id: 'custom-new', keyHint: '••••9012', manualModel: 'new-model' }
+  bridge.saveAccount
+    .mockResolvedValueOnce({ kind: 'manual' })
+    .mockResolvedValue({ ...EMPTY, accounts: [...accounts, created] })
+  bridge.listModels.mockResolvedValue([created.manualModel])
+  await user.type(key, 'sk-new9012{enter}')
+  expect(bridge.saveAccount).toHaveBeenCalledWith(expect.objectContaining({ id: null, protocol: 'chat' }), 'chat')
+  expect(key.getAttribute('placeholder')).not.toContain(RELAY.keyHint)
+  await changeProtocol('Chat Completions')
+  expect(key).toHaveValue('sk-new9012')
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), 'new-model{enter}')
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: null, apiKey: 'sk-new9012', manualModel: 'new-model' }),
+    'chat',
+  )
+  expect(bridge.listModels).toHaveBeenCalledWith(created.id)
+})
+
+it('keeps the chosen relay account when retrying a key change with a manual model', async () => {
+  const other = { ...RELAY, id: 'custom-other', protocol: 'messages' as const, keyHint: '••••5678' }
+  const { user, key, bridge, changeProtocol } = renderStep({ ...ACTIVE, accounts: [RELAY, other] })
+  bridge.saveAccount.mockResolvedValueOnce({ kind: 'manual' }).mockResolvedValue({
+    ...ACTIVE,
+    accounts: [RELAY, { ...other, manualModel: 'new-model' }],
+  })
+  bridge.listModels.mockResolvedValue(['new-model'])
+  await changeProtocol('Messages')
+  await user.type(key, 'sk-new9012{enter}')
+  await user.type(screen.getByRole('textbox', { name: '模型 ID' }), 'new-model{enter}')
+  expect(bridge.saveAccount).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: other.id, apiKey: 'sk-new9012', manualModel: 'new-model', protocol: 'messages' }),
+    'chat',
+  )
+  expect(bridge.listModels).toHaveBeenCalledWith(other.id)
+})
+
 it('keeps an existing relay prefix intact while editing its manual model', async () => {
   const saved = { ...RELAY, baseURL: `${RELAY.baseURL}/messages`, protocol: 'responses' as const, manualModel: 'pro' }
   const { user, bridge } = renderStep({ ...ACTIVE, accounts: [saved] })

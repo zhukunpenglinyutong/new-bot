@@ -19,7 +19,7 @@
 
 English · [简体中文](./README.zh-CN.md)
 
-[Sponsors](#sponsors) · [Getting started](#getting-started) · [Features](#features) · [Security and privacy](#security-and-privacy) · [Known limitations](#known-limitations) · [Development](#development) · [Feedback](#feedback)
+[Sponsors](#sponsors) · [Getting started](#getting-started) · [Features](#features) · [Security and privacy](#security-and-privacy) · [Known limitations](#known-limitations) · [Development](#development) · [Feedback](#feedback) · [License](#license)
 
 </div>
 
@@ -93,6 +93,7 @@ The main bot is the chief of staff. Give it a job and it splits the work among t
 - Type `@` in the message box to pick a bot from a menu. It is sent as `@name` and the bots recognize it by name. Bots mentioned in a reply show as avatar plus name; click one to open it.
 - Press `↑` in an empty message box to recall this bot's previous user messages, and `↓` to move forward, back to the empty box. A repeated message comes back once, and multiline history switches only at the start or end of the text. Only text is recalled, ready to edit and send; old attachments and quotes are not restored.
 - Messages you send while a bot is replying are queued. When the turn ends, the bot reads them together and replies once.
+- Ask a bot to show a local image by giving it the path. Library images appear in replies automatically. Click one to enlarge it. For files outside the library, click **Choose a local image** on the desktop and select the file. This temporary preview stays on your computer and doesn’t send the image to the model or save it in the library. Supported formats include PNG, JPEG, GIF and WebP.
 - Hover a message and click Reply to quote it. Press and hold a message to select several, then delete them, copy them or turn them into a share image.
 - The black pill at the top of the chat is the island. It shows the bot and its level, switches to the task while one runs, and changes shape briefly when a task ends, another bot replies, a bot levels up or learns a new flow.
 
@@ -213,7 +214,7 @@ The standalone mobile app is in planning. The [mobile implementation and handove
 ## Feedback
 
 - For problems and suggestions, open an [issue](https://github.com/zhukunpenglinyutong/new-bot/issues). For a bug, include the version (bottom left of Settings), your OS and the steps to reproduce it; hide keys and personal details before attaching screenshots.
-- Pull requests are not accepted during the beta. If you want to change something, open an issue about it first.
+- Only repository collaborators can open pull requests. Everyone is welcome to discuss proposed changes in an issue.
 
 <details>
 <summary><kbd>Star History</kbd></summary>
@@ -226,9 +227,13 @@ The standalone mobile app is in planning. The [mobile implementation and handove
 
 ## License
 
-The code is released under the [MIT License](LICENSE): you may use, modify, distribute and sell it, as long as you keep the copyright and license notice.
+New Bot is available under the [New Bot Community License 1.0](LICENSE). [Read the license guide](docs/licenseGuide.md).
 
-The MIT License excludes the names “New Bot” and “Nengyong Bot” and the app icon. See [TRADEMARKS.md](TRADEMARKS.md) (in Chinese). Third-party data and its license are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Personal use, internal deployment and internal customization are free at any scale. You may also share original or modified versions for noncommercial purposes under the license.
+
+Get [written commercial permission](COMMERCIAL.md) before offering New Bot, a modified version or access to its functionality to others as a product or service for direct or indirect commercial benefit. This applies even if you distribute it unchanged, publish the source or use AI to help develop it.
+
+[Brand rules](TRADEMARKS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Disclaimer
 
@@ -238,8 +243,8 @@ Trademarks mentioned here belong to their respective owners.
 
 [release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
 [release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
-[license-shield]: https://img.shields.io/github/license/zhukunpenglinyutong/new-bot?color=white&labelColor=black&style=flat-square
-[license-link]: ./LICENSE
+[license-shield]: https://img.shields.io/badge/license-New%20Bot%20Community%201.0-white?labelColor=black&style=flat-square
+[license-link]: ./docs/licenseGuide.md
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
 [stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square
 [issues-shield]: https://img.shields.io/github/issues/zhukunpenglinyutong/new-bot?color=ff80eb&labelColor=black&style=flat-square
