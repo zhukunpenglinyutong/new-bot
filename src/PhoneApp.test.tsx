@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
+import { strings } from '../shared/strings'
 import { createDemoBridge } from './demo/demoBridge'
 import { DEMO_SIDEBAR } from './demo/demoData'
 import { PhoneApp } from './PhoneApp'
@@ -102,6 +103,29 @@ it('opens a mini app from the library and closes the panel on the phone', async 
   await userEvent.click(panel.getByRole('button', { name: /收入汇总\s*v2/ }))
   expect(screen.getByRole('region', { name: '收入汇总' })).toBeVisible()
   expect(screen.queryByRole('complementary', { name: 'Bot 详情' })).toBeNull()
+})
+
+it('removes a mini app from the phone dock after deletion even before the panel update arrives', async () => {
+  const { bot, chat, demo, demoApps, miniApp } = strings()
+  const name = demoApps.revenue.name
+  const deleteMiniApp = vi.fn(async () => {})
+  renderPhone({ ...createDemoBridge(), deleteMiniApp })
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(demo.bots.content) }))
+  await userEvent.click(await screen.findByRole('button', { name: miniApp.card.open(name) }))
+  const app = within(screen.getByRole('region', { name }))
+  await userEvent.click(app.getByRole('button', { name: miniApp.window.minimize }))
+  const dock = within(screen.getByRole('toolbar', { name: miniApp.dock.title }))
+  const docked = dock.getByRole('button', { name: new RegExp(`^${name} v2`) })
+
+  await userEvent.click(screen.getByRole('button', { name: chat.view.showPanel }))
+  const panel = within(screen.getByRole('complementary', { name: bot.panel.details }))
+  await userEvent.click(panel.getByRole('button', { name: bot.panel.tabs.library }))
+  await userEvent.click(panel.getByRole('button', { name: bot.panel.filters.miniApps }))
+  await userEvent.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  await userEvent.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
+  expect(deleteMiniApp).toHaveBeenCalledExactlyOnceWith('content', 'revenue')
+  await waitFor(() => expect(docked).not.toBeInTheDocument())
 })
 
 it('puts the edit of a docked mini app into the message box of its bot when asked from the list', async () => {

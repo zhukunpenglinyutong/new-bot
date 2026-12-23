@@ -53,6 +53,7 @@ export const miniApp = {
     makeStarter: '帮我做一个小程序：',
     intro: '图文讲不清的，Bot 做成小程序：能点、能筛、能改，数据会跟着更新。',
     list: '小程序',
+    deleteApp: (name: string) => `删除小程序 ${name}`,
     changing: '正在改…',
     updated: (date: string) => `${date} 更新`,
     make: '让它做一个小程序',

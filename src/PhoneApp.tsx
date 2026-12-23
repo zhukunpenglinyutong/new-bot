@@ -13,7 +13,7 @@ import { ChatView } from './chat/ChatView'
 import { createDrafts, fillWith } from './chat/drafts'
 import { useIslandNotices } from './island/useIslandNotices'
 import { MiniAppHost } from './miniApp/MiniAppHost'
-import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
+import { deleteMiniApp, EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Preferences } from './preferences'
@@ -198,6 +198,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={runs.runs.filter((run) => run.botId === bot.id)}
+                      onDeleteMiniApp={(id) => deleteMiniApp(bridge, dispatchRuns, bot.id, id)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(routineId, isEnabled) =>
                         harness.setRoutineEnabled(bot.id, routineId, isEnabled)

@@ -26,6 +26,7 @@ interface Props extends AbilitiesContextValue {
   onTab: (tab: PanelTab) => void
   onAbility: (ability: Ability) => void
   miniAppRuns: Run[] // of its mini apps that have been opened: how each is doing
+  onDeleteMiniApp: (miniAppId: string) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
   onOpenLibraryItem: (path: string) => void
@@ -65,6 +66,7 @@ export function BotPanel({
   onAbility,
   onFill,
   miniAppRuns,
+  onDeleteMiniApp,
   thumbUrl,
   onToggleRoutine,
   onOpenLibraryItem,
@@ -94,7 +96,14 @@ export function BotPanel({
         return customTab
       case 'library':
         return (
-          <LibraryTab panel={panel} runs={miniAppRuns} onOpen={onOpenLibraryItem} thumbUrl={thumbUrl} onFill={onFill} />
+          <LibraryTab
+            panel={panel}
+            runs={miniAppRuns}
+            onDeleteMiniApp={onDeleteMiniApp}
+            onOpen={onOpenLibraryItem}
+            thumbUrl={thumbUrl}
+            onFill={onFill}
+          />
         )
       default:
         return tab satisfies never

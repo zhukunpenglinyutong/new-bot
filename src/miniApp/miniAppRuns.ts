@@ -1,3 +1,5 @@
+import type { AppBridge } from '../../shared/bridge'
+
 export const RUNNING_AFTER_MINIMIZE_MS = 5 * 60_000 // a minimized mini app keeps taking new data this long, then suspends
 export const KEPT_AFTER_CLOSE_MS = 30 * 60_000 // a closed one stays suspended this long, then is destroyed
 export const DOCK_MAX = 5
@@ -42,6 +44,16 @@ export type RunEvent =
 export const EMPTY_RUNS: Runs = { runs: [], dock: [] }
 
 export const runKey = (run: Pick<Run, 'botId' | 'miniAppId'>) => `${run.botId}/${run.miniAppId}`
+
+export async function deleteMiniApp(
+  bridge: AppBridge,
+  dispatch: (event: RunEvent) => void,
+  botId: string,
+  miniAppId: string,
+) {
+  await bridge.deleteMiniApp(botId, miniAppId)
+  dispatch({ kind: 'forget', botId, miniAppId })
+}
 
 export function rectOf(element: Element): Rect {
   const { x, y, width, height } = element.getBoundingClientRect()

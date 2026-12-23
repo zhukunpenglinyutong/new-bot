@@ -55,6 +55,7 @@ export const miniApp: Strings['miniApp'] = {
     intro:
       'What words and pictures can’t show, the bot makes into a mini app: tap, filter and change it, and its data stays current.',
     list: 'Mini apps',
+    deleteApp: (name) => `Delete mini app ${name}`,
     changing: 'Changing…',
     updated: (date) => `Updated ${date}`,
     make: 'Have it make a mini app',

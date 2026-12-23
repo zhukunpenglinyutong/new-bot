@@ -11,7 +11,7 @@ import { EASE_SHARP } from '../ui/motion'
 import { saveFile } from '../ui/saveFile'
 import { useFlash } from '../ui/useFlash'
 import { useFrameMessages, usePostToFrame } from '../ui/useFrameMessages'
-import { type Phase, type Rect, type Run, type RunEvent, runKey } from './miniAppRuns'
+import { deleteMiniApp, type Phase, type Rect, type Run, type RunEvent, runKey } from './miniAppRuns'
 import { MenuSheet, VersionsSheet } from './MiniAppSheets'
 import { MiniAppTile } from './MiniAppTile'
 import { strings } from '../../shared/strings'
@@ -257,14 +257,7 @@ export function MiniAppWindow(props: Props) {
             title={words.deleteTitle(app.name)}
             body={words.deleteBody}
             confirmLabel={words.delete}
-            onConfirm={() =>
-              bridge
-                .deleteMiniApp(run.botId, run.miniAppId)
-                .then(
-                  () => dispatch({ kind: 'forget', botId: run.botId, miniAppId: run.miniAppId }),
-                  fail(words.deleteFailed),
-                )
-            }
+            onConfirm={() => deleteMiniApp(bridge, dispatch, run.botId, run.miniAppId).catch(fail(words.deleteFailed))}
             onClose={() => setIsDeleting(false)}
           />
         )}
