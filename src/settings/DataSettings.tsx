@@ -31,7 +31,11 @@ interface Props {
   >
 }
 
-type Status = { kind: 'idle' | 'busy' } | { kind: 'done' | 'error'; message: string }
+type DataSection = 'location' | 'transfer'
+type Status =
+  | { kind: 'idle' | 'busy' }
+  | { kind: 'done'; message: string }
+  | { kind: 'error'; section: DataSection; message: string }
 
 /** Where the data lives, its automatic backups, and restoring, exporting or importing it. Folders come from native dialogs. */
 export function DataSettings({ bridge }: Props) {
@@ -42,15 +46,22 @@ export function DataSettings({ bridge }: Props) {
   const { backup, failure } = useBackup(bridge)
 
   // importing or moving restarts the app when it goes through, so only a cancel or a failure comes back here
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (section: DataSection, action: () => Promise<unknown>) => {
     setStatus({ kind: 'busy' })
     try {
       const exported = await action()
       setStatus(typeof exported === 'string' ? { kind: 'done', message: words.exported(exported) } : { kind: 'idle' })
     } catch (error) {
-      setStatus({ kind: 'error', message: ipcErrorMessage(error) })
+      setStatus({ kind: 'error', section, message: ipcErrorMessage(error) })
     }
   }
+  const errorFor = (section: DataSection) =>
+    status.kind === 'error' &&
+    status.section === section && (
+      <p role="alert" ref={scrollToError} className="px-5 py-3 text-sm wrap-anywhere text-danger">
+        {status.message}
+      </p>
+    )
   const busy = status.kind === 'busy'
   const backupWords = strings().backup.page
 
@@ -66,14 +77,15 @@ export function DataSettings({ bridge }: Props) {
           }
         >
           <div className="flex shrink-0 gap-2">
-            <Button onClick={() => run(bridge.openDataDir)} disabled={busy}>
+            <Button onClick={() => run('location', bridge.openDataDir)} disabled={busy}>
               {words.open}
             </Button>
-            <Button onClick={() => run(bridge.moveDataDir)} disabled={busy}>
+            <Button onClick={() => run('location', bridge.moveDataDir)} disabled={busy}>
               {words.change}
             </Button>
           </div>
         </SettingsRow>
+        {errorFor('location')}
       </SettingsSection>
 
       {backup && <BackupSection bridge={bridge} backup={backup} />}
@@ -86,23 +98,20 @@ export function DataSettings({ bridge }: Props) {
           </Button>
         </SettingsRow>
         <SettingsRow label={words.export} hint={words.exportHint}>
-          <Button onClick={() => run(bridge.exportData)} disabled={busy}>
+          <Button onClick={() => run('transfer', bridge.exportData)} disabled={busy}>
             {words.exportButton}
           </Button>
         </SettingsRow>
         <SettingsRow label={words.import} hint={words.importHint}>
-          <Button onClick={() => run(bridge.importData)} disabled={busy}>
+          <Button onClick={() => run('transfer', bridge.importData)} disabled={busy}>
             {words.importButton}
           </Button>
         </SettingsRow>
+        {errorFor('transfer')}
       </SettingsSection>
 
-      <p
-        role="status"
-        data-status={status.kind}
-        className="mt-4 px-1 text-sm text-muted data-[status=error]:text-danger"
-      >
-        {status.kind === 'done' || status.kind === 'error' ? status.message : ''}
+      <p role="status" className="mt-4 px-1 text-sm text-muted">
+        {status.kind === 'done' ? status.message : ''}
       </p>
       <AnimatePresence>
         {isRestoring && backup && (
@@ -111,6 +120,10 @@ export function DataSettings({ bridge }: Props) {
       </AnimatePresence>
     </SettingsPage>
   )
+}
+
+function scrollToError(element: HTMLParagraphElement | null) {
+  element?.scrollIntoView({ block: 'nearest' })
 }
 
 function DataDir({ loading }: { loading: Promise<Loaded<string>> }) {
