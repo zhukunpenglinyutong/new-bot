@@ -30,6 +30,7 @@ import { createSkills } from '../harness/skills'
 import { usageView } from '../harness/usage'
 import { createWorkspace } from '../harness/workspace'
 import { BotId, MAIN_BOT_ID } from '../shared/bot'
+import { CollaborationStatus } from '../shared/collaboration'
 import { ChatSearchRequest } from '../shared/chatSearch'
 import {
   type HarnessEvent,
@@ -190,6 +191,14 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
         models: harness.botModels(id),
       }
     },
+    collaborations: (botId) => store.collaborations.list(BotId.parse(botId)),
+    answerCollaboration: (botId, id, isAccepted, expectedStatus) =>
+      harness.answerCollaboration(
+        BotId.parse(botId),
+        OfferId.parse(id),
+        z.boolean().parse(isAccepted),
+        CollaborationStatus.parse(expectedStatus),
+      ),
     getCustomPrompt: (botId) => harness.getCustomPrompt(BotId.parse(botId)),
     setCustomPrompt: (botId, text) => harness.setCustomPrompt(BotId.parse(botId), z.string().parse(text)),
     setBotModel: (botId, target, choice) =>

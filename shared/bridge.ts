@@ -3,6 +3,7 @@ import type { AttachmentFile } from './attachment'
 import type { BackupSnapshotView, BackupTargetInput, BackupView, SavedBackupTarget } from './backup'
 import { Bot, type NewBot, type SectionByName } from './bot'
 import type { ChatSearchRequest, ChatSearchResult } from './chatSearch'
+import type { Collaboration } from './collaboration'
 import type { ContextView, Trace } from './debug'
 import type { DevicesView, PairingRequest } from './devices'
 import type { Duty } from './duty'
@@ -57,6 +58,13 @@ export interface AppBridge {
   deleteMessages: (botId: string, seqs: number[]) => Promise<void> // user and bot messages of its chat; gone from every read, the model's included
   previews: () => Promise<Record<string, Preview>> // of every bot, for the sidebar before its chat is read
   panel: (botId: string) => Promise<PanelData> // the right-hand panel of one bot
+  collaborations?: (botId: string) => Promise<Collaboration[]>
+  answerCollaboration?: (
+    botId: string,
+    id: string,
+    isAccepted: boolean,
+    expectedStatus: Collaboration['status'],
+  ) => Promise<void>
   getCustomPrompt: (botId: string) => Promise<string> // desktop only, kept out of the panel data sent to devices
   setCustomPrompt: (botId: string, text: string) => Promise<void>
   setBotModel: (botId: string, target: BotModelTarget, choice: ModelChoice | null) => Promise<void>
@@ -281,6 +289,7 @@ export type HarnessEvent =
   | { kind: 'bot-moved'; botId: string; section?: SectionByName } // absent: back to the ungrouped one
   | { kind: 'bot-dismissed'; botId: string } // the sidebar lets it go, to be restored in the settings for a while
   | { kind: 'routines'; botId: string; routines: RoutineView[] }
+  | { kind: 'collaborations'; botId: string }
   | { kind: 'flows'; botId: string; flows: Flow[] }
   | { kind: 'duty'; botId: string; duty: Duty }
   | { kind: 'okr-mode'; isOn: boolean }

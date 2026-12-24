@@ -3,7 +3,7 @@ import type { LibraryVersion } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import type { Loaded } from '../ipcErrorMessage'
 import { timeLabel } from '../timeLabel'
-import { type DiffLine, lineDiff } from './lineDiff'
+import { type DiffLine, lineDiff } from '../lineDiff'
 
 interface Props {
   versions: Promise<Loaded<LibraryVersion[]>>
@@ -22,7 +22,7 @@ export function VersionHistory({ versions, botName, onRestore }: Props) {
   if (list.length === 0) return <p className="p-5 text-sm text-muted">{words.empty}</p>
   const version = list[picked]
   const previous = list[picked - 1]
-  const diff = previous ? lineDiff(previous.content, version.content) : null
+  const diff = previous ? lineDiff(previous.content.split('\n'), version.content.split('\n')) : null
   return (
     <div className="flex min-h-0 flex-1">
       <section aria-label={words.number(picked + 1)} className="flex min-w-0 flex-1 flex-col">

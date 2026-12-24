@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { Bot, SectionByName } from '../shared/bot'
+import type { Collaboration } from '../shared/collaboration'
 import type { Trace } from '../shared/debug'
 import { type Entry, type HarnessEvent, type AppBridge, type TaskView, isUnfinished } from '../shared/bridge'
 import { pendingDecisions } from '../shared/decisions'
@@ -37,6 +38,21 @@ export function useHarness(bridge: AppBridge, options: Options) {
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const [isOkrOn, setIsOkrOn] = useState(false)
   const [streamedReplies] = useState(createStreamedReplies)
+  const [collaborations, setCollaborations] = useState<{ botId: string; items: Collaboration[] }>()
+  const currentRead = useRef<Promise<Collaboration[]>>(null)
+  const readCollaborations = useEffectEvent((botId: string) => {
+    const read = bridge.collaborations?.(botId)
+    if (!read) return
+    currentRead.current = read
+    read.then(
+      (items) => {
+        if (currentRead.current === read) setCollaborations({ botId, items })
+      },
+      (error) => {
+        if (currentRead.current === read) report(strings().collaboration.read, error)
+      },
+    )
+  })
   const preparing = useRef(new Map<string, Promise<void>>())
   const pendingQuotes = useRef(new Set<{ botId: string; seq: number }>())
   const historyReads = useRef(new Map<string, Set<number> | null>()) // deletions during the read; null once loaded
@@ -53,6 +69,9 @@ export function useHarness(bridge: AppBridge, options: Options) {
   )
   const onEvent = useEffectEvent((event: HarnessEvent) => {
     switch (event.kind) {
+      case 'collaborations':
+        if (event.botId === options.activeId) readCollaborations(event.botId)
+        return
       case 'busy':
         dispatch({ ...event, since: Date.now(), draw: Math.random() })
         return options.onBusy(event.botId, event.busy)
@@ -137,6 +156,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
 
   useEffect(() => {
     const botId = options.activeId
+    readCollaborations(botId)
     if (historyReads.current.has(botId)) return
     const deleted = new Set<number>()
     historyReads.current.set(botId, deleted)
@@ -219,6 +239,8 @@ export function useHarness(bridge: AppBridge, options: Options) {
         return thread.panel.tasks.find((task) => task.id === taskId) ?? thread.pastTasks[taskId]
       },
       processOf: (botId, taskId) => threads[botId]?.processes[taskId],
+      collaborations: collaborations?.botId === options.activeId ? collaborations.items : undefined,
+      answerCollaboration: bridge.answerCollaboration,
       taskConclusion: bridge.taskConclusion,
       reviewRoutineReports: bridge.reviewRoutineReports,
       mainModel: (threads[options.activeId] ?? EMPTY_THREAD).panel.models.main,

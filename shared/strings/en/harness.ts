@@ -8,6 +8,17 @@ export const harness: Strings['harness'] = {
   unknownTask: (id) => `No task with id ${id}`,
   askNotWaiting: 'This no longer waits on you',
   botNotDismissed: 'Let the bot go from the sidebar before deleting it for good',
+  collaboration: {
+    receipt:
+      'Check the handoff records in Activity on your computer. Pending items need your approval before they take effect.',
+    invalid: 'The original request is unavailable, was superseded, or a bot has left. Check and request again.',
+    stale: 'This request has changed. Check the latest record.',
+    interrupted: 'The app closed during drafting. Neither flow changed. Please request again.',
+    missing:
+      'No confirmation card was created. Check the bot, flow name or trigger in the activity panel and try again.',
+    incomplete: 'You marked the task incomplete. Check what has run before arranging more work.',
+    changed: 'The requesting bot’s flow has changed. Neither flow was updated. Please request again.',
+  },
   chat: {
     attachment: '(attachment)',
     stopRequested: (title) => `Sent a stop request to “${title}”. The chat reply is still queued.`,
@@ -73,6 +84,12 @@ export const harness: Strings['harness'] = {
   },
   modelSilent: (seconds: number) =>
     `The model sent nothing for ${seconds} seconds, so it was stopped. Try again, or switch models`,
+  followUps: {
+    sourceMissing: 'The original message was deleted or a bot left the team. This follow-up did not run.',
+    taskMissing: 'The linked task is unavailable. Check it before scheduling again.',
+    taskFailed: 'The previous task did not finish successfully. This follow-up did not run.',
+    releaseError: 'Could not check the GitHub release. Will retry automatically.',
+  },
   tasks: {
     revisionChanged: 'This task has new instructions. Review them before sending.',
     tooManyChanges: 'This task has too many updates. Check its progress before starting another task.',
@@ -187,6 +204,14 @@ export const harness: Strings['harness'] = {
     archiveEncrypted: 'The archive is password-protected: use one without a password',
     archiveUnsupported:
       'The archive uses a format or compression this app cannot read: make a regular .zip and try again',
+  },
+  flowChange: {
+    unmatched: 'Could not identify a single flow. Check the recipient’s flow name and responsibilities.',
+    invalid: 'The proposed flow change is incomplete. Request a new draft.',
+    unchanged: 'The draft matches the existing flow. Review the current steps.',
+    outdated: 'The recipient’s flow has changed. Request a new draft based on the latest flow.',
+    notSaved: 'Could not verify the saved flow. The change was rolled back. Try again.',
+    tooLong: (limit) => `The flows exceed ${limit} characters in total. Shorten or remove unused flows.`,
   },
   onboarding: {
     alreadyDone: 'The onboarding is already done',

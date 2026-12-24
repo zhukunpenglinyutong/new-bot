@@ -50,6 +50,7 @@ export type ThreadEvent =
       HarnessEvent,
       {
         kind:
+          | 'collaborations'
           | 'busy'
           | 'bot-created'
           | 'bot-renamed'

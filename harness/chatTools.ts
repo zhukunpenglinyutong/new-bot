@@ -16,6 +16,7 @@ import {
   tierOf,
   trustOf,
 } from '../shared/trust'
+import type { collaborationIntent } from './collaborationIntent'
 import { checkFlow, NewFlow, patchFlow, updateFlows } from './flows'
 import { miniAppOf } from './miniApps'
 import { checkModel } from './modelTools'
@@ -57,12 +58,30 @@ interface ChatContext {
   control?: TaskControl
   isCurrent: () => boolean
   delegated: Task[]
+  intent?: ReturnType<typeof collaborationIntent>
 }
 
 /** What a bot does in its chat: ask the user, memories, bots, routines, flows and tasks. */
-export function chatTools({ botId, store, emit, tasks, limits, models, control, isCurrent, delegated }: ChatContext) {
+export function chatTools({
+  botId,
+  store,
+  emit,
+  tasks,
+  limits,
+  models,
+  control,
+  isCurrent,
+  delegated,
+  intent,
+}: ChatContext) {
   const { maxFacts, maxRoutines, maxFlows } = limits
   const bot = () => store.get().bots[botId]
+  const flowVersions = new Map(bot().flows.map((flow) => [flow.id, flow.updatedAt]))
+  function checkFlowVersion(id: string) {
+    const current = bot().flows.find((flow) => flow.id === id)
+    if (current && current.updatedAt !== flowVersions.get(id))
+      throw new Error('本轮对话开始后这个流程有了新版本。请结束这一轮，下轮读到最新流程后再改。')
+  }
   const started: string[] = []
   function activeTask(taskId: string) {
     const task = store.task(taskId)
@@ -217,6 +236,7 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
         '新建一个例行任务，显示在用户面板的「近况」里。到点时 prompt 会作为你的一个后台任务去做，做完你会收到结论。',
       inputSchema: NewRoutine,
       execute: async (input) => {
+        if (intent?.followUp) throw new Error(intent.reminder)
         if (input.flowId) checkFlow(store, botId, input.flowId)
         if (input.model) await checkModel(models, input.model)
         const id = newId('r')
@@ -257,24 +277,28 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
         '存一个流程：一套以后照着做的做法，显示在用户面板的「流程」里。带 id 就整条替换那个流程。返回的 mention 原样写进回复。',
       inputSchema: NewFlow,
       execute: async ({ id, ...fields }) => {
-        const updatedAt = Date.now()
+        if (intent?.flow) throw new Error(intent.reminder)
         const savedId = id ?? newId('f')
-        const saved = { saved: savedId, isNew: !id, mention: `[${fields.name}](flow:${savedId})` } satisfies FlowSaved
+        const updatedAt = Math.max(Date.now(), (flowVersions.get(savedId) ?? 0) + 1)
         if (id) {
+          checkFlowVersion(id)
           patchFlow(store, emit, botId, id, { ...fields, updatedAt })
-          return saved
+        } else {
+          updateFlows(store, emit, botId, (flows) => {
+            if (flows.length >= maxFlows) throw new Error(`最多 ${maxFlows} 个流程，先删掉不用的`)
+            return [...flows, { ...fields, id: savedId, updatedAt }]
+          })
         }
-        updateFlows(store, emit, botId, (flows) => {
-          if (flows.length >= maxFlows) throw new Error(`最多 ${maxFlows} 个流程，先删掉不用的`)
-          return [...flows, { ...fields, id: savedId, updatedAt }]
-        })
-        return saved
+        flowVersions.set(savedId, updatedAt)
+        return { saved: savedId, isNew: !id, mention: `[${fields.name}](flow:${savedId})` } satisfies FlowSaved
       },
     }),
     delete_flow: tool({
       description: '删除你的一个流程。',
       inputSchema: z.object({ id: z.string() }),
       execute: async ({ id }) => {
+        if (intent?.flow) throw new Error(intent.reminder)
+        checkFlowVersion(id)
         const followers = bot().routines.filter((routine) => routine.flowId === id)
         if (followers.length) {
           const names = followers.map((routine) => `例行任务「${routine.name}」[${routine.id}]`).join('、')
@@ -288,7 +312,7 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
     }),
     start_task: tool({
       description:
-        '开一个后台任务：它带着职责和记忆、用读写文件和上网的工具独立做完，做完你会收到它交回的结论，再告诉用户。开完立即返回，不用等它做完。任务里不能记忆、建 Bot、管例行任务或流程、再开任务，派给别的 Bot 也一样：这些只能由那个 Bot 在它自己的聊天里做。',
+        '现在执行一次。长期流程交接用 request_flow_change，等条件再执行用 request_follow_up。开一个后台任务：它带着职责和记忆、用读写文件和上网的工具独立做完，做完你会收到它交回的结论，再告诉用户。开完立即返回，不用等它做完。任务里不能记忆、建 Bot、管例行任务或流程、再开任务，派给别的 Bot 也一样：这些只能由那个 Bot 在它自己的聊天里做。',
       inputSchema: z.object({
         title: z.string().trim().min(1).max(40).describe('显示在面板上的短名字，如“五仓库日报”'),
         brief: z
@@ -304,6 +328,7 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
       }),
       execute: async ({ title, brief, botId: runAs = botId, flowId, miniAppId, model }) => {
         if (!store.get().roster.includes(runAs)) throw new Error(`没有 id 为 ${runAs} 的 Bot`)
+        if (intent?.blocksTask(runAs)) throw new Error(intent.reminder)
         if (flowId && runAs !== botId) throw new Error('按流程做的任务只能你自己做：填了 flowId 就不要填 botId')
         if (miniAppId && runAs !== botId) throw new Error('改小程序的任务只能你自己做：填了 miniAppId 就不要填 botId')
         if (flowId) checkFlow(store, botId, flowId)

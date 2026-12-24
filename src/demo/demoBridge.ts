@@ -31,6 +31,7 @@ import { DEMO_REVIEW_ROUTINE, demoDutyPlan, demoOkr } from './demoDuty'
 import { demoBackup } from './demoBackup'
 import { demoLibrary } from './demoLibrary'
 import { demoConnectors } from './demoConnectors'
+import { demoCollaborations } from './demoCollaborations'
 import { demoCustomization } from './demoCustomization'
 import { demoTraces } from './demoDebug'
 import { DEMO_MINI_APP_FILES } from './demoMiniApps'
@@ -166,7 +167,10 @@ export function createDemoBridge(): AppBridge {
     panels.set(offer.botId, { ...panel, duty, routines })
     emit({ kind: 'routines', botId: offer.botId, routines })
   }
+  const collaborations = demoCollaborations(panels, emit)
   const replyTo = (botId: string, text: string) => {
+    if (text.trim().toLowerCase() === strings().collaboration.demo.keyword)
+      return collaborations.offer(botId, transcripts.get(botId)?.at(-1)?.seq ?? 1) ?? AUTO_REPLY
     if (text.toLowerCase().includes(LEARN_WORD)) return learnFlow(botId)
     if (text.includes(SKILL_LINK)) return offerSkill(botId)
     if (text.includes(strings().bot.okr.draftStarter)) return offerDuty(botId, true)
@@ -208,6 +212,7 @@ export function createDemoBridge(): AppBridge {
   }
 
   return {
+    ...collaborations.bridge,
     isMac: false,
     getLanguage: async () => browserLanguage(),
     setLanguage: async (language) => saveBrowserLanguage(language),

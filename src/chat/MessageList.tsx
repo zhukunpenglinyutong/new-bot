@@ -1,7 +1,8 @@
 import { motion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { imageType } from '../../shared/attachment'
 import { plainText } from '../../shared/plainText'
+import { CollaborationCard } from '../CollaborationCard'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
 import { type MessageFocus, useNavigation } from '../NavigationContext'
@@ -11,7 +12,7 @@ import { AmendTaskButton } from '../task/AmendTaskButton'
 import { timeLabel } from '../timeLabel'
 import { amendmentStatus } from '../taskPhase'
 import { TaskRow } from '../task/TaskRow'
-import { useTasks } from '../TasksContext'
+import { useCollaborations, useTasks } from '../TasksContext'
 import { ENTER } from '../ui/motion'
 import { type MiniApp, miniAppIdsIn } from '../../shared/miniApp'
 import type { Message } from './chatMessages'
@@ -45,6 +46,10 @@ interface Props {
 // Keyed by bot: the thread fades in on switch; only messages added after mount slide up.
 export function MessageList({ messages, ...rest }: Props) {
   const initialCount = useRef(messages.length)
+  const { bots } = useMentions()
+  const collaborations = useCollaborations()
+  const sent = collaborations.filter((item) => item.from === rest.botId)
+  const receipts = Map.groupBy(sent, (item) => item.sourceSeq)
   return (
     <motion.div
       className="flex flex-col gap-1.5 pt-6"
@@ -54,13 +59,21 @@ export function MessageList({ messages, ...rest }: Props) {
       transition={{ duration: 0.15 }}
     >
       {messages.map((message, index) => (
-        <MessageItem
-          key={index}
-          message={message}
-          previous={messages[index - 1]}
-          animateIn={index >= initialCount.current}
-          {...rest}
-        />
+        <Fragment key={index}>
+          <MessageItem
+            message={message}
+            previous={messages[index - 1]}
+            animateIn={index >= initialCount.current}
+            {...rest}
+          />
+          {message.kind === 'user' &&
+            !rest.selection &&
+            receipts.get(message.seq)?.map((item) => (
+              <div key={item.id} className="my-1 w-[min(460px,92%)] self-start">
+                <CollaborationCard item={item} botId={rest.botId} bots={bots} />
+              </div>
+            ))}
+        </Fragment>
       ))}
     </motion.div>
   )

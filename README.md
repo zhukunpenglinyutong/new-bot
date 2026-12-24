@@ -127,6 +127,12 @@ Hands-on work (research, writing files, running commands) goes to a background t
 
 When a job goes right, tell the bot to do it this way from now on. With your OK it saves how it did it as a flow: a name, when to use it, the steps and what to watch for. Every flow it has learned goes into its system prompt, and tasks and routines can be told to follow one. The panel's Flows tab lists them, and a flow mentioned in a reply opens with a click.
 
+### Handing work to another bot
+
+Try “From now on, assign issue closing after each release to Release helper and update both flows.” Name the receiving bot. Its chat model uses that message, its duties and relevant existing flows to draft changes. Review the changes on your computer. Both flows are saved together after approval. If the flow is ambiguous or either version has changed, both stay as they were.
+
+For a one-time follow-up, try “After example/project v1.0.3 is published, have Release helper check issue #47.” Once you approve it, the desktop app checks the exact release tag in the public GitHub repository, usually every 15 minutes while running. It checks overdue items on restart. You can also choose a time or wait for a task to return a conclusion. Both bots show the record under Activity. In the original chat you can cancel a pending follow-up or review the result and confirm completion.
+
 ### Mini apps
 
 <picture>

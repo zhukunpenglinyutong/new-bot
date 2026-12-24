@@ -7,6 +7,15 @@ export const harness = {
   unknownTask: (id: string) => `没有 id 为 ${id} 的任务`,
   askNotWaiting: '这件事已经不等你决定了',
   botNotDismissed: '先在侧边栏让它离职，才能彻底删除',
+  collaboration: {
+    receipt: '请在电脑端的「近况」里查看交接记录。待确认的项目会在你确认后生效。',
+    invalid: '原消息已删除、已被新要求替代，或有一方已离职。请核对后重新发起。',
+    stale: '这项交接状态已变，请查看最新记录。',
+    interrupted: '上次起草流程时应用退出，双方流程均未修改。请重新发起。',
+    missing: '没有生成交接确认卡。请查看交接记录，核对接收方、流程名称或执行条件后重试。',
+    incomplete: '你标记了任务未完成。请核对已执行的部分后再安排。',
+    changed: '发起方的流程已变化。双方流程均未修改，请重新发起。',
+  },
   chat: {
     attachment: '（附件）',
     stopRequested: (title: string) => `已向「${title}」发出停止请求，聊天回复仍在排队。`,
@@ -64,6 +73,12 @@ export const harness = {
     length: '模型单次能写出的内容有上限，这次超了，被截断没写完。请让它分几次写，每次写一部分',
   },
   modelSilent: (seconds: number) => `模型 ${seconds} 秒没有回应，已停下。可以重试，或换个模型`,
+  followUps: {
+    sourceMissing: '原消息已删除或交接双方有 Bot 离职，这次跟进未执行。',
+    taskMissing: '找不到相关任务，请核对后重新安排。',
+    taskFailed: '前置任务没有完成，这次跟进未执行。',
+    releaseError: '暂时无法核对 GitHub 正式版，将自动重试。',
+  },
   tasks: {
     revisionChanged: '任务要求已更新，请核对最新要求再发送。',
     tooManyChanges: '这项任务已收到太多补充要求，请核对进度后再决定是否另开任务。',
@@ -170,6 +185,14 @@ export const harness = {
     archiveBroken: '压缩包坏了，或者不是 .zip 格式',
     archiveEncrypted: '压缩包设了密码，解不开：换成没加密的再试',
     archiveUnsupported: '压缩包用了不支持的格式或压缩方式：换成普通的 .zip 再试',
+  },
+  flowChange: {
+    unmatched: '无法确定要改哪个流程。请核对接收方的流程名称和分工。',
+    invalid: '流程变更草案不完整。请重新发起交接。',
+    unchanged: '草案和原流程相同，未做修改。请核对现有步骤。',
+    outdated: '接收方的流程已变化。请按最新流程重新发起交接。',
+    notSaved: '未能核实保存结果，已撤销这次流程变更。请重试。',
+    tooLong: (limit: number) => `流程加起来超过 ${limit} 字（它们每轮都写进系统提示词），先精简或删掉不用的`,
   },
   onboarding: {
     alreadyDone: '初始引导已经走完了',

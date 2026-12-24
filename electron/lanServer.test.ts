@@ -146,6 +146,8 @@ it('refuses a call another page posts with the device cookie', async () => {
 
 it('refuses the methods a device may not call', async () => {
   const cookie = await pair()
+  expect((await post('/api/call/collaborations', ['chief'], { cookie })).status).toBe(404)
+  expect((await post('/api/call/answerCollaboration', ['chief', 'c1', true, 'pending'], { cookie })).status).toBe(404)
   const reply = await post('/api/call/addMcpServers', ['{}'], { cookie })
   expect(reply.status).toBe(404)
   expect(JSON.parse(reply.body).message).toBe('这件事只能在电脑上做')
@@ -189,6 +191,7 @@ it('streams a device only the events meant for devices', async () => {
         }
       })
       server.broadcast({ kind: 'open-settings' })
+      server.broadcast({ kind: 'collaborations', botId: 'chief' })
       server.broadcast({ kind: 'pairing', request: null })
       server.broadcast({ kind: 'deleted', botId: 'chief', seqs: [2], count: 1, preview: { reply: '好', lastAt: 0 } })
       server.broadcast({ kind: 'entry', botId: 'chief', entry: { kind: 'bot', seq: 1, at: 0, text: '好' } })

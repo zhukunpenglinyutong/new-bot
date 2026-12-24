@@ -26,6 +26,9 @@ const bridge: AppBridge = {
   deleteMessages: (botId, seqs) => ipcRenderer.invoke('app:deleteMessages', botId, seqs),
   previews: () => ipcRenderer.invoke('app:previews'),
   panel: (botId) => ipcRenderer.invoke('app:panel', botId),
+  collaborations: (botId) => ipcRenderer.invoke('app:collaborations', botId),
+  answerCollaboration: (botId, id, isAccepted, expectedStatus) =>
+    ipcRenderer.invoke('app:answerCollaboration', botId, id, isAccepted, expectedStatus),
   getCustomPrompt: (botId) => ipcRenderer.invoke('app:getCustomPrompt', botId),
   setCustomPrompt: (botId, text) => ipcRenderer.invoke('app:setCustomPrompt', botId, text),
   setBotModel: (botId, target, choice) => ipcRenderer.invoke('app:setBotModel', botId, target, choice),

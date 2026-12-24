@@ -13,24 +13,20 @@ import { newId } from '../shared/newId'
 import { withTaskCard } from '../shared/taskCard'
 import { saveAttachments } from './attachments'
 import { createBotSettings } from './botSettings'
-import { chatTools } from './chatTools'
+import { chatTurnTools } from './chatTurnTools'
+import { collaborationNote, createCollaborations } from './collaborations'
 import { describeContext, GUESSED_TOKENS_PER_CHAR, withMeasure } from './context'
 import { describeError, NoKeyError } from './describeError'
 import { answerDutyOffer, setReview } from './duty'
-import { dutyRequest, dutyTools } from './dutyTools'
-import { historyTools } from './historyTools'
 import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
 import type { Mcp } from './mcp'
-import { mcpChatTools } from './mcpTools'
 import { miniAppFolder, miniAppOf } from './miniApps'
-import { modelTools } from './modelTools'
 import { systemSections, turnNote } from './prompt'
 import { createQuestionReviewer } from './reviewQuestions'
 import { type ModelChoices, type ModelObject, modelIdOf, runModel } from './runModel'
 import { sessionHeaders } from './sessionHeaders'
 import type { Skills } from './skills'
-import { skillChatTools } from './skillTools'
 import type { Store } from './store'
 import { applyTaskControl, type TaskControl } from './taskControl'
 import { createTaskRunner, taskView } from './tasks'
@@ -95,6 +91,7 @@ export function createHarness(options: HarnessOptions) {
   const replies = new Map<string, { runId: string; stop: AbortController; main: ModelObject; brain: BotBrain }>()
   const track = (id: string, d: number) => inFlight.set(id, (inFlight.get(id) ?? 0) + d)
   const tasks = createTaskRunner({ ...options, emit, deliver })
+  const collaborations = createCollaborations(store, emit, tasks.checkFollowUps)
   const questionReviews = createQuestionReviewer(store, emit)
   const { switchModel, ...settings } = createBotSettings({ ...options, emit, onChange: refreshContext })
   for (const { botId, runId, inputs } of store.queuedBatches()) {
@@ -187,16 +184,11 @@ export function createHarness(options: HarnessOptions) {
       options.isOkrOn(),
     )
     const pending = store.decisions(botId)
-    const messages: ModelMessage[] = [
-      ...toMessages(botId, entries, state, workspace),
-      { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated, pending) },
-    ]
     const isCurrent = () =>
       reply === replies.get(botId) &&
       !reply?.stop.signal.aborted &&
       !batches.get(botId)?.inputs.some((input) => input.kind === 'user' && !input.miniApp?.isSentByApp)
-    const requiredAsk = bot.duty.version ? undefined : dutyRequest(inputs)
-    const chat = chatTools({
+    const { tools, requiredAsk } = chatTurnTools({
       botId,
       store,
       emit,
@@ -206,19 +198,24 @@ export function createHarness(options: HarnessOptions) {
       control,
       isCurrent,
       delegated,
+      inputs,
+      main: reply?.main,
+      signal: reply?.stop.signal,
+      isOkrOn: options.isOkrOn(),
+      skills: options.skills,
+      mcpConfigured,
+      switchModel,
     })
-    const duty = dutyTools({ botId, store, emit, isOkrOn: options.isOkrOn(), isPlanningSelf: Boolean(requiredAsk) })
-    const history = historyTools(store, current, requiredAsk ? botId : undefined)
-    const tools = requiredAsk
-      ? { ...history, propose_duty: duty.propose_duty, ask_user: chat.ask_user }
-      : {
-          ...chat,
-          ...modelTools({ botId, store, emit, choices: options.models, switchModel }),
-          ...skillChatTools({ botId, store, skills: options.skills }),
-          ...duty,
-          ...mcpChatTools({ botId, store, configured: mcpConfigured }),
-          ...history,
-        }
+    const sources = inputs.filter((entry) => entry.kind === 'user')
+    const note = [
+      turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated, pending),
+      collaborationNote(store, botId),
+      requiredAsk && 'accepts' in requiredAsk && requiredAsk.reminder,
+      sources.length > 1 && '本轮用户消息的序号（按顺序）：' + sources.map((entry) => entry.seq).join('、'),
+    ]
+      .filter(Boolean)
+      .join('\n')
+    const messages: ModelMessage[] = [...toMessages(botId, entries, state, workspace), { role: 'user', content: note }]
     const parts = { model, windowTokens: options.windowTokensOf(model), sections, entries, messages, tools }
     const context = describeContext(
       { ...parts, ...recentWindow() },
@@ -267,6 +264,7 @@ export function createHarness(options: HarnessOptions) {
         stopSignal: stop.signal,
         onStreaming: streamingThrottle((text) => emit({ kind: 'streaming', botId, text })),
         onEntry: (entry) => {
+          if (entry.kind === 'tool' && ['request_flow_change', 'request_follow_up'].includes(entry.name)) return
           const result = read.length === 1 ? read[0] : undefined
           const visible = withTaskCard(withRoutineReport(botId, result, entry, store.task))
           if (visible) emit({ kind: 'entry', botId, entry: visible })
@@ -377,6 +375,8 @@ export function createHarness(options: HarnessOptions) {
       return deliver(botId, { kind: 'user', text, miniApp: miniAppRef(botId, miniAppId, true) })
     },
     startRoutine: tasks.startRoutine,
+    checkFollowUps: tasks.checkFollowUps,
+    answerCollaboration: collaborations.answerCollaboration,
     /** For debug mode: null for a bot the harness does not know (yet). */
     context: (botId: string): ContextView | null => (store.get().bots[botId] ? chatInput(botId).context : null),
     setDebug(isOn: boolean) {
@@ -388,10 +388,12 @@ export function createHarness(options: HarnessOptions) {
       if (!bot) throw new Error(strings().harness.unknownBot(botId))
       if (store.get().roster.includes(botId)) throw new Error(strings().harness.botNotDismissed)
       const folders = bot.miniApps.map((app) => workspace.resolve(miniAppFolder(app.id)))
+      const partners = collaborations.partners(botId)
       store.deleteBot(botId, () => {
         for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true })
         options.skills.removeBot(botId)
       })
+      for (const id of partners) emit({ kind: 'collaborations', botId: id })
       replies.get(botId)?.stop.abort()
       questionReviews.cancel(botId)
       batches.delete(botId)
@@ -431,6 +433,7 @@ export function createHarness(options: HarnessOptions) {
     deleteMessages(botId: string, seqs: number[]) {
       if (!store.get().roster.includes(botId)) throw new Error(strings().harness.unknownBot(botId))
       store.deleteMessages(botId, seqs)
+      collaborations.invalidate(botId, seqs)
       questionReviews.cancel(botId)
       emit({ kind: 'deleted', botId, seqs, count: store.decisionCount(botId), preview: store.preview(botId) })
     },

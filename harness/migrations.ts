@@ -101,6 +101,18 @@ const MIGRATIONS = [
    select 'legacyReplyThrough:' || transcript_id, cast(max(seq) as text)
    from chat_text where kind = 'user' group by transcript_id;`,
   'create table queued (id integer primary key, bot_id text not null, run_id text not null, data text not null) strict;',
+  `create table collaborations (
+     id text primary key, data text not null check(json_valid(data)),
+     sender text as (json_extract(data,'$.from')),
+     recipient text as (json_extract(data,'$.to')),
+     task_id text unique as (json_extract(data,'$.taskId')),
+     kind text as (json_extract(data,'$.kind')),
+     status text as (json_extract(data,'$.status')),
+     updated_at integer as (json_extract(data,'$.updatedAt'))
+   ) strict;
+   create index collaborations_from on collaborations(sender, updated_at desc);
+   create index collaborations_to on collaborations(recipient, updated_at desc);
+   create index collaborations_active on collaborations(kind, status);`,
 ]
 
 export function migrate(db: DatabaseSync) {

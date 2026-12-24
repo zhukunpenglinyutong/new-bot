@@ -1,9 +1,13 @@
+import { useState } from 'react'
+import type { Collaboration } from '../../shared/collaboration'
 import type { Bot } from '../../shared/bot'
 import { isUnfinished, type PanelData, type RoutineView, type TaskView } from '../../shared/bridge'
 import type { Flow } from '../../shared/flow'
 import { locale } from '../../shared/language'
 import { strings } from '../../shared/strings'
 import { calendarDay, TIMEZONE } from '../../shared/timezone'
+import { CollaborationCard } from '../CollaborationCard'
+import { useCollaborations } from '../TasksContext'
 import { ELAPSED_REFRESH_MS } from '../elapsedLabel'
 import { TaskHistoryRow } from '../task/TaskHistoryRow'
 import { TaskRow } from '../task/TaskRow'
@@ -22,18 +26,61 @@ interface FeedTabProps {
 }
 
 export function FeedTab({ botId, panel, bots, onToggleRoutine }: FeedTabProps) {
+  const collaborations = useCollaborations()
   const unfinished = panel.tasks.filter(isUnfinished)
   const ended = panel.tasks.filter((task) => !isUnfinished(task))
   return (
     <>
-      {unfinished.length + panel.routines.length + ended.length === 0 && (
+      {panel.tasks.length + panel.routines.length + collaborations.length === 0 && (
         <PanelEmpty>{strings().bot.panel.noActivity}</PanelEmpty>
       )}
       {unfinished.length > 0 && <RunningTasks botId={botId} tasks={unfinished} />}
+      {collaborations.length > 0 && <CollaborationHistory items={collaborations} botId={botId} bots={bots} />}
       {panel.routines.length > 0 && (
         <Routines botId={botId} routines={panel.routines} flows={panel.flows} onToggle={onToggleRoutine} />
       )}
       {ended.length > 0 && <RecentTasks botId={botId} tasks={ended} bots={bots} />}
+    </>
+  )
+}
+
+function CollaborationHistory({ items, botId, bots }: { items: Collaboration[]; botId: string; bots: Bot[] }) {
+  const words = strings().collaboration
+  const [isFull, setFull] = useState(false)
+  const priority = (item: Collaboration) => {
+    switch (item.status) {
+      case 'pending':
+      case 'review':
+        return 0
+      case 'running':
+      case 'waiting':
+        return 1
+      default:
+        return 2
+    }
+  }
+  const ordered = items.toSorted((left, right) => priority(left) - priority(right) || right.updatedAt - left.updatedAt)
+  const shown = ordered.filter((item, index) => index < 3 || priority(item) < 2)
+  return (
+    <>
+      <PanelSectionTitle>{words.history}</PanelSectionTitle>
+      <ul aria-label={words.history} className="space-y-2">
+        {(isFull ? ordered : shown).map((item) => (
+          <li key={item.id}>
+            <CollaborationCard item={item} botId={botId} bots={bots} inPanel />
+          </li>
+        ))}
+      </ul>
+      {shown.length < items.length && (
+        <button
+          type="button"
+          aria-expanded={isFull}
+          className="mt-1.5 rounded-sm px-1 text-sm text-soft"
+          onClick={() => setFull(!isFull)}
+        >
+          {isFull ? words.collapse : words.all(items.length)}
+        </button>
+      )}
     </>
   )
 }

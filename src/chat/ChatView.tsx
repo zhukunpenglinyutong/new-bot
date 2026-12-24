@@ -11,6 +11,7 @@ import { BotAvatar } from '../bot/BotAvatar'
 import type { Thread } from '../harnessState'
 import { ViewingMiniApp } from '../miniApp/ViewingMiniApp'
 import { type MessageFocus, useNavigation } from '../NavigationContext'
+import { useCollaborations } from '../TasksContext'
 import { progressOf } from '../progressOf'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import type { MenuEntry } from '../ui/ContextMenu'
@@ -94,7 +95,11 @@ export function ChatView({
   const words = strings().chat.view
   const draft = useDraft(drafts, bot.id)
   const editDraft = (change: DraftChange) => drafts.edit(bot.id, change)
-  const { openBot } = useNavigation()
+  const { openBot, openMessage } = useNavigation()
+  const collaborations = useCollaborations()
+  const pending = collaborations.filter(
+    (item) => item.from === bot.id && (item.status === 'pending' || item.status === 'review'),
+  )
   const [isDraggingFiles, setIsDraggingFiles] = useState(false)
   const [jumps, setJumps] = useState<Jump[]>([]) // the mention clicks that led to this chat, latest last
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -275,6 +280,16 @@ export function ChatView({
         </div>
       </div>
 
+      {!selection && pending.length > 0 && (
+        <button
+          type="button"
+          onClick={() => openMessage(bot.id, pending[0].sourceSeq)}
+          className="mx-auto mb-2 flex items-center gap-1 rounded-full bg-bubble px-3 py-1 text-xs text-accent"
+        >
+          <Icon name="arrowUp" size={13} />
+          {strings().collaboration.reminder(pending.length)}
+        </button>
+      )}
       {draft.examples && !selection && (
         <div className="mx-auto mb-3 flex w-[calc(100%-48px)] max-w-[952px] items-start gap-1">
           <Suggestions texts={draft.examples} onPick={(text) => editDraft(fillWith(text))} />

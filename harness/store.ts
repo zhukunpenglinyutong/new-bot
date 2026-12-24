@@ -10,6 +10,8 @@ import { strings } from '../shared/strings'
 import { SidebarState } from '../shared/sidebar'
 import { TaskProcess } from '../shared/taskProcess'
 import { checkVersion, migrate } from './migrations'
+import { parseRows } from './parseRows'
+import { createCollaborationStore } from './collaborationStore'
 import { chatHistory } from './chatHistory'
 import { createChatSearch } from './chatSearch'
 import { type BotBrain, type EntryInput, HarnessState, Task, type UsageCall, UsageRun } from './types'
@@ -160,6 +162,7 @@ export function createStore(file: string) {
   const deleteUsage = db.prepare('delete from usage where bot_id = ?')
   const deleteLegacyReplies = db.prepare("delete from kv where key = 'legacyReplyThrough:' || ?")
 
+  const collaborations = createCollaborationStore(db)
   const value = (key: string) => readValue.get(key)?.value
   let state: HarnessState = load()
   const emptySummary = { summary: '', summarizedUpTo: 0, summarizedDeletions: 0 }
@@ -271,6 +274,9 @@ export function createStore(file: string) {
 
   return {
     get: () => state,
+    transaction,
+    collaborations,
+    readBotFlows: (botId: string) => HarnessState.parse(JSON.parse(String(value('state')))).bots[botId].flows,
     update: (fn: (s: HarnessState) => HarnessState) => save(fn(state)),
     updateBot,
     deletedThrough,
@@ -420,6 +426,7 @@ export function createStore(file: string) {
     deleteBot(botId: string, removeFiles?: () => void) {
       if (!state.bots[botId]) throw new Error(strings().harness.unknownBot(botId))
       transaction(() => {
+        collaborations.removeBot(botId)
         deleteDeleted.run(botId, botId)
         deleteEntries.run(botId, botId)
         deleteQueued.run(botId)
@@ -463,17 +470,6 @@ const LIBRARY_CHANGE =
 const CHANGED_FILE =
   "coalesce(json_extract(data, '$.output.written'), json_extract(data, '$.output.edited'), json_extract(data, '$.path'))"
 const LibraryWrite = z.object({ file: z.string(), at: z.number() }) // a failed write has no file: it is skipped
-
-function parseRows<T>(schema: z.ZodType<T>, rows: Record<string, unknown>[]): T[] {
-  return rows.flatMap((row) => {
-    try {
-      const parsed = schema.safeParse(JSON.parse(String(row.data)))
-      return parsed.success ? [parsed.data] : []
-    } catch {
-      return [] // a hand-edited row that is not JSON is skipped, not fatal
-    }
-  })
-}
 
 /** Throws a readable reason unless `file` is a database this version can open. */
 export function checkDatabase(file: string) {
