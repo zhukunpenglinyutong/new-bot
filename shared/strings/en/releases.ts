@@ -2,6 +2,17 @@ import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
   versions: {
+    '1.0.3': {
+      title: 'Bot handoffs and follow-ups',
+      others: [
+        'When you type a decision in chat, the bot can close the corresponding question. Choose “Reopen options” to bring it back. When a bot revises the choices, the old question shows “Replaced with new options”',
+        'Delete a mini app directly from Library → Mini apps on desktop. Confirming deletes all its versions and data',
+        'After a restore or data import, follow-ups waiting for a trigger need your approval again to avoid running twice. Restarting the app or moving the data folder keeps your approvals',
+        'If moving the data folder, importing or exporting fails, the error appears below the relevant buttons',
+        'A slim scrollbar helps you find your place in long chats',
+        'Choose Website in Settings → Community & feedback to open the New Bot website in your browser',
+      ],
+    },
     '1.0.2': {
       title: 'More model APIs and file previews',
       others: [
@@ -127,6 +138,16 @@ export const releases: Strings['releases'] = {
     },
   },
   highlights: {
+    flowChange: {
+      title: 'Hand recurring work to another bot',
+      text: 'Name the bot in chat and describe the change. Try “Update Release helper’s flow to include resolved issues in every set of release notes.” Review the changes to existing flows on desktop. If both bots need to update their flows, your approval saves both changes together.',
+      alt: 'The Release helper approval card highlights a new step to list resolved issues in the release notes',
+    },
+    followUp: {
+      title: 'Schedule a one-time follow-up',
+      text: 'Pick a time, wait for a task to report back, or specify a stable release tag in a public GitHub repository. Once you approve, the desktop app checks while running and catches up on restart. Open Activity on the bot that requested the follow-up to cancel it while waiting or verify the result afterward.',
+      alt: 'A follow-up card asks for approval to check issues once demo/example publishes the stable release v1.0.3',
+    },
     modelSearch: {
       title: 'Search for a main model',
       text: 'Open Settings → Model services → Main model and search by model or provider across all connected accounts. Filter by account on the left. Use ↑ and ↓ to move through the results and press Enter to select.',

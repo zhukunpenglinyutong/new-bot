@@ -18,7 +18,7 @@ type Filter = (typeof FILTERS)[number]
 interface Props {
   panel: PanelData
   runs: Run[]
-  onDeleteMiniApp: (miniAppId: string) => Promise<void>
+  onDeleteMiniApp: (app: MiniApp) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onFill: (text: string) => void
   onOpen: (path: string) => void

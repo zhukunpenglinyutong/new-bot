@@ -279,8 +279,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     attachmentUrl={bridge.attachmentUrl}
                     onPickChatImage={bridge.pickChatImage}
                     onOpenFile={openLibraryFile}
-                    onSend={(text, files, quoteSeq) => {
-                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                    onSend={(text, files, quoteSeq, onFailure) => {
+                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null, onFailure)
                       if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
                       return isSent
                     }}
@@ -346,7 +346,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
-                      onDeleteMiniApp={(id) => deleteMiniApp(bridge, dispatchMiniAppRuns, bot.id, id)}
+                      onDeleteMiniApp={(app) => deleteMiniApp(bridge, dispatchMiniAppRuns, bot.id, app)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(id, isEnabled) => harness.setRoutineEnabled(bot.id, id, isEnabled)}
                       onOpenLibraryItem={openLibraryFile}

@@ -11,7 +11,7 @@ import {
 } from '../../shared/bridge'
 import type { DevicesView } from '../../shared/devices'
 import type { FlowSaved } from '../../shared/flow'
-import { latestVersion, type MiniApp } from '../../shared/miniApp'
+import { checkMiniAppDeletion, latestVersion, type MiniApp } from '../../shared/miniApp'
 import { miniAppPage } from '../../shared/miniAppPage'
 import { DEFAULT_LIMITS } from '../../shared/limits'
 import { newId } from '../../shared/newId'
@@ -280,7 +280,8 @@ export function createDemoBridge(): AppBridge {
         apps.map((app) => (app.id === miniAppId ? { ...app, versions: [...app.versions, restored] } : app)),
       )
     },
-    async deleteMiniApp(botId, miniAppId) {
+    async deleteMiniApp(botId, miniAppId, expected) {
+      checkMiniAppDeletion(miniAppOf(botId, miniAppId), expected)
       setMiniApps(botId, (apps) => apps.filter((app) => app.id !== miniAppId))
     },
     miniAppHtml: async (_botId, miniAppId, version) => pageOf(miniAppId, version),

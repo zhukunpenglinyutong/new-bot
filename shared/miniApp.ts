@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { PALETTE } from './bot'
 import { isUnfinished, type TaskView } from './bridge'
 import { MESSAGE_MAX_CHARS } from './limits'
+import { strings } from './strings'
 
 /** The icons a mini app's tile can carry: the bot picks one when it saves the app. Each is a name in src/ui/Icon. */
 export const MINI_APP_ICONS = [
@@ -41,6 +42,21 @@ export const MiniApp = z.object({
 export type MiniApp = z.infer<typeof MiniApp>
 
 export const latestVersion = (app: MiniApp): MiniAppVersion => app.versions.at(-1) ?? { version: 1, change: '', at: 0 }
+
+export const MiniAppRevision = MiniAppVersion.pick({ version: true }).extend({ dataAt: MiniApp.shape.dataAt })
+export type MiniAppRevision = z.infer<typeof MiniAppRevision>
+
+export const miniAppRevision = (app: MiniApp): MiniAppRevision => ({
+  version: latestVersion(app).version,
+  dataAt: app.dataAt,
+})
+
+export const matchesMiniAppRevision = (app: MiniApp, expected: MiniAppRevision) =>
+  latestVersion(app).version === expected.version && app.dataAt === expected.dataAt
+
+export function checkMiniAppDeletion(app: MiniApp, expected: MiniAppRevision | undefined) {
+  if (expected && !matchesMiniAppRevision(app, expected)) throw new Error(strings().miniApp.window.changed)
+}
 
 export const miniAppUpdatedAt = (app: MiniApp) => Math.max(app.dataAt ?? 0, latestVersion(app).at)
 

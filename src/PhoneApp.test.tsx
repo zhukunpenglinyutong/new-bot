@@ -124,7 +124,10 @@ it('removes a mini app from the phone dock after deletion even before the panel 
   await userEvent.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
   const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
   await userEvent.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
-  expect(deleteMiniApp).toHaveBeenCalledExactlyOnceWith('content', 'revenue')
+  expect(deleteMiniApp).toHaveBeenCalledExactlyOnceWith('content', 'revenue', {
+    version: 2,
+    dataAt: expect.any(Number),
+  })
   await waitFor(() => expect(docked).not.toBeInTheDocument())
 })
 
@@ -168,7 +171,7 @@ it('lets the user reopen automatically closed options on the phone without sendi
     entry: { kind: 'ask-ignored', seq: 4, at: Date.now(), ask: 3, isAutomatic: true },
   })
   expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
-  expect(screen.getByText('已自动收起')).toBeVisible()
+  await waitFor(() => expect(screen.getByText('已自动收起')).toBeVisible())
   await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
   await userEvent.click(screen.getByRole('button', { name: /恢复选项/ }))
   expect(restore).toHaveBeenCalledExactlyOnceWith('travel', 3, false)
@@ -192,7 +195,7 @@ it('shows the revised options on the phone and marks the old ones as replaced wi
       output: { question: '哪天预订？', answers: ['周五', '周六'], replaces: [3] },
     },
   })
-  expect(screen.getByText('已换成新选项')).toBeVisible()
+  await waitFor(() => expect(screen.getByText('已换成新选项')).toBeVisible())
   await userEvent.click(screen.getByRole('button', { name: '1 件等你决定' }))
   expect(screen.getByRole('button', { name: '周五' })).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
@@ -278,4 +281,16 @@ it('stops at a page that says so once the computer removed this device', () => {
   phone.setConnection('removed')
   expect(screen.getByRole('heading', { name: '这台设备已被移除' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'New Bot' })).not.toBeInTheDocument()
+})
+
+it('opens a phone chat even when the browser does not implement Map.groupBy', async () => {
+  const original = Object.getOwnPropertyDescriptor(Map, 'groupBy')
+  try {
+    Reflect.deleteProperty(Map, 'groupBy')
+    renderPhone()
+    await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+  } finally {
+    if (original) Object.defineProperty(Map, 'groupBy', original)
+  }
 })

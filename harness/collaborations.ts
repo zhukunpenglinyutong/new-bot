@@ -75,14 +75,21 @@ export function createCollaborations(store: Store, emit: Emit, checkFollowUps: (
   }
 
   function invalidate(botId: string, seqs: number[]) {
-    for (const item of records.list(botId)) {
-      if (item.from !== botId || !seqs.includes(item.sourceSeq)) continue
+    for (const record of records.list(botId)) {
+      if (record.from !== botId) continue
+      const deleted = seqs.includes(record.sourceSeq)
+      if (!deleted && !record.clarificationSeqs?.some((seq) => seqs.includes(seq))) continue
+      const item: Collaboration = deleted ? { ...record, isSourceDeleted: true } : record
       if (
         item.status === 'pending' ||
         item.status === 'waiting' ||
         (item.kind === 'flow-change' && item.status === 'running')
-      )
+      ) {
         fail(item, strings().harness.collaboration.invalid)
+      } else if (deleted) {
+        records.save(item)
+        notifyCollaboration(emit, item)
+      }
     }
   }
 

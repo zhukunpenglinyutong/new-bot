@@ -26,7 +26,7 @@ interface Props extends AbilitiesContextValue {
   onTab: (tab: PanelTab) => void
   onAbility: (ability: Ability) => void
   miniAppRuns: Run[] // of its mini apps that have been opened: how each is doing
-  onDeleteMiniApp: (miniAppId: string) => Promise<void>
+  onDeleteMiniApp: (app: MiniApp) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
   onOpenLibraryItem: (path: string) => void

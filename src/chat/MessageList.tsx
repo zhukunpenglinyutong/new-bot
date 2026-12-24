@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { Fragment, useRef, useState } from 'react'
 import { imageType } from '../../shared/attachment'
+import type { Collaboration } from '../../shared/collaboration'
 import { plainText } from '../../shared/plainText'
 import { CollaborationCard } from '../CollaborationCard'
 import { Icon } from '../ui/Icon'
@@ -12,7 +13,7 @@ import { AmendTaskButton } from '../task/AmendTaskButton'
 import { timeLabel } from '../timeLabel'
 import { amendmentStatus } from '../taskPhase'
 import { TaskRow } from '../task/TaskRow'
-import { useCollaborations, useTasks } from '../TasksContext'
+import { useTasks } from '../TasksContext'
 import { ENTER } from '../ui/motion'
 import { type MiniApp, miniAppIdsIn } from '../../shared/miniApp'
 import type { Message } from './chatMessages'
@@ -30,6 +31,7 @@ import { strings } from '../../shared/strings'
 
 interface Props {
   messages: Message[]
+  receipts: Map<number, Collaboration[]>
   botId: string
   focus?: MessageFocus
   onRead: () => void
@@ -44,12 +46,9 @@ interface Props {
 }
 
 // Keyed by bot: the thread fades in on switch; only messages added after mount slide up.
-export function MessageList({ messages, ...rest }: Props) {
+export function MessageList({ messages, receipts, ...rest }: Props) {
   const initialCount = useRef(messages.length)
   const { bots } = useMentions()
-  const collaborations = useCollaborations()
-  const sent = collaborations.filter((item) => item.from === rest.botId)
-  const receipts = Map.groupBy(sent, (item) => item.sourceSeq)
   return (
     <motion.div
       className="flex flex-col gap-1.5 pt-6"
@@ -79,7 +78,7 @@ export function MessageList({ messages, ...rest }: Props) {
   )
 }
 
-type ItemProps = Omit<Props, 'messages'> & { message: Message; previous?: Message; animateIn: boolean }
+type ItemProps = Omit<Props, 'messages' | 'receipts'> & { message: Message; previous?: Message; animateIn: boolean }
 
 function MessageItem(props: ItemProps) {
   const { message, focus, selection, onRead } = props

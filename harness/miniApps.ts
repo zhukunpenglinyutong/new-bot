@@ -4,12 +4,14 @@ import { z } from 'zod'
 import type { HarnessEvent } from '../shared/bridge'
 import { strings } from '../shared/strings'
 import {
+  checkMiniAppDeletion,
   latestVersion,
   MINI_APP_COLORS,
   MINI_APP_DATA_MAX_CHARS,
   MINI_APP_HTML_MAX_CHARS,
   MINI_APP_ICONS,
   type MiniApp,
+  type MiniAppRevision,
   miniAppMention,
 } from '../shared/miniApp'
 import { miniAppPage } from '../shared/miniAppPage'
@@ -123,7 +125,7 @@ export function saveMiniAppData(context: MiniAppContext, id: string, data: unkno
   if (text.length > MINI_APP_DATA_MAX_CHARS)
     throw new Error(strings().harness.miniApps.dataTooLarge(MINI_APP_DATA_MAX_CHARS))
   context.workspace.write(miniAppDataPath(id), text)
-  const dataAt = Date.now()
+  const dataAt = Math.max(Date.now(), (app.dataAt ?? 0) + 1)
   updateMiniApps(context, (apps) => apps.map((each) => (each.id === app.id ? { ...each, dataAt } : each)))
   return dataAt
 }
@@ -145,8 +147,8 @@ export function restoreMiniApp(context: MiniAppContext, id: string, version: num
 }
 
 /** Gone from the panel, its versions and data deleted from the library. */
-export function deleteMiniApp(context: MiniAppContext, id: string) {
-  miniAppOf(context.store, context.botId, id)
+export function deleteMiniApp(context: MiniAppContext, id: string, expected?: MiniAppRevision) {
+  checkMiniAppDeletion(miniAppOf(context.store, context.botId, id), expected)
   updateMiniApps(context, (apps) => apps.filter((each) => each.id !== id))
   fs.rmSync(context.workspace.resolve(miniAppFolder(id)), { recursive: true, force: true })
 }

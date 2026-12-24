@@ -103,7 +103,7 @@ export function createRemoteBridge(): { bridge: AppBridge; connection: Connectio
     askFromMiniApp: (botId, miniAppId, text) => call('askFromMiniApp', [botId, miniAppId, text]),
     saveMiniAppData: (botId, miniAppId, data) => call('saveMiniAppData', [botId, miniAppId, data]),
     restoreMiniApp: (botId, miniAppId, version) => call('restoreMiniApp', [botId, miniAppId, version]),
-    deleteMiniApp: (botId, miniAppId) => call('deleteMiniApp', [botId, miniAppId]),
+    deleteMiniApp: (botId, miniAppId, expected) => call('deleteMiniApp', [botId, miniAppId, expected]),
     miniAppHtml: (botId, miniAppId, version) => call('miniAppHtml', [botId, miniAppId, version]),
     history: (botId) => call('history', [botId]),
     taskConclusion: (botId, resultSeq) => call('taskConclusion', [botId, resultSeq]),

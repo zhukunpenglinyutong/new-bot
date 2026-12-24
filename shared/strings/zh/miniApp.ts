@@ -43,6 +43,7 @@ export const miniApp = {
     dismiss: '知道了',
     deleteTitle: (name: string) => `删除「${name}」？`,
     deleteBody: '它的所有版本和数据都会删掉，不能恢复。',
+    changed: '小程序或数据已更新，请重新确认删除。',
     delete: '删除',
     more: '更多',
     minimize: '收起到浮窗',

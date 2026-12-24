@@ -7,6 +7,7 @@ export const collaboration = {
   all: (count: number) => `查看全部 ${count} 项交接`,
   collapse: '收起历史记录',
   pending: '待确认',
+  restored: '这条跟进来自导入的数据。请先核对是否已经执行或取消，避免重复执行。',
   applied: '流程已更新',
   declined: '已拒绝',
   failed: '未完成',

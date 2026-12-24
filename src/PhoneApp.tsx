@@ -151,8 +151,8 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       sendKey={PREFERENCES.sendKey}
                       attachmentUrl={bridge.attachmentUrl}
                       onOpenFile={(path) => harness.openLibraryItem(bot.id, path)}
-                      onSend={(text, files, quoteSeq) =>
-                        harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                      onSend={(text, files, quoteSeq, onFailure) =>
+                        harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null, onFailure)
                       }
                       onStopReply={() => harness.stopReply(bot.id)}
                       onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
@@ -200,7 +200,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={runs.runs.filter((run) => run.botId === bot.id)}
-                      onDeleteMiniApp={(id) => deleteMiniApp(bridge, dispatchRuns, bot.id, id)}
+                      onDeleteMiniApp={(app) => deleteMiniApp(bridge, dispatchRuns, bot.id, app)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(routineId, isEnabled) =>
                         harness.setRoutineEnabled(bot.id, routineId, isEnabled)

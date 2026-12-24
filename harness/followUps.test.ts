@@ -366,3 +366,50 @@ it('passes only the approved request to the task without including the user mess
   const [brief] = store.range(task.id, 1, 1)
   expect(JSON.stringify(brief)).not.toMatch(/chief#1|发布后让发版专员清理 worktree/)
 })
+
+it.each(['review', 'failed'] as const)(
+  'keeps a prerequisite in %s blocked after deletion of its sender',
+  async (status) => {
+    const roster = [
+      { id: 'chief', name: 'CEO' },
+      { id: 'publisher', name: '发版专员' },
+    ]
+    store.syncRoster([...roster, { id: 'author', name: '作者' }])
+    store.append('author', { kind: 'user', text: '请发版专员准备公告' })
+    store.append('publisher', { kind: 'user', text: '前置任务完成后请主 Bot 检查公告' })
+    const first = save(due)
+    store.collaborations.save({ ...first, from: 'author', request: '准备公告' })
+    const runner = setup(1, completingModel())
+    await runner.checkFollowUps()
+    await vi.waitFor(() => expect(store.collaborations.get(first.id)?.status).toBe('review'))
+    const [task] = store.tasksOf('publisher', 1)
+    const second = save({ kind: 'task', taskId: task.id }, 'waiting', 'c2')
+    store.collaborations.save({ ...second, from: 'publisher', to: 'chief', request: '检查公告' })
+    await runner.checkFollowUps()
+    expect(store.collaborations.get(second.id)?.status).toBe('waiting')
+    if (status === 'failed') store.collaborations.save({ ...first, from: 'author', taskId: task.id, status })
+    store.syncRoster(roster)
+    store.deleteBot('author')
+    store.close()
+    store = createStore(path.join(dir, 'app.db'))
+    await setup().checkFollowUps()
+    expect(store.collaborations.get(second.id)).toMatchObject({ status: 'failed', problem: expect.any(String) })
+    expect(store.tasksOf('chief', 1)).toHaveLength(0)
+    expect(store.task(task.id)?.status).toBe('done')
+  },
+)
+
+it('still accepts a verified prerequisite after deleting its sender', async () => {
+  const first = save(due)
+  const runner = setup(1, completingModel())
+  await runner.checkFollowUps()
+  await vi.waitFor(() => expect(store.collaborations.get(first.id)?.status).toBe('review'))
+  const [task] = store.tasksOf('publisher', 1)
+  store.collaborations.save({ ...first, status: 'done', taskId: task.id })
+  store.append('publisher', { kind: 'user', text: '等清理结束后核对' })
+  store.deleteBot('chief')
+  const second = save({ kind: 'task', taskId: task.id }, 'waiting', 'c2')
+  store.collaborations.save({ ...second, from: 'publisher' })
+  await runner.checkFollowUps()
+  await vi.waitFor(() => expect(store.collaborations.get(second.id)?.status).toBe('review'))
+})

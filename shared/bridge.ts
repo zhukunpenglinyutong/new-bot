@@ -10,7 +10,7 @@ import type { Duty } from './duty'
 import type { Flow } from './flow'
 import type { Limits } from './limits'
 import type { Language } from './language'
-import type { MiniApp } from './miniApp'
+import type { MiniApp, MiniAppRevision } from './miniApp'
 import type {
   AccountInput,
   AccountSaveResult,
@@ -49,7 +49,7 @@ export interface AppBridge {
   askFromMiniApp: (botId: string, miniAppId: string, text: string) => Promise<void> // newbot.ask: sent to its bot as the user
   saveMiniAppData: (botId: string, miniAppId: string, data: unknown) => Promise<void> // newbot.save
   restoreMiniApp: (botId: string, miniAppId: string, version: number) => Promise<void> // a new version with that one's page
-  deleteMiniApp: (botId: string, miniAppId: string) => Promise<void> // its versions and data too
+  deleteMiniApp: (botId: string, miniAppId: string, expected: MiniAppRevision) => Promise<void>
   miniAppHtml: (botId: string, miniAppId: string, version: number) => Promise<string> // one file that runs offline, to export
   history: (botId: string) => Promise<Entry[]>
   reviewRoutineReports?: (botId: string, replySeqs: number[]) => Promise<void>

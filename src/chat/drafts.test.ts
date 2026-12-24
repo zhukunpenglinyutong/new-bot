@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createDrafts, fillWith } from './drafts'
+import { createDrafts, dropQuotes, fillWith, recoverReply, switchDraft } from './drafts'
 
 it("keeps each bot's draft apart and tells subscribers when one changes", () => {
   const drafts = createDrafts()
@@ -27,4 +27,13 @@ it('starts the box over each time a text is filled in from outside it', () => {
   drafts.edit('chief', fillWith('第一句'))
   drafts.edit('chief', fillWith('第二句'))
   expect(drafts.of('chief')).toMatchObject({ text: '第二句', fills: 2 })
+})
+
+it('drops an empty alternate draft when its only quote is deleted', () => {
+  const drafts = createDrafts()
+  drafts.edit('chief', () => ({ quote: { seq: 1, text: '原话' } }))
+  drafts.edit('chief', recoverReply({ text: '未发送', files: [], quote: { seq: 2, text: '问题' } }))
+  drafts.edit('chief', switchDraft)
+  drafts.edit('chief', dropQuotes([1]))
+  expect(drafts.of('chief')).toMatchObject({ text: '未发送', saved: [], quote: { seq: 2 } })
 })

@@ -10,6 +10,8 @@ export const collaboration: Strings['collaboration'] = {
   all: (count) => `View all ${plural(count, 'handoff')}`,
   collapse: 'Show less',
   pending: 'Needs approval',
+  restored:
+    'This follow-up came from imported data. Check whether it already ran or was cancelled before approving it again.',
   applied: 'Flow updated',
   declined: 'Declined',
   failed: 'Incomplete',

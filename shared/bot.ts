@@ -65,6 +65,20 @@ export const Bot = z.object({
 })
 export type Bot = z.infer<typeof Bot>
 
+export function* botMentions<NamedBot extends Pick<Bot, 'name'>>(text: string, bots: NamedBot[]) {
+  if (!text.includes('@')) return
+  const longestFirst = bots.toSorted((left, right) => right.name.length - left.name.length)
+  let end = 0
+  for (const match of text.matchAll(/(?:^|\s)@/gu)) {
+    const start = match.index + match[0].length - 1
+    if (start < end) continue
+    const bot = longestFirst.find(({ name }) => name && text.startsWith(name, start + 1))
+    if (!bot) continue
+    end = start + 1 + bot.name.length
+    yield { bot, start, end }
+  }
+}
+
 /** Where the harness puts a bot in the sidebar: the section already called `name`, or else a new one with `id`. */
 const SectionByName = z.object({ id: z.string(), name: z.string() })
 export type SectionByName = z.infer<typeof SectionByName>

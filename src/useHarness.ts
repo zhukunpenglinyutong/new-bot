@@ -10,7 +10,7 @@ import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
 import type { Tasks } from './TasksContext'
 import { ipcErrorMessage } from './ipcErrorMessage'
-import type { Drafts } from './chat/drafts'
+import { type Drafts, dropQuotes } from './chat/drafts'
 import { createStreamedReplies } from './chat/streamedReplies'
 import { earlierInSession } from './task/earlierInSession'
 import { strings } from '../shared/strings'
@@ -81,8 +81,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
       case 'deleted': {
         const deleted = historyReads.current.get(event.botId)
         if (deleted) for (const seq of event.seqs) deleted.add(seq)
-        const quote = options.drafts.of(event.botId).quote
-        if (quote && event.seqs.includes(quote.seq)) options.drafts.edit(event.botId, () => ({ quote: null }))
+        options.drafts.edit(event.botId, dropQuotes(event.seqs))
         for (const pending of pendingQuotes.current) {
           if (pending.botId === event.botId && event.seqs.includes(pending.seq)) pendingQuotes.current.delete(pending)
         }
@@ -321,7 +320,14 @@ export function useHarness(bridge: AppBridge, options: Options) {
       return call
     },
     /** False when the message is refused before anything is sent; the thread shows why. */
-    send(botId: string, text: string, files: File[], quoteSeq: number | null, miniAppId: string | null): boolean {
+    send(
+      botId: string,
+      text: string,
+      files: File[],
+      quoteSeq: number | null,
+      miniAppId: string | null,
+      onFailure?: () => void,
+    ): boolean {
       const refusal = refusalOf(text, files, limits, quoteSeq, threads[botId]?.entries ?? [])
       if (refusal) {
         dispatch({ kind: 'error', botId, message: refusal })
@@ -335,6 +341,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
         if (isDuty) dispatch({ kind: 'duty-request-finished', botId })
       }
       const fail = (error: unknown) => {
+        onFailure?.()
         dispatch({ kind: 'send-failed', botId, quoteSeq, message: ipcErrorMessage(error) })
         finish()
       }

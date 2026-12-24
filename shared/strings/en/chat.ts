@@ -61,6 +61,7 @@ export const chat: Strings['chat'] = {
     dropToAttach: 'Drop to attach',
     suggestions: 'Try these',
     hideExamples: 'Hide examples',
+    switchDraft: 'Switch drafts',
     tasksRunning: (count) => `${plural(count, 'background task')} running`,
     tasks: 'Background tasks',
     backTo: (name) => `Back to ${name}`,

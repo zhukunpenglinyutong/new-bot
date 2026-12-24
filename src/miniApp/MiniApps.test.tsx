@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { strings } from '../../shared/strings'
 import { createDemoBridge } from '../demo/demoBridge'
@@ -78,9 +78,35 @@ it('deletes only the chosen mini app after confirmation without opening it', asy
   expect(screen.queryByRole('region', { name })).toBeNull()
   expect(remove).not.toHaveBeenCalled()
   await user.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
-  expect(remove).toHaveBeenCalledExactlyOnceWith('content', 'daily')
+  expect(remove).toHaveBeenCalledExactlyOnceWith('content', 'daily', { version: 1, dataAt: expect.any(Number) })
   expect(panel.queryByText(name)).toBeNull()
   expect(panel.getByText(demoApps.revenue.name)).toBeVisible()
+})
+
+it('closes a deletion confirmation when a new version arrives in the list', async () => {
+  const { user, bridge, panel } = await openMiniApps()
+  const remove = vi.spyOn(bridge, 'deleteMiniApp')
+  const { demoApps, miniApp } = strings()
+  const name = demoApps.revenue.name
+  await user.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  await act(() => bridge.restoreMiniApp('content', 'revenue', 1))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(remove).not.toHaveBeenCalled()
+  expect(panel.getByRole('button', { name: /收入汇总\s*v3/ })).toBeVisible()
+})
+
+it('closes a deletion confirmation in the window when the data changes', async () => {
+  const { user, bridge } = await openRevenueFromChat()
+  const remove = vi.spyOn(bridge, 'deleteMiniApp')
+  const { demoApps, miniApp } = strings()
+  const app = within(screen.getByRole('region', { name: demoApps.revenue.name }))
+  await user.click(app.getByRole('button', { name: miniApp.window.more }))
+  await user.click(app.getByRole('button', { name: miniApp.sheet.delete }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(demoApps.revenue.name) })
+  await act(() => bridge.saveMiniAppData('content', 'revenue', { total: 1 }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(remove).not.toHaveBeenCalled()
 })
 
 it('shows the deletion error and keeps the mini app open if deletion fails', async () => {

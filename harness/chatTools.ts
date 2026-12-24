@@ -133,6 +133,7 @@ export function chatTools({
         return {
           question,
           answers,
+          ...(intent?.clarifies && { clarifies: intent.clarifies }),
           ...(replaces?.length ? { replaces } : {}),
           note: '问题已经放到用户面前（聊天顶上的灵动岛里）。这一轮到此为止：不要再写问句，也不要在回复里把选项再列一遍，等用户回。',
         }
@@ -328,7 +329,7 @@ export function chatTools({
       }),
       execute: async ({ title, brief, botId: runAs = botId, flowId, miniAppId, model }) => {
         if (!store.get().roster.includes(runAs)) throw new Error(`没有 id 为 ${runAs} 的 Bot`)
-        if (intent?.blocksTask(runAs)) throw new Error(intent.reminder)
+        if (intent?.blocksTask(runAs, brief)) throw new Error(intent.reminder)
         if (flowId && runAs !== botId) throw new Error('按流程做的任务只能你自己做：填了 flowId 就不要填 botId')
         if (miniAppId && runAs !== botId) throw new Error('改小程序的任务只能你自己做：填了 miniAppId 就不要填 botId')
         if (flowId) checkFlow(store, botId, flowId)

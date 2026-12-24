@@ -44,6 +44,7 @@ export const miniApp: Strings['miniApp'] = {
     dismiss: 'Dismiss',
     deleteTitle: (name) => `Delete “${name}”?`,
     deleteBody: 'All its versions and data will be deleted. This cannot be undone.',
+    changed: 'The mini app or its data changed. Please confirm deletion again.',
     delete: 'Delete',
     more: 'More',
     minimize: 'Minimize to the dock',

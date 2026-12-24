@@ -44,6 +44,33 @@ it('can decline a change and cancel an approved follow-up before the trigger', a
   expect(await screen.findByText('已取消')).toBeInTheDocument()
 })
 
+it('asks the sender to check for earlier execution before resuming an imported follow-up', async () => {
+  const answerCollaboration = vi.fn(async () => {})
+  const { user } = renderDemoApp({
+    ...createDemoBridge(),
+    answerCollaboration,
+    collaborations: async () => [
+      {
+        id: 'restored',
+        kind: 'follow-up',
+        from: 'chief',
+        to: 'release',
+        sourceSeq: 2,
+        condition: { kind: 'time', at: 1 },
+        request: '核对工单',
+        title: '检查发版情况',
+        createdAt: 1,
+        updatedAt: 2,
+        status: 'pending',
+        isRestored: true,
+      },
+    ],
+  })
+  expect(await screen.findByText(/先核对是否已经执行或取消/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: '不跟进' }))
+  expect(answerCollaboration).toHaveBeenCalledExactlyOnceWith('chief', 'restored', false, 'pending')
+})
+
 it('shows a save failure in place without claiming that the flow changed', async () => {
   const bridge = createDemoBridge()
   const { user } = renderDemoApp({ ...bridge, answerCollaboration: vi.fn().mockRejectedValue(new Error('已过期')) })
@@ -53,9 +80,10 @@ it('shows a save failure in place without claiming that the flow changed', async
   expect(screen.queryByText('流程已更新')).not.toBeInTheDocument()
 })
 
-it('links an older follow-up for verification and only confirms the reviewed result', async () => {
+it.each(['present', 'deleted'])('opens a follow-up for review when the source message is %s', async (source) => {
   const answerCollaboration = vi.fn(async () => {})
   const bridge = createDemoBridge()
+  if (source === 'deleted') await bridge.deleteMessages('chief', [2])
   const { user } = renderDemoApp({
     ...bridge,
     answerCollaboration,
@@ -66,6 +94,7 @@ it('links an older follow-up for verification and only confirms the reviewed res
         from: 'chief',
         to: 'release',
         sourceSeq: 2,
+        isSourceDeleted: source === 'deleted' ? true : undefined,
         condition: { kind: 'task', taskId: 'check' },
         request: '整理本周报告',
         title: '跟进本周报告',
@@ -77,6 +106,11 @@ it('links an older follow-up for verification and only confirms the reviewed res
     ],
   })
   await user.click(await screen.findByRole('button', { name: '1 项交接等你确认' }))
+  if (source === 'deleted') {
+    const history = within(await screen.findByRole('list', { name: '交接记录' }))
+    await user.click(history.getByRole('button', { name: /跟进本周报告/ }))
+    expect(history.queryByRole('button', { name: '回到原消息' })).not.toBeInTheDocument()
+  }
   expect(screen.getByText('任务 check 交回结论后执行一次，实际结果仍需核实。')).toBeInTheDocument()
   expect(screen.getByText('报告缺少周五的数据')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '标记未完成' }))

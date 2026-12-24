@@ -1,13 +1,17 @@
 // @vitest-environment node
 import fs from 'node:fs'
 import http from 'node:http'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createDevices, type Devices } from './devices'
 import { createLanServer, type LanServer } from './lanServer'
 import { createPairing, type Pairing } from './pairing'
+
+vi.mock(import('./lanAddresses'), async (original) => ({
+  ...(await original()),
+  lanAddresses: () => ['127.0.0.1'],
+}))
 
 interface Reply {
   status: number
@@ -26,11 +30,10 @@ const handlers = {
 const onOnlineChange = vi.fn()
 
 beforeEach(async () => {
-  port = await freePort()
   devices = createDevices(fs.mkdtempSync(path.join(os.tmpdir(), 'lan-')))
   pairing = createPairing({ admit: (ask) => devices.add(ask, Date.now()), onChange: () => {} })
   server = createLanServer({
-    port,
+    port: 0,
     devices,
     pairing,
     handlers,
@@ -42,8 +45,15 @@ beforeEach(async () => {
     onOnlineChange,
   })
   expect(await server.listen()).toBeNull()
+  port = listeningPort()
 })
 afterEach(() => server.close())
+
+function listeningPort() {
+  const address = server.address()
+  if (!address) throw new Error('The LAN server is not listening')
+  return Number(new URL(address).port)
+}
 
 const own = () => `127.0.0.1:${port}`
 
@@ -86,6 +96,7 @@ it('stays closed when access is turned off before the listener is ready', async 
   const opening = server.listen()
   server.close()
   expect(await opening).toBeNull()
+  expect(server.address()).toBeNull()
   await expect(request('GET', '/')).rejects.toMatchObject({ code: 'ECONNREFUSED' })
 })
 
@@ -95,12 +106,14 @@ it('serves only the latest listener when access is turned on again immediately',
   server.close()
   const reopened = server.listen()
   expect(await Promise.all([opening, reopened])).toEqual([null, null])
+  port = listeningPort()
   expect((await request('GET', '/')).status).toBe(200)
 })
 
 it('shares a pending start between concurrent requests to turn access on', async () => {
   server.close()
   expect(await Promise.all([server.listen(), server.listen()])).toEqual([null, null])
+  port = listeningPort()
   expect((await request('GET', '/')).status).toBe(200)
 })
 
@@ -249,15 +262,6 @@ it('reports a busy port and retries when it becomes available', async () => {
     second.close()
   }
 })
-
-function freePort() {
-  return new Promise<number>((resolve) => {
-    const probe = net.createServer().listen(0, () => {
-      const address = probe.address()
-      probe.close(() => resolve(typeof address === 'object' && address ? address.port : 0))
-    })
-  })
-}
 
 it('keeps previously paired browsers connected across the rename', async () => {
   const token = devices.add({ name: 'iPhone', kind: 'phone' }, Date.now())

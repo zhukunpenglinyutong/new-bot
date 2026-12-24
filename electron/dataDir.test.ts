@@ -2,7 +2,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { createFollowUps } from '../harness/followUps'
 import { createStore, type Store } from '../harness/store'
 import { DATA_LOCK_FILE, lockDataDir } from './homeLock'
 import {
@@ -453,4 +455,88 @@ it('uses the published path even if deleting the old database succeeds but remov
   } finally {
     vi.restoreAllMocks()
   }
+})
+
+function waitingFollowUp() {
+  store.syncRoster([{ id: 'chief', name: '总管' }])
+  const source = store.append('chief', { kind: 'user', text: '到点核对一次' })
+  return {
+    id: 'c1',
+    kind: 'follow-up',
+    status: 'waiting',
+    title: '核对',
+    request: '到点核对一次',
+    condition: { kind: 'time', at: 1 },
+    sourceSeq: source.seq,
+    from: 'chief',
+    to: 'chief',
+    createdAt: 1,
+    updatedAt: 1,
+  } as const
+}
+
+it('does not dispatch an already executed follow-up again after restoring an earlier backup', async () => {
+  const item = waitingFollowUp()
+  store.collaborations.save(item)
+  const backup = exportData(store, dataDir, home, appDir)
+  const dispatch = vi.fn()
+  await createFollowUps(store, vi.fn(), dispatch).checkFollowUps()
+  expect(dispatch).toHaveBeenCalledTimes(1)
+  store.collaborations.save({ ...item, status: 'done', taskId: 't1', result: '已核对' })
+  importData(store, dataDir, backup)
+  store = createStore(path.join(dataDir, DATABASE_FILE))
+  await createFollowUps(store, vi.fn(), dispatch).checkFollowUps()
+  expect(store.collaborations.get(item.id)).toMatchObject({ status: 'pending', isRestored: true })
+  store.close()
+  expect(dispatch).toHaveBeenCalledTimes(1)
+})
+
+it('requires fresh approval only for waiting follow-ups in the imported copy', () => {
+  const item = waitingFollowUp()
+  const waiting = {
+    ...item,
+    condition: { kind: 'github-release', repository: 'example/project', tag: 'v1' },
+    nextCheckAt: 20,
+    problem: 'offline',
+  } as const
+  const reviewed = { ...item, id: 'c2', status: 'done', taskId: 't1', result: '已核对' } as const
+  store.collaborations.save(waiting)
+  store.collaborations.save(reviewed)
+  const backup = exportData(store, dataDir, home, appDir)
+  importData(store, dataDir, backup, new Date(10))
+  const imported = createStore(path.join(dataDir, DATABASE_FILE))
+  expect(imported.collaborations.get(item.id)).toEqual({
+    ...item,
+    condition: waiting.condition,
+    status: 'pending',
+    isRestored: true,
+    updatedAt: 10,
+  })
+  expect(imported.collaborations.get(reviewed.id)).toEqual(reviewed)
+  imported.close()
+  const original = createStore(path.join(backup, DATABASE_FILE))
+  expect(original.collaborations.get(item.id)).toEqual(waiting)
+  original.close()
+})
+
+it('keeps approved follow-ups waiting when moving the data directory', () => {
+  const item = waitingFollowUp()
+  store.collaborations.save(item)
+  const target = moveTarget(home, dataDir, appDir)
+  moveData(store, home, dataDir, target)
+  const moved = createStore(path.join(target, DATABASE_FILE))
+  expect(moved.collaborations.get(item.id)).toEqual(item)
+  moved.close()
+})
+
+it('imports a backup from before collaboration records existed', () => {
+  const backup = exportData(store, dataDir, home, appDir)
+  const previous = new DatabaseSync(path.join(backup, DATABASE_FILE))
+  previous.exec('drop table collaborations; pragma user_version = 15')
+  previous.close()
+  importData(store, dataDir, backup)
+  const imported = createStore(path.join(dataDir, DATABASE_FILE))
+  expect(imported.history('chief')).toMatchObject([{ text: '你好' }])
+  expect(imported.collaborations.list()).toEqual([])
+  imported.close()
 })

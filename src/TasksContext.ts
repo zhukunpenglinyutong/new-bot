@@ -28,3 +28,15 @@ export function useTasks(): Tasks {
 export function useCollaborations() {
   return useContext(TasksContext)?.collaborations ?? []
 }
+
+export function useChatCollaborations(botId: string) {
+  const sent = useCollaborations().filter((item) => item.from === botId)
+  const receipts = new Map<number, Collaboration[]>()
+  for (const item of sent) {
+    const group = receipts.get(item.sourceSeq)
+    if (group) group.push(item)
+    else receipts.set(item.sourceSeq, [item])
+  }
+  const pending = sent.filter((item) => item.status === 'pending' || item.status === 'review')
+  return { receipts, pending }
+}

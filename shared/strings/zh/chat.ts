@@ -57,6 +57,7 @@ export const chat = {
     dropToAttach: '松开即可添加为附件',
     suggestions: '试试这些',
     hideExamples: '收起示例',
+    switchDraft: '切换草稿',
     tasksRunning: (count: number) => `${count} 个后台任务进行中`,
     tasks: '后台任务',
     backTo: (name: string) => `返回 ${name}`,

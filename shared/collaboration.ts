@@ -13,11 +13,16 @@ export const FollowUpCondition = z.discriminatedUnion('kind', [
 ])
 export type FollowUpCondition = z.infer<typeof FollowUpCondition>
 
-const base = z.object({
+export const CollaborationSource = z.object({
+  sourceSeq: z.number().int().positive(),
+  clarificationSeqs: z.array(z.number().int().positive()).optional(),
+})
+
+const base = CollaborationSource.extend({
+  isSourceDeleted: z.literal(true).optional(),
   id: z.string().min(1).max(100),
   from: BotId,
   to: BotId,
-  sourceSeq: z.number().int().positive(),
   createdAt: z.number(),
   updatedAt: z.number(),
   problem: z.string().optional(),
@@ -39,6 +44,7 @@ const FollowUp = base.extend({
   status: z.enum(['pending', 'declined', 'waiting', 'running', 'review', 'done', 'cancelled', 'failed']),
   title: z.string().trim().min(1).max(40),
   condition: FollowUpCondition,
+  isRestored: z.literal(true).optional(),
   taskId: z.string().optional(),
   nextCheckAt: z.number().optional(),
   result: z.string().optional(),

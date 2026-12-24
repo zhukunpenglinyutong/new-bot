@@ -1,7 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import type { TaskView } from '../../shared/bridge'
-import { isBeingChanged, latestVersion, type MiniApp, miniAppUpdatedAt } from '../../shared/miniApp'
+import {
+  isBeingChanged,
+  latestVersion,
+  matchesMiniAppRevision,
+  type MiniApp,
+  type MiniAppRevision,
+  miniAppRevision,
+  miniAppUpdatedAt,
+} from '../../shared/miniApp'
 import { dateLabel } from '../timeLabel'
 import { PanelAddRow } from '../bot/PanelCard'
 import { ipcErrorMessage } from '../ipcErrorMessage'
@@ -23,7 +31,7 @@ interface Props {
   miniApps: MiniApp[]
   runs: Run[] // of this bot's mini apps that have been opened
   tasks: TaskView[] // its recent tasks: an unfinished one with a mini app is changing it
-  onDelete: (miniAppId: string) => Promise<void>
+  onDelete: (app: MiniApp) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
 }
@@ -32,7 +40,9 @@ export function MiniAppsTab({ miniApps, runs, tasks, onDelete, thumbUrl, onFill 
   const words = strings().miniApp.tab
   const windowWords = strings().miniApp.window
   const { openMiniApp } = useNavigation()
-  const [confirming, setConfirming] = useState<MiniApp | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; revision: MiniAppRevision } | null>(null)
+  const confirming =
+    deleting && miniApps.find((app) => app.id === deleting.id && matchesMiniAppRevision(app, deleting.revision))
   const [failure, flash] = useFlash<string>()
   const now = useNow(STATUS_REFRESH_MS)
   return (
@@ -76,7 +86,7 @@ export function MiniAppsTab({ miniApps, runs, tasks, onDelete, thumbUrl, onFill 
                   label={words.deleteApp(app.name)}
                   variant="raised"
                   className="absolute top-1.5 right-1.5 z-1"
-                  onClick={() => setConfirming(app)}
+                  onClick={() => setDeleting({ id: app.id, revision: miniAppRevision(app) })}
                 />
               </li>
             )
@@ -91,9 +101,9 @@ export function MiniAppsTab({ miniApps, runs, tasks, onDelete, thumbUrl, onFill 
             body={windowWords.deleteBody}
             confirmLabel={windowWords.delete}
             onConfirm={() =>
-              onDelete(confirming.id).catch((error) => flash(windowWords.deleteFailed(ipcErrorMessage(error))))
+              onDelete(confirming).catch((error) => flash(windowWords.deleteFailed(ipcErrorMessage(error))))
             }
-            onClose={() => setConfirming(null)}
+            onClose={() => setDeleting(null)}
           />
         )}
       </AnimatePresence>

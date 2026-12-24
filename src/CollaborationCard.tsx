@@ -78,6 +78,9 @@ export function CollaborationCard({ item, botId, bots, inPanel }: Props) {
       {isOpen && (
         <div className="space-y-2 border-t border-line px-2 py-2">
           {item.kind === 'follow-up' && <p className="text-soft">{triggerLabel(item.condition)}</p>}
+          {item.kind === 'follow-up' && item.isRestored && status === 'pending' && isSender && (
+            <p className="font-medium">{words.restored}</p>
+          )}
           {item.kind === 'follow-up' && item.status === 'waiting' && item.nextCheckAt && (
             <p className="text-xs text-muted">{words.nextCheck(timeLabel(item.nextCheckAt))}</p>
           )}
@@ -100,7 +103,7 @@ export function CollaborationCard({ item, botId, bots, inPanel }: Props) {
                 {words.seeTask}
               </button>
             )}
-            {inPanel && (
+            {inPanel && !item.isSourceDeleted && (
               <button
                 type="button"
                 className="rounded-sm px-1 text-accent"

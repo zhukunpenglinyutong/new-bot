@@ -1,11 +1,11 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 import { BotId } from '../shared/bot'
-import type { Entry, HarnessEvent } from '../shared/bridge'
+import type { HarnessEvent } from '../shared/bridge'
 import { type Collaboration, type FlowChange, type FollowUp, FollowUpCondition } from '../shared/collaboration'
 import { newId } from '../shared/newId'
 import { strings } from '../shared/strings'
-import { collaborationIntent, namedRecipients, releaseVersion } from './collaborationIntent'
+import { collaborationIntent, type collaborationRequests, requestedCondition } from './collaborationIntent'
 import { collaborationSource, notifyCollaboration } from './collaborationStore'
 import { sameFollowUp } from './collaborations'
 import { describeError } from './describeError'
@@ -19,7 +19,7 @@ interface Options {
   botId: string
   store: Store
   emit: (event: HarnessEvent) => void
-  inputs: Entry[]
+  requests: ReturnType<typeof collaborationRequests>
   models: ModelChoices
   main: ModelObject | undefined
   signal: AbortSignal | undefined
@@ -35,28 +35,20 @@ const requestFields = {
 const OwnChange = NewFlow.pick({ steps: true, notes: true }).extend({ id: line(100) })
 
 export function collaborationTools(options: Options) {
-  const { botId: from, store, emit, inputs, models, main, signal, silenceSeconds, isCurrent } = options
+  const { botId: from, store, emit, requests, models, main, signal, silenceSeconds, isCurrent } = options
   const records = store.collaborations
   const initialFlows = store.get().bots[from].flows
   const words = strings().harness.collaboration
   function origin({ botId: to, request, sourceSeq }: { botId: string; request: string; sourceSeq?: number }) {
-    const users = inputs.filter(
-      (input) => input.kind === 'user' && !input.appliedToTask && !input.miniApp?.isSentByApp && input.text.trim(),
-    )
     const user =
-      sourceSeq === undefined && users.length === 1 ? users[0] : users.find((entry) => entry.seq === sourceSeq)
-    if (
-      !isCurrent() ||
-      user?.kind !== 'user' ||
-      !store.get().roster.includes(to) ||
-      !store.get().roster.includes(from) ||
-      store.wasDeleted(from, user.seq)
-    )
+      sourceSeq === undefined && requests.length === 1 ? requests[0] : requests.find((entry) => entry.seq === sourceSeq)
+    if (!isCurrent() || !user || !collaborationSource(store, { from, to, ...user.source }))
       throw new Error(words.invalid)
-    const recipients = namedRecipients(store.get(), from, user.text)
+    const { recipients } = user
+    if (!recipients) throw new Error('接收方名字有歧义，请用 ask_user 请用户明确点名一个 Bot。')
     if (recipients.length && !recipients.includes(to)) throw new Error('接收方和原话点名的 Bot 不一致，请核对后重试。')
     const now = Date.now()
-    const base = { id: newId('c'), from, to, request, sourceSeq: user.seq, createdAt: now, updatedAt: now }
+    const base = { id: newId('c'), from, to, request, ...user.source, createdAt: now, updatedAt: now }
     return { base, user, recipients }
   }
 
@@ -77,7 +69,7 @@ export function collaborationTools(options: Options) {
       execute: async (input) => {
         const { base, user, recipients } = origin(input)
         if (!recipients.length) throw new Error('请用 ask_user 请用户点名要修改流程的 Bot，确认接收方后再转交原话。')
-        if (!input.own && collaborationIntent(store.get(), from, [user])?.both)
+        if (!input.own && collaborationIntent(from, [user])?.both)
           throw new Error('用户要求同时改双方流程，请在 own 中提供自己的变更。')
         if (base.to === from || !main || !signal)
           throw new Error('本工具只用于其他 Bot 的流程。修改自己的单个流程用 save_flow。')
@@ -105,7 +97,7 @@ export function collaborationTools(options: Options) {
           flowName: input.flowName,
           own: before && own ? { before, after: { ...before, ...own } } : undefined,
         }
-        const sourceText = collaborationSource(store, change)
+        const sourceText = collaborationSource(store, change)?.join('\n')
         if (!sourceText) throw new Error(words.invalid)
         publish(change)
         try {
@@ -143,8 +135,17 @@ export function collaborationTools(options: Options) {
       execute: async (input) => {
         const { base, user } = origin(input)
         const { condition, title } = input
-        const version = releaseVersion(user.text)
-        if (version && (condition.kind !== 'github-release' || !matchesTag(condition.tag, version)))
+        const expected = requestedCondition(user)
+        if (expected?.kind === 'task' && condition.kind !== 'task')
+          throw new Error('用户要求等任务交回结论，请使用 task 并核对前置任务。')
+        if (
+          (expected?.kind === 'github-release' || condition.kind === 'github-release') &&
+          (expected?.kind !== 'github-release' ||
+            condition.kind !== 'github-release' ||
+            !expected.version ||
+            !matchesTag(condition.tag, expected.version) ||
+            condition.repository.toLowerCase() !== expected.repository)
+        )
           throw new Error('用户指定了发版条件。请使用 github-release 并核对仓库和完整版本标签，缺信息先用 ask_user。')
         if (condition.kind === 'task') {
           const task = store.task(condition.taskId)

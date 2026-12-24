@@ -87,6 +87,8 @@ export const harness: Strings['harness'] = {
   followUps: {
     sourceMissing: 'The original message was deleted or a bot left the team. This follow-up did not run.',
     taskMissing: 'The linked task is unavailable. Check it before scheduling again.',
+    reviewMissing:
+      'The bot that requested the previous task was deleted before its result was confirmed. Check the result before scheduling again.',
     taskFailed: 'The previous task did not finish successfully. This follow-up did not run.',
     releaseError: 'Could not check the GitHub release. Will retry automatically.',
   },

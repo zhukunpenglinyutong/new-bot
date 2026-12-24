@@ -43,6 +43,10 @@ import modelSearchEn from './releases/1.0.2/model-search-en.webp'
 import modelSearchZh from './releases/1.0.2/model-search-zh.webp'
 import protocolsEn from './releases/1.0.2/protocols-en.webp'
 import protocolsZh from './releases/1.0.2/protocols-zh.webp'
+import flowChangeEn from './releases/1.0.3/flow-change-en.webp'
+import flowChangeZh from './releases/1.0.3/flow-change-zh.webp'
+import followUpEn from './releases/1.0.3/follow-up-en.webp'
+import followUpZh from './releases/1.0.3/follow-up-zh.webp'
 
 export type ReleaseMedia =
   | { kind: 'image'; src: string; alt: string }
@@ -66,6 +70,15 @@ const words = strings().releases
 
 /** Newest first; the first one is the version running now. */
 export const RELEASES: Release[] = [
+  {
+    version: '1.0.3',
+    date: '2026-12-24',
+    ...words.versions['1.0.3'],
+    highlights: [
+      image(words.highlights.flowChange, { zh: flowChangeZh, en: flowChangeEn }),
+      image(words.highlights.followUp, { zh: followUpZh, en: followUpEn }),
+    ],
+  },
   {
     version: '1.0.2',
     date: '2026-12-22',

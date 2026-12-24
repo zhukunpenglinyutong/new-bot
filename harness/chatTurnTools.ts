@@ -1,6 +1,6 @@
 import type { Entry } from '../shared/bridge'
 import { chatTools } from './chatTools'
-import { collaborationIntent } from './collaborationIntent'
+import { collaborationIntent, collaborationRequests } from './collaborationIntent'
 import { collaborationTools } from './collaborationTools'
 import { dutyRequest, dutyTools } from './dutyTools'
 import { historyTools } from './historyTools'
@@ -25,10 +25,12 @@ export function chatTurnTools(options: Options) {
   const { store, botId, emit, inputs, isOkrOn, skills, mcpConfigured, switchModel, limits, models, control } = options
   const state = store.get()
   const planning = state.bots[botId].duty.version ? undefined : dutyRequest(inputs)
-  const intent = control || planning ? undefined : collaborationIntent(state, botId, inputs)
+  const requests = control || planning ? [] : collaborationRequests(store, botId, inputs)
+  const intent = collaborationIntent(botId, requests)
   const chat = chatTools({ ...options, intent })
   const duty = dutyTools({ botId, store, emit, isOkrOn, isPlanningSelf: Boolean(planning) })
   const history = historyTools(store, limits, planning ? botId : undefined)
+  if (requests.some((request) => request.isCancelled)) return { tools: history }
   if (planning)
     return { requiredAsk: planning, tools: { ...history, propose_duty: duty.propose_duty, ask_user: chat.ask_user } }
   const tools = {
@@ -41,6 +43,7 @@ export function chatTurnTools(options: Options) {
     ...(!control &&
       collaborationTools({
         ...options,
+        requests,
         main: options.main,
         signal: options.signal,
         silenceSeconds: limits.modelSilenceSeconds,

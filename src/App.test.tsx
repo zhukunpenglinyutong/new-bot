@@ -1558,20 +1558,21 @@ describe('replying to a message', () => {
     expect(bridge.send).not.toHaveBeenCalled()
   })
 
+  const ask = (seq: number, question: string, replaces: number[]) =>
+    emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: {
+        ...stamp(seq),
+        kind: 'tool',
+        name: 'ask_user',
+        output: { question, answers: ['好', '不行'], replaces },
+      },
+    })
+
   it('keeps a draft for a replaced question until the user chooses where to send it', async () => {
     const user = userEvent.setup()
     renderApp()
-    const ask = (seq: number, question: string, replaces: number[]) =>
-      emit({
-        kind: 'entry',
-        botId: 'chief',
-        entry: {
-          ...stamp(seq),
-          kind: 'tool',
-          name: 'ask_user',
-          output: { question, answers: ['好', '不行'], replaces },
-        },
-      })
     await ask(1, '明天发吗？', [])
     await user.click(messages().getByRole('button', { name: '回复「明天发吗？」' }))
     const input = screen.getByRole('textbox', { name: '回复…' })
@@ -1584,6 +1585,53 @@ describe('replying to a message', () => {
     await user.click(messages().getByRole('button', { name: '回复「周五发吗？」' }))
     await user.type(input, '{enter}')
     expect(bridge.send).toHaveBeenCalledWith('chief', '等我看过再发', [], 2, null)
+  })
+
+  const delayedReply = async () => {
+    const user = userEvent.setup()
+    const file = new File(['正文'], '清单.txt', { type: 'text/plain' })
+    const read = Promise.withResolvers<ArrayBuffer>()
+    vi.spyOn(file, 'arrayBuffer').mockReturnValue(read.promise)
+    vi.mocked(bridge.send).mockRejectedValueOnce(new Error('问题已关闭'))
+    renderApp()
+    await ask(1, '明天发吗？', [])
+    await user.click(messages().getByRole('button', { name: '回复「明天发吗？」' }))
+    await user.upload(screen.getByLabelText('选择附件'), file)
+    await user.type(screen.getByRole('textbox', { name: '回复…' }), '等我看过再发{enter}')
+    expect(bridge.send).not.toHaveBeenCalled()
+    return { user, finish: () => act(async () => read.resolve(new ArrayBuffer(2))) }
+  }
+
+  it('restores a refused reply and its file when the question changed during upload', async () => {
+    const { user, finish } = await delayedReply()
+    await ask(2, '周五发吗？', [1])
+    await finish()
+    expect(screen.getByRole('textbox', { name: '回复…' })).toHaveTextContent('等我看过再发')
+    expect(screen.getByRole('button', { name: '移除 清单.txt' })).toBeInTheDocument()
+    expect(bridge.send).toHaveBeenCalledTimes(1)
+    await user.click(messages().getByRole('button', { name: '回复「周五发吗？」' }))
+    await user.keyboard('{enter}')
+    expect(bridge.send).toHaveBeenLastCalledWith(
+      'chief',
+      '等我看过再发',
+      [expect.objectContaining({ name: '清单.txt' })],
+      2,
+      null,
+    )
+  })
+
+  it('lets the user recover a refused reply without losing the next draft', async () => {
+    const { user, finish } = await delayedReply()
+    const box = () => screen.getByRole('textbox', { name: '跟 小满 说点什么' })
+    await user.type(box(), '新的话题')
+    await finish()
+    expect(box()).toHaveTextContent('新的话题')
+    await user.click(screen.getByRole('button', { name: /切换草稿/ }))
+    expect(screen.getByRole('textbox', { name: '回复…' })).toHaveTextContent('等我看过再发')
+    expect(screen.getByRole('button', { name: '移除 清单.txt' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /切换草稿/ }))
+    expect(box()).toHaveTextContent('新的话题')
+    expect(bridge.send).toHaveBeenCalledTimes(1)
   })
 
   it('drops the quote when it is cancelled, and keeps it to the chat it was picked in', async () => {

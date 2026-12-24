@@ -45,6 +45,7 @@ import {
 import { dutyOf } from '../shared/duty'
 import { BYTES_PER_MB, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { currentLanguage, setLanguage } from '../shared/language'
+import { MiniAppRevision } from '../shared/miniApp'
 import { APP_NAME, REPOSITORY_URL } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import { BotModelTarget, ModelChoice, type ModelServicesView } from '../shared/modelServices'
@@ -168,7 +169,8 @@ export function createHandlers({ home, dataDir, previousLibrary, store, emit, wi
       saveMiniAppData(miniAppContext(botId), MiniAppId.parse(miniAppId), data),
     restoreMiniApp: (botId, miniAppId, version) =>
       restoreMiniApp(miniAppContext(botId), MiniAppId.parse(miniAppId), Version.parse(version)),
-    deleteMiniApp: (botId, miniAppId) => deleteMiniApp(miniAppContext(botId), MiniAppId.parse(miniAppId)),
+    deleteMiniApp: (botId, miniAppId, expected) =>
+      deleteMiniApp(miniAppContext(botId), MiniAppId.parse(miniAppId), MiniAppRevision.optional().parse(expected)),
     miniAppHtml: (botId, miniAppId, version) =>
       miniAppHtml(store, workspace, BotId.parse(botId), MiniAppId.parse(miniAppId), Version.parse(version)),
     history: (botId) => store.history(BotId.parse(botId)),

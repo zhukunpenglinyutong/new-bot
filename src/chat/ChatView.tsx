@@ -11,7 +11,7 @@ import { BotAvatar } from '../bot/BotAvatar'
 import type { Thread } from '../harnessState'
 import { ViewingMiniApp } from '../miniApp/ViewingMiniApp'
 import { type MessageFocus, useNavigation } from '../NavigationContext'
-import { useCollaborations } from '../TasksContext'
+import { useChatCollaborations } from '../TasksContext'
 import { progressOf } from '../progressOf'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import type { MenuEntry } from '../ui/ContextMenu'
@@ -31,7 +31,7 @@ import { MessageList } from './MessageList'
 import { SelectBar } from './SelectBar'
 import { type Selection, type SelectionEvent, selectableMessages, selectionOf } from './selection'
 import { ShareDialog } from './ShareDialog'
-import { type DraftChange, type Drafts, fillWith, useDraft } from './drafts'
+import { type DraftChange, type Drafts, fillWith, recoverReply, switchDraft, useDraft } from './drafts'
 import type { StreamedReplies } from './streamedReplies'
 import { strings } from '../../shared/strings'
 import { asleepOf } from '../asleep'
@@ -47,7 +47,7 @@ interface Props {
   attachmentUrl: (path: string) => string
   onPickChatImage?: AppBridge['pickChatImage']
   onOpenFile: (path: string) => void // a file a reply links to, in the library
-  onSend: (text: string, files: File[], quoteSeq: number | null) => boolean // false: refused (the thread says why), keep what was typed
+  onSend: (text: string, files: File[], quoteSeq: number | null, onFailure?: () => void) => boolean
   onStopReply: () => void
   onDelete: (seqs: number[]) => void
   thumbUrl: (app: MiniApp) => string
@@ -95,11 +95,8 @@ export function ChatView({
   const words = strings().chat.view
   const draft = useDraft(drafts, bot.id)
   const editDraft = (change: DraftChange) => drafts.edit(bot.id, change)
-  const { openBot, openMessage } = useNavigation()
-  const collaborations = useCollaborations()
-  const pending = collaborations.filter(
-    (item) => item.from === bot.id && (item.status === 'pending' || item.status === 'review'),
-  )
+  const { openBot, openMessage, openTask } = useNavigation()
+  const { receipts, pending } = useChatCollaborations(bot.id)
   const [isDraggingFiles, setIsDraggingFiles] = useState(false)
   const [jumps, setJumps] = useState<Jump[]>([]) // the mention clicks that led to this chat, latest last
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -145,7 +142,12 @@ export function ChatView({
   })
 
   const send = (text: string) => {
-    if (!onSend(text, draft.files, draft.quote?.seq ?? null)) return false
+    const { quote, files } = draft
+    const restore =
+      quote && thread.entries.findLast((entry) => entry.seq === quote.seq)?.kind === 'tool'
+        ? () => editDraft(recoverReply({ text, files, quote }))
+        : undefined
+    if (!onSend(text, files, quote?.seq ?? null, restore)) return false
     editDraft(() => ({ text: '', files: [], quote: null, examples: undefined }))
     scroll.stick()
     return true
@@ -241,6 +243,7 @@ export function ChatView({
             <MessageList
               key={bot.id}
               messages={messages}
+              receipts={receipts}
               botId={bot.id}
               focus={focus}
               onRead={scroll.release}
@@ -283,11 +286,25 @@ export function ChatView({
       {!selection && pending.length > 0 && (
         <button
           type="button"
-          onClick={() => openMessage(bot.id, pending[0].sourceSeq)}
+          onClick={() => {
+            const { sourceSeq } = pending[0]
+            if (messages.some((message) => message.kind === 'user' && message.seq === sourceSeq))
+              return openMessage(bot.id, sourceSeq)
+            openTask(null)
+          }}
           className="mx-auto mb-2 flex items-center gap-1 rounded-full bg-bubble px-3 py-1 text-xs text-accent"
         >
           <Icon name="arrowUp" size={13} />
           {strings().collaboration.reminder(pending.length)}
+        </button>
+      )}
+      {!selection && draft.saved.length > 0 && (
+        <button
+          type="button"
+          onClick={() => editDraft(switchDraft)}
+          className="mx-auto mb-2 max-w-3/4 truncate rounded-full bg-bubble px-3 py-1 text-xs text-accent"
+        >
+          {words.switchDraft} · {draft.saved[0].text || draft.saved[0].files[0]?.name || draft.saved[0].quote?.text}
         </button>
       )}
       {draft.examples && !selection && (

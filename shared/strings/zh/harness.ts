@@ -76,6 +76,7 @@ export const harness = {
   followUps: {
     sourceMissing: '原消息已删除或交接双方有 Bot 离职，这次跟进未执行。',
     taskMissing: '找不到相关任务，请核对后重新安排。',
+    reviewMissing: '前置任务的发起方已删除，结果未确认。请核对后重新安排。',
     taskFailed: '前置任务没有完成，这次跟进未执行。',
     releaseError: '暂时无法核对 GitHub 正式版，将自动重试。',
   },

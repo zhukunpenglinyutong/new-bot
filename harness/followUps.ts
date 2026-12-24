@@ -70,6 +70,7 @@ export function createFollowUps(
     const task = store.task(taskId)
     const words = strings().harness.followUps
     if (!task || (task.requestedBy !== from && task.botId !== from)) throw new Error(words.taskMissing)
+    if (task.isReviewMissing) throw new Error(words.reviewMissing)
     if (isUnfinished(task)) return false
     if (task.status !== 'done') throw new Error(words.taskFailed)
     const previous = records.byTask(taskId)

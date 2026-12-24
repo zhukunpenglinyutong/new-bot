@@ -258,6 +258,15 @@ it('has release notes for the version in package.json', async () => {
   expect(RELEASES[0]?.version, `在 src/settings/releases.ts 最前面写上 ${version} 的更新记录`).toBe(version)
 })
 
+it('pins the same app version in both package-lock.json entries', () => {
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
+  expect(lock, `把 package-lock.json 顶层和根包的版本号一起改成 ${version}`).toMatchObject({
+    version,
+    packages: { '': { version } },
+  })
+})
+
 // AGENTS.md「语言」: the interface's words live in shared/strings, one file per language and domain; only text the model alone
 // reads (harness/) stays in the code
 it('keeps the Chinese of the interface in shared/strings/zh', () => {

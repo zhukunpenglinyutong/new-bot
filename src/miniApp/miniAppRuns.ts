@@ -1,4 +1,5 @@
 import type { AppBridge } from '../../shared/bridge'
+import { type MiniApp, miniAppRevision } from '../../shared/miniApp'
 
 export const RUNNING_AFTER_MINIMIZE_MS = 5 * 60_000 // a minimized mini app keeps taking new data this long, then suspends
 export const KEPT_AFTER_CLOSE_MS = 30 * 60_000 // a closed one stays suspended this long, then is destroyed
@@ -49,10 +50,10 @@ export async function deleteMiniApp(
   bridge: AppBridge,
   dispatch: (event: RunEvent) => void,
   botId: string,
-  miniAppId: string,
+  app: MiniApp,
 ) {
-  await bridge.deleteMiniApp(botId, miniAppId)
-  dispatch({ kind: 'forget', botId, miniAppId })
+  await bridge.deleteMiniApp(botId, app.id, miniAppRevision(app))
+  dispatch({ kind: 'forget', botId, miniAppId: app.id })
 }
 
 export function rectOf(element: Element): Rect {
