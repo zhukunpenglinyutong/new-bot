@@ -16,6 +16,18 @@ interface Props {
 /** Where a card or a question sits in the chat: one line that opens it on the island, then what became of it. */
 export function AskLine({ ask, outcome, onOpen, onReply }: Props) {
   const { bots, chatBotId } = useMentions()
+  if (outcome?.canReopen)
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex max-w-full items-center gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm text-muted shadow-ring"
+      >
+        <span className="truncate">{askTitle(ask, bots, chatBotId)}</span>
+        <span className="shrink-0">{outcome.text}</span>
+        <span className="shrink-0 text-accent">{strings().chat.asks.reopen}</span>
+      </button>
+    )
   if (outcome)
     return (
       <p className="flex w-fit max-w-full items-center gap-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm text-muted shadow-ring">

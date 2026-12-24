@@ -155,6 +155,27 @@ it('counts what waits beside the title, and drops the card to answer it below', 
   expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
 })
 
+it('lets the user reopen automatically closed options on the phone without sending an answer', async () => {
+  const bridge = createDemoBridge()
+  const send = vi.spyOn(bridge, 'send')
+  const restore = vi.spyOn(bridge, 'ignoreAsk')
+  const { emit } = renderPhone(bridge)
+  await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '1 件等你决定' }))
+  await emit({
+    kind: 'entry',
+    botId: 'travel',
+    entry: { kind: 'ask-ignored', seq: 4, at: Date.now(), ask: 3, isAutomatic: true },
+  })
+  expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
+  expect(screen.getByText('已自动收起')).toBeVisible()
+  await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
+  await userEvent.click(screen.getByRole('button', { name: /恢复选项/ }))
+  expect(restore).toHaveBeenCalledExactlyOnceWith('travel', 3, false)
+  await waitFor(() => expect(screen.getByRole('button', { name: '先不订' })).toBeVisible())
+  expect(send).not.toHaveBeenCalled()
+})
+
 it('shows the revised options on the phone and marks the old ones as replaced without recording an answer', async () => {
   const { emit } = renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))

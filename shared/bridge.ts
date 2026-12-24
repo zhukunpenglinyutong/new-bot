@@ -239,8 +239,12 @@ export const Entry = z.discriminatedUnion('kind', [
     botId: z.string(),
     isAccepted: z.boolean(),
   }),
-  // the user ignored the ask at seq `ask` of this chat: it no longer waits on them, and the bot is not woken for it
-  z.object({ ...stamp, kind: z.literal('ask-ignored'), ask: z.number().int() }),
+  z.object({
+    ...stamp,
+    kind: z.literal('ask-ignored'),
+    ask: z.number().int(),
+    isAutomatic: z.literal(true).optional(),
+  }),
   // the user saved a file of the library in the app: its whole text after; the bot is not woken, it reads this next turn
   // content: absent where the chat is read as history; only the version history reads it
   z.object({ ...stamp, kind: z.literal('file-edit'), path: z.string(), content: z.string().optional() }),

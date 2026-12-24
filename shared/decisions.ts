@@ -90,6 +90,7 @@ export function chatOffer(entries: Entry[], offerId: string, now: number) {
 export function decisionsIn(entries: Entry[], now: number) {
   const answered = new Set<string>()
   const ignored = new Set<number>()
+  const closed = new Set<number>()
   const replied = new Set<number>()
   const replaced = new Set<number>()
   const latestDutyCard = new Map<string, number>()
@@ -103,7 +104,9 @@ export function decisionsIn(entries: Entry[], now: number) {
         answered.add(entry.offer)
         break
       case 'ask-ignored':
-        ignored.add(entry.ask)
+        if (entry.ask >= entry.seq) break
+        if (entry.isAutomatic) closed.add(entry.ask)
+        else ignored.add(entry.ask)
         break
       case 'user':
         if (entry.quote) replied.add(entry.quote.seq)
@@ -137,7 +140,8 @@ export function decisionsIn(entries: Entry[], now: number) {
         return isSkillOfferFresh(at, now) ? 'pending' : 'expired'
       case 'question':
         if (seq <= lastLegacyReply || replied.has(seq)) return 'answered'
-        return replaced.has(seq) ? 'replaced' : 'pending'
+        if (replaced.has(seq)) return 'replaced'
+        return closed.has(seq) ? 'closed' : 'pending'
       default:
         return ask satisfies never
     }

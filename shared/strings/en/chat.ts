@@ -74,6 +74,8 @@ export const chat: Strings['chat'] = {
     picked: (answer) => `You picked “${answer}”`,
     replied: 'You replied in your own words',
     replaced: 'Replaced with new options',
+    closed: 'Automatically closed',
+    reopen: 'Reopen options',
     closedReply: 'This question is closed. Cancel the reply or choose a new question. Your draft is still here.',
     replyTo: (question) => `Reply to “${question}”`,
     skillExpired: 'This install card has expired',

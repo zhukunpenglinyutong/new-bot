@@ -138,6 +138,26 @@ it('stops waiting on an ask the user ignored, whatever kind it is', () => {
   expect(seqs([question(1), dutyCard(2, 'd1'), installCard(3, 'k1'), ignored(4, 1), ignored(5, 2)])).toEqual([3])
 })
 
+it('only lets an automatic closure retire an earlier ordinary question', () => {
+  const entries: Entry[] = [
+    question(1),
+    dutyCard(2, 'd1'),
+    installCard(3, 's1'),
+    ...[1, 2, 3, 8].map(
+      (ask, index): Entry => ({
+        kind: 'ask-ignored',
+        at: NOW,
+        seq: 4 + index,
+        isAutomatic: true,
+        ask,
+      }),
+    ),
+    question(8),
+  ]
+  expect(seqs(entries)).toEqual([2, 3, 8])
+  expect(seqs(entries.toReversed())).toEqual([2, 3, 8])
+})
+
 it('lists the asks oldest first whatever order the entries come in', () => {
   expect(seqs([question(5), dutyCard(2, 'd1'), installCard(3, 'k1')])).toEqual([2, 3, 5])
 })

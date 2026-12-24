@@ -61,6 +61,7 @@ export type Message =
 export interface AskOutcome {
   text: string
   isYes: boolean
+  canReopen?: boolean
 }
 
 /** What the chat view renders for one bot: its transcript (or a greeting), the reply being streamed, queued messages, the last error. */
@@ -229,6 +230,7 @@ function askMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
       }
       case 'question': {
         if (state === 'replaced') return { text: words.chat.asks.replaced, isYes: false }
+        if (state === 'closed') return { text: words.chat.asks.closed, isYes: false, canReopen: true }
         const answer = picked.get(seq)?.trim()
         const text =
           answer && ask.question.answers.includes(answer) ? words.chat.asks.picked(answer) : words.chat.asks.replied

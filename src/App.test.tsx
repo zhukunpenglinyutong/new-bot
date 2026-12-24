@@ -1521,6 +1521,31 @@ describe('replying to a message', () => {
     expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
   })
 
+  it('keeps a closed question recoverable when reopening fails', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: {
+        ...stamp(1),
+        kind: 'tool',
+        name: 'ask_user',
+        output: { question: '怎么建？', answers: ['手动', '插件'] },
+      },
+    })
+    await emit({
+      kind: 'entry',
+      botId: 'chief',
+      entry: { ...stamp(2), kind: 'ask-ignored', ask: 1, isAutomatic: true },
+    })
+    vi.mocked(bridge.ignoreAsk).mockRejectedValueOnce(new Error('连接中断'))
+    await user.click(messages().getByRole('button', { name: /恢复选项/ }))
+    expect(await messages().findByText(/连接中断/)).toBeInTheDocument()
+    expect(messages().getByRole('button', { name: /恢复选项/ })).toBeInTheDocument()
+    expect(bridge.send).not.toHaveBeenCalled()
+  })
+
   it('keeps a draft for a replaced question until the user chooses where to send it', async () => {
     const user = userEvent.setup()
     renderApp()

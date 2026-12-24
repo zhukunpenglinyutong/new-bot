@@ -280,18 +280,16 @@ export function useHarness(bridge: AppBridge, options: Options) {
         .deleteMessages(botId, seqs)
         .catch((error) => dispatch({ kind: 'error', botId, message: failureOf(strings().app.failures.delete, error) }))
     },
-    /**
-     * False once it failed, and the thread says why. Taking an ignore back shows the ask waiting again at once; the
-     * harness agrees a moment later, on every device.
-     */
     ignoreAsk(botId: string, seq: number, isIgnored: boolean): Promise<boolean> {
-      if (!isIgnored) dispatch({ kind: 'unignored', botId, seq })
       const ref = `${botId}#${seq}`
       const failure = isIgnored ? strings().app.failures.ignoreAsk : strings().app.failures.unignoreAsk
       const call = (ignoreCalls.current.get(ref) ?? Promise.resolve(true))
         .then(() => bridge.ignoreAsk(botId, seq, isIgnored))
         .then(
-          () => true,
+          () => {
+            if (!isIgnored) dispatch({ kind: 'unignored', botId, seq })
+            return true
+          },
           (error) => {
             dispatch({ kind: 'error', botId, message: failureOf(failure, error) })
             return false

@@ -195,6 +195,14 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
 
 const MAX_QUESTIONS_SHOWN = 12
 
+export function recentQuestions(pending: Decision[]) {
+  return pending
+    .flatMap(({ seq, ask }) =>
+      ask.kind === 'question' ? [{ seq, question: ask.question.question, answers: ask.question.answers }] : [],
+    )
+    .slice(-MAX_QUESTIONS_SHOWN)
+}
+
 export function turnNote(
   tasks: Task[],
   endedTasksShown: number,
@@ -204,12 +212,10 @@ export function turnNote(
 ): string {
   const unfinished = tasks.filter(isUnfinished)
   const ended = tasks.filter((task) => !isUnfinished(task)).slice(0, endedTasksShown)
-  const questions = pending.flatMap(({ seq, ask }) =>
-    ask.kind === 'question' ? [`- [${seq}] ${ask.question.question}`] : [],
-  )
+  const questions = recentQuestions(pending).map(({ seq, question }) => `- [${seq}] ${question}`)
   return joinSections([
     { heading: null, text: `（系统记录，不是用户发的）${nowText(now)}` },
-    ...(questions.length ? [{ heading: '待回答的问题', text: questions.slice(-MAX_QUESTIONS_SHOWN).join('\n') }] : []),
+    ...(questions.length ? [{ heading: '待回答的问题', text: questions.join('\n') }] : []),
     ...(unfinished.length
       ? [{ heading: '进行中的任务', text: unfinished.map((task) => unfinishedLine(task, now)).join('\n') }]
       : []),

@@ -70,6 +70,8 @@ export const chat = {
     picked: (answer: string) => `你选了「${answer}」`,
     replied: '你没选，直接回了',
     replaced: '已换成新选项',
+    closed: '已自动收起',
+    reopen: '恢复选项',
     closedReply: '这个问题已结束，草稿已保留。请取消回复或选择新问题。',
     replyTo: (question: string) => `回复「${question}」`,
     skillExpired: '这张安装卡过期了',

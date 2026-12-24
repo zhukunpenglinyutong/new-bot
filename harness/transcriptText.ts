@@ -58,7 +58,12 @@ export function toMessages(
         return [{ role: 'user', content: `（系统记录，不是用户发的）用户${dutyAnswerNote(e, target)}` }]
       }
       case 'ask-ignored':
-        return [{ role: 'user', content: `（系统记录，不是用户发的）用户${ignoredNote(`${transcriptId}#${e.ask}`)}` }]
+        return [
+          {
+            role: 'user',
+            content: `（系统记录，不是用户发的）${e.isAutomatic ? '系统' : '用户'}${ignoredNote(e, transcriptId)}`,
+          },
+        ]
       case 'file-edit':
         return [{ role: 'user', content: `（系统记录，不是用户发的）用户${fileEditNote(e.path)}` }]
       case 'tool':
@@ -81,7 +86,7 @@ export function entryText(entry: Entry): string {
     case 'duty-answer':
       return dutyAnswerNote(entry, ` ${entry.botId} `)
     case 'ask-ignored':
-      return ignoredNote(`#${entry.ask}`)
+      return ignoredNote(entry)
     case 'file-edit':
       return fileEditNote(entry.path)
     default:
@@ -121,9 +126,11 @@ const dutyAnswerNote = (entry: Extract<Entry, { kind: 'duty-answer' }>, target: 
     ? `在职责卡上点了「定下来」：${target}的职责改成了卡上那一版，从现在起照它做。`
     : '在职责卡上点了「先不定」：职责没改。问问用户哪里不对，改好了再出一张。'
 
-/** How the user let an ask go without answering it; ref: where the ask is recorded. */
-const ignoredNote = (ref: string) =>
-  `忽略了你在 ${ref} 放到他面前的那件事：没有选，也不用再等他；除非情况变了，别再问同一件。`
+function ignoredNote(entry: Extract<Entry, { kind: 'ask-ignored' }>, transcriptId = '') {
+  const ref = `${transcriptId}#${entry.ask}`
+  if (entry.isAutomatic) return `已自动收起 ${ref} 的选项。收起不代表用户选择或授权，以用户原话为准。`
+  return `忽略了你在 ${ref} 放到他面前的那件事：没有选，也不用再等他；除非情况变了，别再问同一件。`
+}
 
 /** How the user changed a file of the library in the app, without the text itself. */
 const fileEditNote = (file: string) =>
@@ -134,10 +141,11 @@ export function speaker(entry: Entry, state: HarnessState, botName: string): str
   switch (entry.kind) {
     case 'unsent':
       return '系统'
+    case 'ask-ignored':
+      return entry.isAutomatic ? '系统' : '用户'
     case 'user':
     case 'skill-answer':
     case 'duty-answer':
-    case 'ask-ignored':
     case 'file-edit':
       return '用户'
     case 'bot':

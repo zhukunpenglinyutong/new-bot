@@ -29,6 +29,13 @@ const usage = {
   outputTokens: { total: 1, text: 1, reasoning: undefined },
 }
 
+const reviewResult = (text: string) => ({
+  content: [{ type: 'text' as const, text }],
+  finishReason: { unified: 'stop' as const, raw: undefined },
+  usage,
+  warnings: [],
+})
+
 const NO_MCP: Mcp = { configured: () => [], toolbox: async () => ({ servers: [], tools: {} }) }
 const NO_CODING_AGENTS: CodingAgents = {
   installed: () => [],
@@ -534,6 +541,123 @@ describe('harness turn', () => {
       quote: { seq: 6, text: '合到 1.0.3 分支吗？' },
     })
     expect(store.decisionCount('chief')).toBe(0)
+    expect(model.doGenerateCalls).toHaveLength(0)
+  })
+
+  it('retires just the old choice when the user takes a different route and the bot only replies in text', async () => {
+    const question = 'worktree 想由 CC GUI 建但 MCP 没这接口，走哪条路？'
+    const answers = ['手动建', '继续用 git', '写插件']
+    const text = '你整理一下，我去开放一下这个入口，我应该怎么跟CCGUI客户端说呢？'
+    const model = new MockLanguageModelV4({
+      doStream: [step('可以这样向客户端提需求。'), step('收到。')],
+      doGenerate: reviewResult('[{"seq":3,"evidence":"我去开放一下这个入口"}]'),
+    })
+    const { store, harness } = setup(model)
+    store.append('chief', { kind: 'bot', text: '无关的早期记录' })
+    store.append('chief', {
+      kind: 'tool',
+      name: 'ask_user',
+      output: { question: '补日报吗？', answers: ['补', '不补'] },
+    })
+    store.append('chief', { kind: 'tool', name: 'ask_user', output: { question, answers } })
+    await harness.send('chief', text)
+
+    await vi.waitFor(() => expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([2]))
+    expect(model.doGenerateCalls).toHaveLength(1)
+    const review = model.doGenerateCalls[0]
+    expect(review.tools?.length ?? 0).toBe(0)
+    const data = JSON.stringify(review.prompt)
+    for (const item of [question, ...answers, text]) expect(data).toContain(item)
+    expect(data).not.toContain('无关的早期记录')
+    expect(store.history('chief').filter((entry) => entry.kind === 'user')).toEqual([
+      expect.objectContaining({ text, seq: 4 }),
+    ])
+    expect(store.history('chief')[3]).not.toHaveProperty('quote')
+    expect(store.history('chief').at(-1)).toMatchObject({ kind: 'ask-ignored', ask: 3, isAutomatic: true })
+    expect(events.findLast((event) => event.kind === 'decisions')).toEqual({
+      kind: 'decisions',
+      botId: 'chief',
+      count: 1,
+    })
+    expect(store.usageRuns(0)).toMatchObject([{ botId: 'chief', input: 2, output: 2 }])
+    expect(() => harness.send('chief', '写插件', [], 3)).toThrow(strings().harness.askNotWaiting)
+    await harness.send('chief', '补')
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain('自动收起')
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).not.toContain('用户忽略了')
+    expect(model.doGenerateCalls).toHaveLength(1)
+    harness.ignoreAsk('chief', 3, false)
+    expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([3])
+  })
+
+  it.each(['[]', 'invalid', '[{"seq":1,"evidence":"我自己来"}]', '[{"seq":2,"evidence":"为什么"}]'])(
+    'leaves a follow-up open unless the review identifies a pending question and actual user words (%s)',
+    async (response) => {
+      const model = new MockLanguageModelV4({
+        doStream: [step('因为接口不支持。')],
+        doGenerate: reviewResult(response),
+      })
+      const { store, harness } = setup(model)
+      store.append('chief', {
+        kind: 'tool',
+        name: 'ask_user',
+        output: { question: '怎么建？', answers: ['手动', '插件'] },
+      })
+      await harness.send('chief', '为什么不能直接建？')
+      await vi.waitFor(() => expect(store.usageRuns(0)[0]?.input).toBe(2))
+      expect(store.decisionCount('chief')).toBe(1)
+      expect(events.some(({ kind }) => kind === 'error')).toBe(false)
+    },
+  )
+
+  it('does not delay the reply or let a late review override a newer user action', async () => {
+    const wait = Promise.withResolvers<void>()
+    const model = new MockLanguageModelV4({
+      doStream: [step('好的。'), step('收到。')],
+      doGenerate: async () => {
+        await wait.promise
+        return reviewResult('[{"seq":1,"evidence":"我自己来"}]')
+      },
+    })
+    const { store, harness } = setup(model)
+    store.append('chief', {
+      kind: 'tool',
+      name: 'ask_user',
+      output: { question: '怎么建？', answers: ['手动', '插件'] },
+    })
+    await harness.send('chief', '我自己来')
+    await vi.waitFor(() => expect(model.doGenerateCalls).toHaveLength(1))
+    await harness.send('chief', '插件', [], 1)
+    wait.resolve()
+    expect(model.doGenerateCalls[0].abortSignal?.aborted).toBe(true)
+    expect(store.history('chief').some((entry) => entry.kind === 'ask-ignored')).toBe(false)
+  })
+
+  it('keeps the question open when the chat model cannot review it without sending it to another account', async () => {
+    const main = new MockLanguageModelV4({ doGenerate: reviewResult('[]') })
+    const chat = new MockLanguageModelV4({
+      modelId: KIMI.model,
+      doStream: [step('可以自己处理。')],
+      doGenerate: async () => {
+        throw new APICallError({ message: 'Unavailable', url: 'https://example.test', requestBodyValues: {} })
+      },
+    })
+    const { store, harness } = setup(main, undefined, undefined, choicesOf({ [KIMI.model]: chat }))
+    store.updateBot('chief', { model: KIMI })
+    store.append('chief', {
+      kind: 'tool',
+      name: 'ask_user',
+      output: { question: '怎么建？', answers: ['手动', '插件'] },
+    })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await harness.send('chief', '我自己来')
+      await vi.waitFor(() => expect(log).toHaveBeenCalledOnce())
+      expect(main.doGenerateCalls).toHaveLength(0)
+      expect(store.decisionCount('chief')).toBe(1)
+      expect(events.some(({ kind }) => kind === 'error')).toBe(false)
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('requires a replacement to name only open questions in this chat before retiring any of them', async () => {
@@ -557,6 +681,7 @@ describe('harness turn', () => {
   it('asks the model to distinguish an independent question from a revision when it omits replaces', async () => {
     const question = { question: '补日报吗？', answers: ['补', '不补'] }
     const model = new MockLanguageModelV4({
+      doGenerate: reviewResult('[]'),
       doStream: [
         step(undefined, [{ name: 'ask_user', input: question }]),
         step(undefined, [{ name: 'ask_user', input: { ...question, replaces: [] } }]),
@@ -584,19 +709,25 @@ describe('harness turn', () => {
   })
 
   it('quotes a typed answer matching exactly one pending question and leaves the rest open', async () => {
-    const { store, harness } = setup(new MockLanguageModelV4({ doStream: [step('收到'), step('收到'), step('收到')] }))
+    const model = new MockLanguageModelV4({
+      doStream: [step('收到'), step('收到'), step('收到')],
+      doGenerate: reviewResult('[]'),
+    })
+    const { store, harness } = setup(model)
     for (const [question, option] of [
       ['补日报吗？', '补日报'],
       ['换方案吗？', '换方案'],
     ])
       store.append('chief', { kind: 'tool', name: 'ask_user', output: { question, answers: [option, '不用'] } })
     await harness.send('chief', '明天几点开会？')
+    await vi.waitFor(() => expect(store.usageRuns(0)[0]?.input).toBe(2))
     await harness.send('chief', '不用')
     expect(store.decisionCount('chief')).toBe(2)
     await harness.send('chief', ' 换方案 ')
     const reply = store.history('chief').findLast((entry) => entry.kind === 'user')
     expect(reply).toMatchObject({ quote: { seq: 2, text: '换方案吗？' } })
     expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([1])
+    expect(model.doGenerateCalls).toHaveLength(1)
   })
 
   it('recovers a duty card from a text-only draft without ever showing the unsupported claim', async () => {

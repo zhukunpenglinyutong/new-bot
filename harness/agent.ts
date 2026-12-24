@@ -26,6 +26,7 @@ import { mcpChatTools } from './mcpTools'
 import { miniAppFolder, miniAppOf } from './miniApps'
 import { modelTools } from './modelTools'
 import { systemSections, turnNote } from './prompt'
+import { createQuestionReviewer } from './reviewQuestions'
 import { type ModelChoices, type ModelObject, modelIdOf, runModel } from './runModel'
 import { sessionHeaders } from './sessionHeaders'
 import type { Skills } from './skills'
@@ -94,6 +95,7 @@ export function createHarness(options: HarnessOptions) {
   const replies = new Map<string, { runId: string; stop: AbortController; main: ModelObject; brain: BotBrain }>()
   const track = (id: string, d: number) => inFlight.set(id, (inFlight.get(id) ?? 0) + d)
   const tasks = createTaskRunner({ ...options, emit, deliver })
+  const questionReviews = createQuestionReviewer(store, emit)
   const { switchModel, ...settings } = createBotSettings({ ...options, emit, onChange: refreshContext })
   for (const { botId, runId, inputs } of store.queuedBatches()) {
     const recovered = inputs.map((input) =>
@@ -184,12 +186,10 @@ export function createHarness(options: HarnessOptions) {
       },
       options.isOkrOn(),
     )
+    const pending = store.decisions(botId)
     const messages: ModelMessage[] = [
       ...toMessages(botId, entries, state, workspace),
-      {
-        role: 'user',
-        content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated, store.decisions(botId)),
-      },
+      { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated, pending) },
     ]
     const isCurrent = () =>
       reply === replies.get(botId) &&
@@ -224,7 +224,7 @@ export function createHarness(options: HarnessOptions) {
       { ...parts, ...recentWindow() },
       tokensPerChar.get(botId) ?? GUESSED_TOKENS_PER_CHAR,
     )
-    return { system: joinSections(sections), messages, tools, context, requiredAsk }
+    return { system: joinSections(sections), messages, tools, context, requiredAsk, pending, isCurrent }
   }
 
   /** One turn: record the inputs, let the model work with tools, and stream every paragraph it writes as its own message. */
@@ -248,7 +248,7 @@ export function createHarness(options: HarnessOptions) {
       const model = runModel(main, brain.model, options.models)
       const compaction = await compact(botId, main, runId, stop.signal)
       stop.signal.throwIfAborted()
-      const { system, messages, tools, context, requiredAsk } = chatInput(botId, control, read)
+      const { system, messages, tools, context, requiredAsk, pending, isCurrent } = chatInput(botId, control, read)
       let counted: ContextView = context
       emit({ kind: 'context', botId, context })
       const maxSteps = limits().chatSteps
@@ -287,6 +287,8 @@ export function createHarness(options: HarnessOptions) {
         },
       })
       if (finishReason === 'tool-calls') throw new Error(strings().harness.chat.outOfSteps(maxSteps))
+      if (pending.length && !requiredAsk && isCurrent())
+        questionReviews.start({ botId, runId, model: model.current, inputs: read, pending })
     } catch (error) {
       if (!stop.signal.aborted) throw error
     } finally {
@@ -316,6 +318,7 @@ export function createHarness(options: HarnessOptions) {
   }
 
   function deliver(botId: string, incoming?: EntryInput): Promise<void> {
+    questionReviews.cancel(botId)
     const waiting = batches.get(botId)
     const { input, control, taskNotice } = applyTaskControl(botId, incoming, waiting, store, tasks)
     const runId = waiting?.runId ?? newId('run')
@@ -390,6 +393,7 @@ export function createHarness(options: HarnessOptions) {
         options.skills.removeBot(botId)
       })
       replies.get(botId)?.stop.abort()
+      questionReviews.cancel(botId)
       batches.delete(botId)
       tasks.stopDeleted()
       tokensPerChar.delete(botId)
@@ -427,6 +431,7 @@ export function createHarness(options: HarnessOptions) {
     deleteMessages(botId: string, seqs: number[]) {
       if (!store.get().roster.includes(botId)) throw new Error(strings().harness.unknownBot(botId))
       store.deleteMessages(botId, seqs)
+      questionReviews.cancel(botId)
       emit({ kind: 'deleted', botId, seqs, count: store.decisionCount(botId), preview: store.preview(botId) })
     },
     /**
@@ -434,6 +439,7 @@ export function createHarness(options: HarnessOptions) {
      * next turn, it is not woken for it. isIgnored false takes that back.
      */
     ignoreAsk(botId: string, seq: number, isIgnored: boolean) {
+      questionReviews.cancel(botId)
       if (!isIgnored) {
         store.unignoreAsk(botId, seq)
         options.emit({ kind: 'unignored', botId, seq })

@@ -245,6 +245,10 @@ export function ChatView({
               onSelection={dispatchSelection}
               onDelete={(seq) => setDeleting([seq])}
               onOpenAsk={decisions.show}
+              onReopenAsk={(seq) => {
+                void onIgnoreAsk(seq, false)
+                decisions.show(seq)
+              }}
             />
             <AnimatePresence>
               {isSharing && (

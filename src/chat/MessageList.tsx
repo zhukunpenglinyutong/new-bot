@@ -39,6 +39,7 @@ interface Props {
   onSelection: (event: SelectionEvent) => void
   onDelete: (seq: number) => void
   onOpenAsk: (seq: number) => void // shows a card or a question opened on the island
+  onReopenAsk: (seq: number) => void
 }
 
 // Keyed by bot: the thread fades in on switch; only messages added after mount slide up.
@@ -99,6 +100,7 @@ function SingleMessage({
   onSelection,
   onDelete,
   onOpenAsk,
+  onReopenAsk,
   animateIn,
 }: ItemProps & { message: Exclude<Message, { kind: 'unchanged' }> }) {
   const { bots, miniApps } = useMentions()
@@ -231,7 +233,7 @@ function SingleMessage({
           <AskLine
             ask={message.ask}
             outcome={message.outcome}
-            onOpen={() => onOpenAsk(message.seq)}
+            onOpen={() => (message.outcome?.canReopen ? onReopenAsk : onOpenAsk)(message.seq)}
             onReply={selection ? undefined : (text) => onQuote(message.seq, text)}
           />
         </motion.div>
