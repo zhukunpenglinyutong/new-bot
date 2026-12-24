@@ -169,7 +169,7 @@ it('does not restore the old attachments and quote when a message is recalled an
   ])
   await user.click(screen.getByRole('textbox'))
   await user.keyboard('{arrowup}{enter}')
-  expect(onSend).toHaveBeenCalledWith('以前的回答', [], null)
+  expect(onSend).toHaveBeenCalledWith('以前的回答', [], null, undefined)
 })
 
 it('recalls a message sent several times in a row once', async () => {
@@ -240,5 +240,5 @@ it('starts a free-text reply to one pending question without sending until the u
   expect(screen.getByRole('textbox', { name: '回复…' })).toHaveFocus()
   expect(onSend).not.toHaveBeenCalled()
   await user.keyboard('等明天开完会再决定{enter}')
-  expect(onSend).toHaveBeenCalledWith('等明天开完会再决定', [], 2)
+  expect(onSend).toHaveBeenCalledWith('等明天开完会再决定', [], 2, expect.any(Function))
 })

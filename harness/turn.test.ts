@@ -14,7 +14,7 @@ function setup(model: MockLanguageModelV4) {
     botId: 'writer',
     transcriptId: 'writer',
     runId: 'run',
-    model: { model, name: () => model.modelId, fallbackFrom: () => undefined },
+    model: { model, current: model, name: () => model.modelId, fallbackFrom: () => undefined },
     system: '',
     messages: [{ role: 'user' as const, content: '写一段' }],
     tools: {},

@@ -18,12 +18,13 @@ type Filter = (typeof FILTERS)[number]
 interface Props {
   panel: PanelData
   runs: Run[]
+  onDeleteMiniApp: (app: MiniApp) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onFill: (text: string) => void
   onOpen: (path: string) => void
 }
 
-export function LibraryTab({ panel, runs, thumbUrl, onFill, onOpen }: Props) {
+export function LibraryTab({ panel, runs, onDeleteMiniApp, thumbUrl, onFill, onOpen }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   return (
     <>
@@ -37,7 +38,14 @@ export function LibraryTab({ panel, runs, thumbUrl, onFill, onOpen }: Props) {
         </div>
       </LayoutGroup>
       {filter === 'miniApps' ? (
-        <MiniAppsTab miniApps={panel.miniApps} runs={runs} tasks={panel.tasks} thumbUrl={thumbUrl} onFill={onFill} />
+        <MiniAppsTab
+          miniApps={panel.miniApps}
+          runs={runs}
+          tasks={panel.tasks}
+          onDelete={onDeleteMiniApp}
+          thumbUrl={thumbUrl}
+          onFill={onFill}
+        />
       ) : (
         <LibraryList panel={panel} filter={filter} onOpen={onOpen} />
       )}

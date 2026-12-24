@@ -11,6 +11,7 @@ export const modelIdOf = (model: ModelObject) => model.modelId
 /** What a run calls: the model chosen for it, or the main model standing in for one that is gone or cannot be reached. */
 export interface RunModel {
   model: LanguageModel
+  readonly current: ModelObject
   name: () => string // the model the latest call ran on, for its entries and usage
   fallbackFrom: () => string | undefined // the chosen model once the main one has stood in for it
 }
@@ -28,7 +29,7 @@ export interface ModelChoices {
  * is not asked again mid-run.
  */
 export function runModel(main: ModelObject, chosen: ModelChoice | undefined, choices: ModelChoices): RunModel {
-  const onMain = { model: main, name: () => modelIdOf(main) }
+  const onMain = { model: main, current: main, name: () => modelIdOf(main) }
   if (!chosen) return { ...onMain, fallbackFrom: () => undefined }
   const model = choices.modelOf(chosen)
   if (!model) return { ...onMain, fallbackFrom: () => chosen.model }
@@ -52,6 +53,9 @@ export function runModel(main: ModelObject, chosen: ModelChoice | undefined, cho
         wrapStream: ({ doStream, params }) => tryChosen(doStream, () => standIn.doStream(params)),
       },
     }),
+    get current() {
+      return hasFallenBack ? main : model
+    },
     name: () => (hasFallenBack ? modelIdOf(main) : chosen.model),
     fallbackFrom: () => (hasFallenBack ? chosen.model : undefined),
   }

@@ -11,7 +11,7 @@ import {
 } from '../../shared/bridge'
 import type { DevicesView } from '../../shared/devices'
 import type { FlowSaved } from '../../shared/flow'
-import { latestVersion, type MiniApp } from '../../shared/miniApp'
+import { checkMiniAppDeletion, latestVersion, type MiniApp } from '../../shared/miniApp'
 import { miniAppPage } from '../../shared/miniAppPage'
 import { DEFAULT_LIMITS } from '../../shared/limits'
 import { newId } from '../../shared/newId'
@@ -31,6 +31,7 @@ import { DEMO_REVIEW_ROUTINE, demoDutyPlan, demoOkr } from './demoDuty'
 import { demoBackup } from './demoBackup'
 import { demoLibrary } from './demoLibrary'
 import { demoConnectors } from './demoConnectors'
+import { demoCollaborations } from './demoCollaborations'
 import { demoCustomization } from './demoCustomization'
 import { demoTraces } from './demoDebug'
 import { DEMO_MINI_APP_FILES } from './demoMiniApps'
@@ -166,7 +167,10 @@ export function createDemoBridge(): AppBridge {
     panels.set(offer.botId, { ...panel, duty, routines })
     emit({ kind: 'routines', botId: offer.botId, routines })
   }
+  const collaborations = demoCollaborations(panels, emit)
   const replyTo = (botId: string, text: string) => {
+    if (text.trim().toLowerCase() === strings().collaboration.demo.keyword)
+      return collaborations.offer(botId, transcripts.get(botId)?.at(-1)?.seq ?? 1) ?? AUTO_REPLY
     if (text.toLowerCase().includes(LEARN_WORD)) return learnFlow(botId)
     if (text.includes(SKILL_LINK)) return offerSkill(botId)
     if (text.includes(strings().bot.okr.draftStarter)) return offerDuty(botId, true)
@@ -208,6 +212,7 @@ export function createDemoBridge(): AppBridge {
   }
 
   return {
+    ...collaborations.bridge,
     isMac: false,
     getLanguage: async () => browserLanguage(),
     setLanguage: async (language) => saveBrowserLanguage(language),
@@ -219,9 +224,10 @@ export function createDemoBridge(): AppBridge {
         return path
       })
       const entries = transcripts.get(botId) ?? []
-      const target = quoteSeq ?? (files.length ? null : questionForAnswer(pendingDecisions(entries, Date.now()), text))
+      const pending = pendingDecisions(entries, Date.now())
+      const target = quoteSeq ?? (files.length ? null : questionForAnswer(pending, text))
       const quoted = entries.find((entry) => entry.seq === target)
-      const quoteText = quoted && quotedText(quoted)
+      const quoteText = quoted && quotedText(quoted, pending)
       const quote = quoted && quoteText !== undefined ? { seq: quoted.seq, text: quoteText } : undefined
       const miniApp = miniAppId === null ? undefined : sentFrom(botId, miniAppId, false)
       append(botId, {
@@ -274,7 +280,8 @@ export function createDemoBridge(): AppBridge {
         apps.map((app) => (app.id === miniAppId ? { ...app, versions: [...app.versions, restored] } : app)),
       )
     },
-    async deleteMiniApp(botId, miniAppId) {
+    async deleteMiniApp(botId, miniAppId, expected) {
+      checkMiniAppDeletion(miniAppOf(botId, miniAppId), expected)
       setMiniApps(botId, (apps) => apps.filter((app) => app.id !== miniAppId))
     },
     miniAppHtml: async (_botId, miniAppId, version) => pageOf(miniAppId, version),

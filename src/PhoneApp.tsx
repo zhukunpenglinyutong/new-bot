@@ -13,7 +13,7 @@ import { ChatView } from './chat/ChatView'
 import { createDrafts, fillWith } from './chat/drafts'
 import { useIslandNotices } from './island/useIslandNotices'
 import { MiniAppHost } from './miniApp/MiniAppHost'
-import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
+import { deleteMiniApp, EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Preferences } from './preferences'
@@ -134,7 +134,9 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
     <MotionConfig reducedMotion="user">
       <BotActivityContext value={activity.activities}>
         <NavigationContext value={navigation}>
-          <TasksContext value={{ ...harness.tasks, amend: undefined }}>
+          <TasksContext
+            value={{ ...harness.tasks, amend: undefined, collaborations: undefined, answerCollaboration: undefined }}
+          >
             <SkillsContext value={{ reader: bridge }}>
               <div data-list={!bot || undefined} className="flex h-dvh flex-col overflow-hidden data-list:bg-side">
                 {status === 'offline' && <ConnectionBanner />}
@@ -149,8 +151,8 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       sendKey={PREFERENCES.sendKey}
                       attachmentUrl={bridge.attachmentUrl}
                       onOpenFile={(path) => harness.openLibraryItem(bot.id, path)}
-                      onSend={(text, files, quoteSeq) =>
-                        harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                      onSend={(text, files, quoteSeq, onFailure) =>
+                        harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null, onFailure)
                       }
                       onStopReply={() => harness.stopReply(bot.id)}
                       onDelete={(seqs) => harness.deleteMessages(bot.id, seqs)}
@@ -198,6 +200,7 @@ export function PhoneApp({ bridge, connection, initialSidebar }: Props) {
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={runs.runs.filter((run) => run.botId === bot.id)}
+                      onDeleteMiniApp={(app) => deleteMiniApp(bridge, dispatchRuns, bot.id, app)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(routineId, isEnabled) =>
                         harness.setRoutineEnabled(bot.id, routineId, isEnabled)

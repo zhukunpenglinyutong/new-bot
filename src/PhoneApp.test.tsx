@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
+import { strings } from '../shared/strings'
 import { createDemoBridge } from './demo/demoBridge'
 import { DEMO_SIDEBAR } from './demo/demoData'
 import { PhoneApp } from './PhoneApp'
@@ -104,6 +105,32 @@ it('opens a mini app from the library and closes the panel on the phone', async 
   expect(screen.queryByRole('complementary', { name: 'Bot 详情' })).toBeNull()
 })
 
+it('removes a mini app from the phone dock after deletion even before the panel update arrives', async () => {
+  const { bot, chat, demo, demoApps, miniApp } = strings()
+  const name = demoApps.revenue.name
+  const deleteMiniApp = vi.fn(async () => {})
+  renderPhone({ ...createDemoBridge(), deleteMiniApp })
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(demo.bots.content) }))
+  await userEvent.click(await screen.findByRole('button', { name: miniApp.card.open(name) }))
+  const app = within(screen.getByRole('region', { name }))
+  await userEvent.click(app.getByRole('button', { name: miniApp.window.minimize }))
+  const dock = within(screen.getByRole('toolbar', { name: miniApp.dock.title }))
+  const docked = dock.getByRole('button', { name: new RegExp(`^${name} v2`) })
+
+  await userEvent.click(screen.getByRole('button', { name: chat.view.showPanel }))
+  const panel = within(screen.getByRole('complementary', { name: bot.panel.details }))
+  await userEvent.click(panel.getByRole('button', { name: bot.panel.tabs.library }))
+  await userEvent.click(panel.getByRole('button', { name: bot.panel.filters.miniApps }))
+  await userEvent.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  await userEvent.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
+  expect(deleteMiniApp).toHaveBeenCalledExactlyOnceWith('content', 'revenue', {
+    version: 2,
+    dataAt: expect.any(Number),
+  })
+  await waitFor(() => expect(docked).not.toBeInTheDocument())
+})
+
 it('puts the edit of a docked mini app into the message box of its bot when asked from the list', async () => {
   renderPhone()
   await userEvent.click(screen.getByRole('button', { name: /内容运营/ }))
@@ -129,6 +156,49 @@ it('counts what waits beside the title, and drops the card to answer it below', 
   await userEvent.click(screen.getByRole('button', { name: '先不订' }))
   expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
+})
+
+it('lets the user reopen automatically closed options on the phone without sending an answer', async () => {
+  const bridge = createDemoBridge()
+  const send = vi.spyOn(bridge, 'send')
+  const restore = vi.spyOn(bridge, 'ignoreAsk')
+  const { emit } = renderPhone(bridge)
+  await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '1 件等你决定' }))
+  await emit({
+    kind: 'entry',
+    botId: 'travel',
+    entry: { kind: 'ask-ignored', seq: 4, at: Date.now(), ask: 3, isAutomatic: true },
+  })
+  expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.getByText('已自动收起')).toBeVisible())
+  await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
+  await userEvent.click(screen.getByRole('button', { name: /恢复选项/ }))
+  expect(restore).toHaveBeenCalledExactlyOnceWith('travel', 3, false)
+  await waitFor(() => expect(screen.getByRole('button', { name: '先不订' })).toBeVisible())
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('shows the revised options on the phone and marks the old ones as replaced without recording an answer', async () => {
+  const { emit } = renderPhone()
+  await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '1 件等你决定' }))
+  expect(screen.getByRole('button', { name: '先不订' })).toBeInTheDocument()
+  await emit({
+    kind: 'entry',
+    botId: 'travel',
+    entry: {
+      kind: 'tool',
+      name: 'ask_user',
+      seq: 4,
+      at: Date.now(),
+      output: { question: '哪天预订？', answers: ['周五', '周六'], replaces: [3] },
+    },
+  })
+  await waitFor(() => expect(screen.getByText('已换成新选项')).toBeVisible())
+  await userEvent.click(screen.getByRole('button', { name: '1 件等你决定' }))
+  expect(screen.getByRole('button', { name: '周五' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
 })
 
 it('previews files offered for another bot while leaving installation to the computer', async () => {
@@ -211,4 +281,16 @@ it('stops at a page that says so once the computer removed this device', () => {
   phone.setConnection('removed')
   expect(screen.getByRole('heading', { name: '这台设备已被移除' })).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'New Bot' })).not.toBeInTheDocument()
+})
+
+it('opens a phone chat even when the browser does not implement Map.groupBy', async () => {
+  const original = Object.getOwnPropertyDescriptor(Map, 'groupBy')
+  try {
+    Reflect.deleteProperty(Map, 'groupBy')
+    renderPhone()
+    await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+  } finally {
+    if (original) Object.defineProperty(Map, 'groupBy', original)
+  }
 })

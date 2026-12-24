@@ -31,7 +31,12 @@ interface TurnOptions {
   messages: ModelMessage[]
   tools: ToolSet
   steering?: Experimental_Steering
-  requiredAsk?: { reminder: string; missing: string }
+  requiredAsk?: {
+    reminder: string
+    missing: string
+    receipt?: () => string | undefined
+    accepts?: (name: string, output: unknown) => boolean
+  }
   maxSteps: number
   silenceSeconds: number // the model sending nothing for this long ends the run with an error
   abortSignal?: AbortSignal // ends the run at once, tool calls under way included: a task stopped or timed out
@@ -101,7 +106,11 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
       steering = experimental_createSteering()
       void steering.queue(options.requiredAsk.reminder)
       stopWhen.push(({ steps }) => {
-        hasAsk = steps[steps.length - 1].toolResults.some(({ toolName, output }) => askFromTool(toolName, output))
+        const accepts = options.requiredAsk?.accepts
+        hasAsk = steps[steps.length - 1].toolResults.some(({ toolName, output }) => {
+          if (!accepts || toolName === 'ask_user') return askFromTool(toolName, output)
+          return accepts(toolName, output)
+        })
         return hasAsk
       })
     }
@@ -190,6 +199,8 @@ export async function runTurn(options: TurnOptions): Promise<{ closing?: Paragra
     const broken = finishReason && brokenFinish()[finishReason]
     if (broken) throw new Error(broken)
     if (options.requiredAsk && !hasAsk && !halt.signal.aborted) throw new Error(options.requiredAsk.missing)
+    const receipt = options.requiredAsk?.receipt?.()
+    if (receipt && hasAsk && hasBot()) onEntry(store.append(transcriptId, { kind: 'bot', text: receipt }))
     return { closing, finishReason }
   } catch (error) {
     failure = describeError(error).message

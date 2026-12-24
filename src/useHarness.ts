@@ -1,14 +1,16 @@
 import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { Bot, SectionByName } from '../shared/bot'
+import type { Collaboration } from '../shared/collaboration'
 import type { Trace } from '../shared/debug'
 import { type Entry, type HarnessEvent, type AppBridge, type TaskView, isUnfinished } from '../shared/bridge'
+import { pendingDecisions } from '../shared/decisions'
 import { isDutyRequest } from '../shared/duty'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { SidebarState } from '../shared/sidebar'
 import { EMPTY_THREAD, harnessState } from './harnessState'
 import type { Tasks } from './TasksContext'
 import { ipcErrorMessage } from './ipcErrorMessage'
-import type { Drafts } from './chat/drafts'
+import { type Drafts, dropQuotes } from './chat/drafts'
 import { createStreamedReplies } from './chat/streamedReplies'
 import { earlierInSession } from './task/earlierInSession'
 import { strings } from '../shared/strings'
@@ -36,6 +38,21 @@ export function useHarness(bridge: AppBridge, options: Options) {
   const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const [isOkrOn, setIsOkrOn] = useState(false)
   const [streamedReplies] = useState(createStreamedReplies)
+  const [collaborations, setCollaborations] = useState<{ botId: string; items: Collaboration[] }>()
+  const currentRead = useRef<Promise<Collaboration[]>>(null)
+  const readCollaborations = useEffectEvent((botId: string) => {
+    const read = bridge.collaborations?.(botId)
+    if (!read) return
+    currentRead.current = read
+    read.then(
+      (items) => {
+        if (currentRead.current === read) setCollaborations({ botId, items })
+      },
+      (error) => {
+        if (currentRead.current === read) report(strings().collaboration.read, error)
+      },
+    )
+  })
   const preparing = useRef(new Map<string, Promise<void>>())
   const pendingQuotes = useRef(new Set<{ botId: string; seq: number }>())
   const historyReads = useRef(new Map<string, Set<number> | null>()) // deletions during the read; null once loaded
@@ -52,6 +69,9 @@ export function useHarness(bridge: AppBridge, options: Options) {
   )
   const onEvent = useEffectEvent((event: HarnessEvent) => {
     switch (event.kind) {
+      case 'collaborations':
+        if (event.botId === options.activeId) readCollaborations(event.botId)
+        return
       case 'busy':
         dispatch({ ...event, since: Date.now(), draw: Math.random() })
         return options.onBusy(event.botId, event.busy)
@@ -61,8 +81,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
       case 'deleted': {
         const deleted = historyReads.current.get(event.botId)
         if (deleted) for (const seq of event.seqs) deleted.add(seq)
-        const quote = options.drafts.of(event.botId).quote
-        if (quote && event.seqs.includes(quote.seq)) options.drafts.edit(event.botId, () => ({ quote: null }))
+        options.drafts.edit(event.botId, dropQuotes(event.seqs))
         for (const pending of pendingQuotes.current) {
           if (pending.botId === event.botId && event.seqs.includes(pending.seq)) pendingQuotes.current.delete(pending)
         }
@@ -136,6 +155,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
 
   useEffect(() => {
     const botId = options.activeId
+    readCollaborations(botId)
     if (historyReads.current.has(botId)) return
     const deleted = new Set<number>()
     historyReads.current.set(botId, deleted)
@@ -218,6 +238,8 @@ export function useHarness(bridge: AppBridge, options: Options) {
         return thread.panel.tasks.find((task) => task.id === taskId) ?? thread.pastTasks[taskId]
       },
       processOf: (botId, taskId) => threads[botId]?.processes[taskId],
+      collaborations: collaborations?.botId === options.activeId ? collaborations.items : undefined,
+      answerCollaboration: bridge.answerCollaboration,
       taskConclusion: bridge.taskConclusion,
       reviewRoutineReports: bridge.reviewRoutineReports,
       mainModel: (threads[options.activeId] ?? EMPTY_THREAD).panel.models.main,
@@ -279,18 +301,16 @@ export function useHarness(bridge: AppBridge, options: Options) {
         .deleteMessages(botId, seqs)
         .catch((error) => dispatch({ kind: 'error', botId, message: failureOf(strings().app.failures.delete, error) }))
     },
-    /**
-     * False once it failed, and the thread says why. Taking an ignore back shows the ask waiting again at once; the
-     * harness agrees a moment later, on every device.
-     */
     ignoreAsk(botId: string, seq: number, isIgnored: boolean): Promise<boolean> {
-      if (!isIgnored) dispatch({ kind: 'unignored', botId, seq })
       const ref = `${botId}#${seq}`
       const failure = isIgnored ? strings().app.failures.ignoreAsk : strings().app.failures.unignoreAsk
       const call = (ignoreCalls.current.get(ref) ?? Promise.resolve(true))
         .then(() => bridge.ignoreAsk(botId, seq, isIgnored))
         .then(
-          () => true,
+          () => {
+            if (!isIgnored) dispatch({ kind: 'unignored', botId, seq })
+            return true
+          },
           (error) => {
             dispatch({ kind: 'error', botId, message: failureOf(failure, error) })
             return false
@@ -300,8 +320,15 @@ export function useHarness(bridge: AppBridge, options: Options) {
       return call
     },
     /** False when the message is refused before anything is sent; the thread shows why. */
-    send(botId: string, text: string, files: File[], quoteSeq: number | null, miniAppId: string | null): boolean {
-      const refusal = refusalOf(text, files, limits)
+    send(
+      botId: string,
+      text: string,
+      files: File[],
+      quoteSeq: number | null,
+      miniAppId: string | null,
+      onFailure?: () => void,
+    ): boolean {
+      const refusal = refusalOf(text, files, limits, quoteSeq, threads[botId]?.entries ?? [])
       if (refusal) {
         dispatch({ kind: 'error', botId, message: refusal })
         return false
@@ -314,6 +341,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
         if (isDuty) dispatch({ kind: 'duty-request-finished', botId })
       }
       const fail = (error: unknown) => {
+        onFailure?.()
         dispatch({ kind: 'send-failed', botId, quoteSeq, message: ipcErrorMessage(error) })
         finish()
       }
@@ -337,7 +365,17 @@ export function useHarness(bridge: AppBridge, options: Options) {
 }
 
 // checked before the bytes are read: a huge file would be loaded into memory only to be refused by the harness
-function refusalOf(text: string, files: File[], { attachmentsPerMessage, attachmentMegabytes }: Limits) {
+function refusalOf(
+  text: string,
+  files: File[],
+  { attachmentsPerMessage, attachmentMegabytes }: Limits,
+  quoteSeq: number | null,
+  entries: Entry[],
+) {
+  if (quoteSeq !== null && entries.findLast(({ seq }) => seq === quoteSeq)?.kind === 'tool') {
+    if (!pendingDecisions(entries, Date.now()).some(({ seq }) => seq === quoteSeq))
+      return strings().chat.asks.closedReply
+  }
   if (text.length > MESSAGE_MAX_CHARS) return strings().app.send.tooLong(MESSAGE_MAX_CHARS, text.length)
   if (files.length > attachmentsPerMessage) return strings().app.send.tooManyFiles(attachmentsPerMessage)
   const tooBig = files.find((file) => file.size > attachmentMegabytes * BYTES_PER_MB)

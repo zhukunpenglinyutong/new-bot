@@ -53,6 +53,15 @@ it('reads a full conclusion from the requesting chat on the paired computer', as
   expect(init?.body).toBe('["chief",7]')
 })
 
+it('sends the confirmed mini app version and data timestamp to the paired computer', async () => {
+  fetchMock.mockResolvedValue(json(200, null))
+  const { bridge } = createRemoteBridge()
+  await bridge.deleteMiniApp('chief', 'daily', { version: 2, dataAt: 100 })
+  const [url, init] = fetchMock.mock.lastCall ?? []
+  expect(url).toBe('/api/call/deleteMiniApp')
+  expect(JSON.parse(String(init?.body))).toEqual(['chief', 'daily', { version: 2, dataAt: 100 }])
+})
+
 it('knows it was removed once the computer turns a call away', async () => {
   fetchMock.mockResolvedValue(json(401, { message: '这台设备还没连上电脑' }))
   const { bridge, connection } = createRemoteBridge()

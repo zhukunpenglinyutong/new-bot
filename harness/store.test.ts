@@ -514,6 +514,34 @@ it('counts each question until the user replies to it or ignores it', () => {
   expect(store.decisionCount('chief')).toBe(1)
 })
 
+it('keeps replaced questions closed after reopening and leaves the same numbers in other chats alone', () => {
+  const store = createStore(file)
+  store.append('secretary', askUser)
+  store.append('chief', askUser)
+  store.append('chief', askUser)
+  store.append('chief', { ...askUser, output: { ...askUser.output, replaces: [1, 2] } })
+  store.close()
+  const reopened = createStore(file)
+  expect(reopened.decisions('chief').map(({ seq }) => seq)).toEqual([3])
+  expect(reopened.decisions('chief')).toEqual(pendingDecisions(reopened.history('chief'), Date.now()))
+  expect(reopened.decisionCount('secretary')).toBe(1)
+  reopened.close()
+})
+
+it('preserves an automatic closure across restarts until the user reopens that question', () => {
+  const store = createStore(file)
+  store.append('chief', askUser)
+  store.append('chief', { kind: 'user', text: '不补了，改做周报。' })
+  store.append('chief', { kind: 'ask-ignored', ask: 1, isAutomatic: true })
+  store.close()
+  const reopened = createStore(file)
+  expect(reopened.history('chief').at(-1)).toMatchObject({ kind: 'ask-ignored', ask: 1, isAutomatic: true })
+  expect(reopened.decisionCount('chief')).toBe(0)
+  reopened.unignoreAsk('chief', 1)
+  expect(reopened.decisions('chief').map(({ seq }) => seq)).toEqual([1])
+  reopened.close()
+})
+
 it('takes an ignore back: the ask waits again and the record is gone from every read', () => {
   const store = createStore(file)
   store.append('chief', askUser)

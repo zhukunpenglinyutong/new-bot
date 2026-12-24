@@ -1,7 +1,14 @@
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { type RefObject, useRef, useState } from 'react'
 import type { AppBridge } from '../../shared/bridge'
-import { latestVersion, type MiniApp, MiniAppMessage } from '../../shared/miniApp'
+import {
+  latestVersion,
+  matchesMiniAppRevision,
+  type MiniApp,
+  MiniAppMessage,
+  type MiniAppRevision,
+  miniAppRevision,
+} from '../../shared/miniApp'
 import { dateLabel } from '../timeLabel'
 import type { MiniAppData } from '../harnessState'
 import { ipcErrorMessage } from '../ipcErrorMessage'
@@ -11,7 +18,7 @@ import { EASE_SHARP } from '../ui/motion'
 import { saveFile } from '../ui/saveFile'
 import { useFlash } from '../ui/useFlash'
 import { useFrameMessages, usePostToFrame } from '../ui/useFrameMessages'
-import { type Phase, type Rect, type Run, type RunEvent, runKey } from './miniAppRuns'
+import { deleteMiniApp, type Phase, type Rect, type Run, type RunEvent, runKey } from './miniAppRuns'
 import { MenuSheet, VersionsSheet } from './MiniAppSheets'
 import { MiniAppTile } from './MiniAppTile'
 import { strings } from '../../shared/strings'
@@ -47,7 +54,7 @@ export function MiniAppWindow(props: Props) {
   const [loadedStart, setLoadedStart] = useState<number | null>(null)
   const [pageError, setPageError] = useState<{ src: string; message: string } | null>(null)
   const [sheet, setSheet] = useState<Sheet | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleting, setDeleting] = useState<MiniAppRevision | null>(null)
   const [toast, flash] = useFlash<string>()
   const frameRef = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -221,7 +228,7 @@ export function MiniAppWindow(props: Props) {
               }}
               onDelete={() => {
                 setSheet(null)
-                setIsDeleting(true)
+                setDeleting(miniAppRevision(app))
               }}
               onClose={() => setSheet(null)}
             />
@@ -252,20 +259,13 @@ export function MiniAppWindow(props: Props) {
         </AnimatePresence>
       </motion.section>
       <AnimatePresence>
-        {isDeleting && (
+        {deleting && matchesMiniAppRevision(app, deleting) && (
           <ConfirmDialog
             title={words.deleteTitle(app.name)}
             body={words.deleteBody}
             confirmLabel={words.delete}
-            onConfirm={() =>
-              bridge
-                .deleteMiniApp(run.botId, run.miniAppId)
-                .then(
-                  () => dispatch({ kind: 'forget', botId: run.botId, miniAppId: run.miniAppId }),
-                  fail(words.deleteFailed),
-                )
-            }
-            onClose={() => setIsDeleting(false)}
+            onConfirm={() => deleteMiniApp(bridge, dispatch, run.botId, app).catch(fail(words.deleteFailed))}
+            onClose={() => setDeleting(null)}
           />
         )}
       </AnimatePresence>

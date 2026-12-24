@@ -1,7 +1,9 @@
 import { motion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { imageType } from '../../shared/attachment'
+import type { Collaboration } from '../../shared/collaboration'
 import { plainText } from '../../shared/plainText'
+import { CollaborationCard } from '../CollaborationCard'
 import { Icon } from '../ui/Icon'
 import { MiniAppCard } from '../miniApp/MiniAppCard'
 import { type MessageFocus, useNavigation } from '../NavigationContext'
@@ -29,6 +31,7 @@ import { strings } from '../../shared/strings'
 
 interface Props {
   messages: Message[]
+  receipts: Map<number, Collaboration[]>
   botId: string
   focus?: MessageFocus
   onRead: () => void
@@ -39,11 +42,13 @@ interface Props {
   onSelection: (event: SelectionEvent) => void
   onDelete: (seq: number) => void
   onOpenAsk: (seq: number) => void // shows a card or a question opened on the island
+  onReopenAsk: (seq: number) => void
 }
 
 // Keyed by bot: the thread fades in on switch; only messages added after mount slide up.
-export function MessageList({ messages, ...rest }: Props) {
+export function MessageList({ messages, receipts, ...rest }: Props) {
   const initialCount = useRef(messages.length)
+  const { bots } = useMentions()
   return (
     <motion.div
       className="flex flex-col gap-1.5 pt-6"
@@ -53,19 +58,27 @@ export function MessageList({ messages, ...rest }: Props) {
       transition={{ duration: 0.15 }}
     >
       {messages.map((message, index) => (
-        <MessageItem
-          key={index}
-          message={message}
-          previous={messages[index - 1]}
-          animateIn={index >= initialCount.current}
-          {...rest}
-        />
+        <Fragment key={index}>
+          <MessageItem
+            message={message}
+            previous={messages[index - 1]}
+            animateIn={index >= initialCount.current}
+            {...rest}
+          />
+          {message.kind === 'user' &&
+            !rest.selection &&
+            receipts.get(message.seq)?.map((item) => (
+              <div key={item.id} className="my-1 w-[min(460px,92%)] self-start">
+                <CollaborationCard item={item} botId={rest.botId} bots={bots} />
+              </div>
+            ))}
+        </Fragment>
       ))}
     </motion.div>
   )
 }
 
-type ItemProps = Omit<Props, 'messages'> & { message: Message; previous?: Message; animateIn: boolean }
+type ItemProps = Omit<Props, 'messages' | 'receipts'> & { message: Message; previous?: Message; animateIn: boolean }
 
 function MessageItem(props: ItemProps) {
   const { message, focus, selection, onRead } = props
@@ -99,6 +112,7 @@ function SingleMessage({
   onSelection,
   onDelete,
   onOpenAsk,
+  onReopenAsk,
   animateIn,
 }: ItemProps & { message: Exclude<Message, { kind: 'unchanged' }> }) {
   const { bots, miniApps } = useMentions()
@@ -231,7 +245,7 @@ function SingleMessage({
           <AskLine
             ask={message.ask}
             outcome={message.outcome}
-            onOpen={() => onOpenAsk(message.seq)}
+            onOpen={() => (message.outcome?.canReopen ? onReopenAsk : onOpenAsk)(message.seq)}
             onReply={selection ? undefined : (text) => onQuote(message.seq, text)}
           />
         </motion.div>

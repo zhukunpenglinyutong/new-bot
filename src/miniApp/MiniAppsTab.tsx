@@ -1,8 +1,22 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useState } from 'react'
 import type { TaskView } from '../../shared/bridge'
-import { isBeingChanged, latestVersion, type MiniApp, miniAppUpdatedAt } from '../../shared/miniApp'
+import {
+  isBeingChanged,
+  latestVersion,
+  matchesMiniAppRevision,
+  type MiniApp,
+  type MiniAppRevision,
+  miniAppRevision,
+  miniAppUpdatedAt,
+} from '../../shared/miniApp'
 import { dateLabel } from '../timeLabel'
 import { PanelAddRow } from '../bot/PanelCard'
+import { ipcErrorMessage } from '../ipcErrorMessage'
 import { useNavigation } from '../NavigationContext'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { IconButton } from '../ui/IconButton'
+import { useFlash } from '../ui/useFlash'
 import { useNow } from '../ui/useNow'
 import type { Run } from './miniAppRuns'
 import { MiniAppThumb } from './MiniAppThumb'
@@ -17,13 +31,19 @@ interface Props {
   miniApps: MiniApp[]
   runs: Run[] // of this bot's mini apps that have been opened
   tasks: TaskView[] // its recent tasks: an unfinished one with a mini app is changing it
+  onDelete: (app: MiniApp) => Promise<void>
   thumbUrl: (app: MiniApp) => string
   onFill: (text: string) => void // puts a message in the box for the user to finish and send
 }
 
-export function MiniAppsTab({ miniApps, runs, tasks, thumbUrl, onFill }: Props) {
+export function MiniAppsTab({ miniApps, runs, tasks, onDelete, thumbUrl, onFill }: Props) {
   const words = strings().miniApp.tab
+  const windowWords = strings().miniApp.window
   const { openMiniApp } = useNavigation()
+  const [deleting, setDeleting] = useState<{ id: string; revision: MiniAppRevision } | null>(null)
+  const confirming =
+    deleting && miniApps.find((app) => app.id === deleting.id && matchesMiniAppRevision(app, deleting.revision))
+  const [failure, flash] = useFlash<string>()
   const now = useNow(STATUS_REFRESH_MS)
   return (
     <>
@@ -60,12 +80,46 @@ export function MiniAppsTab({ miniApps, runs, tasks, thumbUrl, onFill }: Props) 
                     {isEditing ? words.changing : (status?.text ?? words.updated(dateLabel(miniAppUpdatedAt(app))))}
                   </small>
                 </button>
+                <IconButton
+                  icon="trash"
+                  iconSize={18}
+                  label={words.deleteApp(app.name)}
+                  variant="raised"
+                  className="absolute top-1.5 right-1.5 z-1"
+                  onClick={() => setDeleting({ id: app.id, revision: miniAppRevision(app) })}
+                />
               </li>
             )
           })}
         </ul>
       )}
       <PanelAddRow title={words.make} hint={words.makeHint} onClick={() => onFill(MAKE_TEXT)} />
+      <AnimatePresence>
+        {confirming && (
+          <ConfirmDialog
+            title={windowWords.deleteTitle(confirming.name)}
+            body={windowWords.deleteBody}
+            confirmLabel={windowWords.delete}
+            onConfirm={() =>
+              onDelete(confirming).catch((error) => flash(windowWords.deleteFailed(ipcErrorMessage(error))))
+            }
+            onClose={() => setDeleting(null)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {failure && (
+          <motion.p
+            role="alert"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none sticky bottom-2 z-10 rounded-md bg-ink/90 px-3 py-2 text-center text-sm wrap-anywhere text-canvas"
+          >
+            {failure}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </>
   )
 }

@@ -106,6 +106,29 @@ it('keeps all unanswered questions when the user moves on to a different topic',
   expect(seqs([question(1), question(2), user(3)])).toEqual([1, 2])
 })
 
+it('keeps only the latest revision of a question even after it is answered or ignored', () => {
+  const entries = [
+    question(1),
+    question(2),
+    user(3),
+    tool(4, 'ask_user', { question: '改成明天补吗？', answers: ['明天补', '不补'], replaces: [1] }),
+    user(5),
+    tool(6, 'ask_user', { question: '改成周五补吗？', answers: ['周五补', '不补'], replaces: [4] }),
+  ]
+  for (const history of [entries, entries.toReversed()]) {
+    expect(seqs(history)).toEqual([2, 6])
+    expect(seqs([...history, reply(7, 6)])).toEqual([2])
+    expect(seqs([...history, ignored(7, 6)])).toEqual([2])
+  }
+})
+
+it('allows one revision to replace several earlier questions, never a card, itself or a future question', () => {
+  const revised = tool(5, 'ask_user', { question: '怎么补？', answers: ['合并', '分开'], replaces: [1, 2, 3, 4, 5, 6] })
+  expect(seqs([question(1), dutyCard(2, 'd1'), question(3), installCard(4, 's1'), revised, question(6)])).toEqual([
+    2, 4, 5, 6,
+  ])
+})
+
 it('settles only the question a reply quotes, leaving the others waiting', () => {
   expect(seqs([question(1), question(2), reply(3, 2)])).toEqual([1])
   expect(seqs([question(1), question(2), reply(3, 2), reply(4, 1)])).toEqual([])
@@ -113,6 +136,26 @@ it('settles only the question a reply quotes, leaving the others waiting', () =>
 
 it('stops waiting on an ask the user ignored, whatever kind it is', () => {
   expect(seqs([question(1), dutyCard(2, 'd1'), installCard(3, 'k1'), ignored(4, 1), ignored(5, 2)])).toEqual([3])
+})
+
+it('only lets an automatic closure retire an earlier ordinary question', () => {
+  const entries: Entry[] = [
+    question(1),
+    dutyCard(2, 'd1'),
+    installCard(3, 's1'),
+    ...[1, 2, 3, 8].map(
+      (ask, index): Entry => ({
+        kind: 'ask-ignored',
+        at: NOW,
+        seq: 4 + index,
+        isAutomatic: true,
+        ask,
+      }),
+    ),
+    question(8),
+  ]
+  expect(seqs(entries)).toEqual([2, 3, 8])
+  expect(seqs(entries.toReversed())).toEqual([2, 3, 8])
 })
 
 it('lists the asks oldest first whatever order the entries come in', () => {

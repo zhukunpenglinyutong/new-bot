@@ -127,6 +127,14 @@ Hands-on work (research, writing files, running commands) goes to a background t
 
 When a job goes right, tell the bot to do it this way from now on. With your OK it saves how it did it as a flow: a name, when to use it, the steps and what to watch for. Every flow it has learned goes into its system prompt, and tasks and routines can be told to follow one. The panel's Flows tab lists them, and a flow mentioned in a reply opens with a click.
 
+### Handing work to another bot
+
+Try “From now on, assign issue closing after each release to Release helper and update both flows.” Name the receiving bot. If the bot asks a clarifying question, reply to that question. The receiving bot’s chat model uses your original request, the replies to those questions, its duties and relevant flows to draft changes. Review the changes on your computer. Both flows are saved together after approval. If the flow is ambiguous or either version has changed, both stay as they were.
+
+For a one-time follow-up, try “After example/project v1.0.3 is published, have Release helper check issue #47.” Once you approve it, the desktop app checks the exact release tag in the public GitHub repository, usually every 15 minutes while running. It checks overdue items on restart. You can also choose a time or wait for a task to return a conclusion. Both bots show the record under Activity. In the original chat you can cancel a pending follow-up or review the result and confirm completion.
+
+When you import data or restore a backup, follow-ups that were waiting for a trigger need your approval again. Check whether they already ran or were cancelled before you resume them. Restarting the app or moving the data folder keeps your approvals.
+
 ### Mini apps
 
 <picture>
@@ -143,7 +151,7 @@ A background task can write a page the size of a phone screen and put data in it
 - Each change to the page is a new version; a task that only replaces the data does not bump the version.
 - A docked mini app keeps receiving new data from tasks for 5 minutes, then pauses. A closed one is kept for 30 minutes; after that, opening it starts it again.
 - Pages use `window.newbot` to read and save data or message their bot. Existing mini apps keep working with their original API names.
-- Pages and data are stored under `apps/<id>/` in the library.
+- Pages and data are stored under `apps/<id>/` in the library. Deleting a mini app removes every version and its data. If the page or data changes while you review the deletion, you’ll need to confirm again.
 
 </details>
 

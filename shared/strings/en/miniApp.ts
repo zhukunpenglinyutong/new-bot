@@ -44,6 +44,7 @@ export const miniApp: Strings['miniApp'] = {
     dismiss: 'Dismiss',
     deleteTitle: (name) => `Delete “${name}”?`,
     deleteBody: 'All its versions and data will be deleted. This cannot be undone.',
+    changed: 'The mini app or its data changed. Please confirm deletion again.',
     delete: 'Delete',
     more: 'More',
     minimize: 'Minimize to the dock',
@@ -55,6 +56,7 @@ export const miniApp: Strings['miniApp'] = {
     intro:
       'What words and pictures can’t show, the bot makes into a mini app: tap, filter and change it, and its data stays current.',
     list: 'Mini apps',
+    deleteApp: (name) => `Delete mini app ${name}`,
     changing: 'Changing…',
     updated: (date) => `Updated ${date}`,
     make: 'Have it make a mini app',

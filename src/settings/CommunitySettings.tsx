@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { REPOSITORY_URL } from '../../shared/appIdentity'
+import { REPOSITORY_URL, WEBSITE_URL } from '../../shared/appIdentity'
 import { strings } from '../../shared/strings'
 import { Dialog } from '../ui/Dialog'
 import { Icon } from '../ui/Icon'
@@ -15,7 +15,24 @@ import wechatCode from './community/wechat-qr.png'
 export function CommunitySettings() {
   const words = strings().settings.community
   return (
-    <SettingsPage title={strings().settings.dialog.pages.community}>
+    <SettingsPage
+      title={strings().settings.dialog.pages.community}
+      actions={
+        <a
+          data-button
+          href={WEBSITE_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={words.websiteLabel}
+          className="group inline-flex h-8 items-center rounded-md border border-line bg-surface pr-2.5 pl-3 text-sm focus-visible:ring-2 focus-visible:ring-accent motion-safe:transition-transform motion-safe:ease-sharp"
+        >
+          <span className="flex items-center gap-2 text-soft">
+            {words.website}
+            <ExternalArrow />
+          </span>
+        </a>
+      }
+    >
       <WeChatCard />
       <section className="relative isolate mt-5 min-h-[min(206px,30vh)] overflow-hidden rounded-xl p-7 [@media(height<680px)]:py-5">
         <img src={night} alt="" className="pointer-events-none absolute inset-0 -z-10 size-full" />
@@ -31,12 +48,18 @@ export function CommunitySettings() {
           className="group mt-7 inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3.5 text-sm font-medium text-canvas focus-visible:ring-2 focus-visible:ring-accent [@media(height<680px)]:mt-4"
         >
           {words.feedback}
-          <span className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5">
-            <Icon name="arrowUpRight" size={16} />
-          </span>
+          <ExternalArrow />
         </a>
       </section>
     </SettingsPage>
+  )
+}
+
+function ExternalArrow() {
+  return (
+    <span className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5">
+      <Icon name="arrowUpRight" size={16} />
+    </span>
   )
 }
 

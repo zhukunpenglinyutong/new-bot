@@ -6,10 +6,7 @@ export interface DiffLine {
 // past this many cells the table takes too long: the changed middle shows as all removed, then all added
 const MAX_DIFF_CELLS = 4_000_000
 
-/** `after` line by line against `before`: kept, removed and added lines in reading order. */
-export function lineDiff(before: string, after: string): DiffLine[] {
-  const old = before.split('\n')
-  const next = after.split('\n')
+export function lineDiff(old: string[], next: string[]): DiffLine[] {
   let start = 0
   while (start < old.length && start < next.length && old[start] === next[start]) start++
   let end = 0

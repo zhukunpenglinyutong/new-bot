@@ -2,7 +2,9 @@ import { expect, it } from 'vitest'
 import { lineDiff } from './lineDiff'
 
 const marks = (before: string, after: string) =>
-  lineDiff(before, after).map(({ kind, text }) => `${{ same: ' ', added: '+', removed: '-' }[kind]}${text}`)
+  lineDiff(before.split('\n'), after.split('\n')).map(
+    ({ kind, text }) => `${{ same: ' ', added: '+', removed: '-' }[kind]}${text}`,
+  )
 
 it('keeps unchanged lines and marks the ones removed and added in between', () => {
   expect(marks('a\nb\nc\nd', 'a\nx\nc\nd\ne')).toEqual([' a', '-b', '+x', ' c', ' d', '+e'])

@@ -1,5 +1,6 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { strings } from '../../shared/strings'
 import { createDemoBridge } from '../demo/demoBridge'
 import { renderDemoApp } from '../demo/renderDemoApp'
 
@@ -55,6 +56,70 @@ it('opens a mini app from the library when the old mini apps tab was saved', asy
   await user.click(panel.getByRole('button', { name: '全部' }))
   await user.click(panel.getByRole('button', { name: '打开小程序 收入汇总' }))
   expect(screen.getByRole('region', { name: '收入汇总' })).toBeVisible()
+})
+
+async function openMiniApps() {
+  const { user, bridge } = await openContentBot()
+  const { bot, chat } = strings()
+  await user.click(screen.getByRole('button', { name: chat.view.showPanel }))
+  const panel = within(screen.getByRole('complementary', { name: bot.panel.details }))
+  await user.click(panel.getByRole('button', { name: bot.panel.tabs.library }))
+  await user.click(panel.getByRole('button', { name: bot.panel.filters.miniApps }))
+  return { user, bridge, panel }
+}
+
+it('deletes only the chosen mini app after confirmation without opening it', async () => {
+  const { user, bridge, panel } = await openMiniApps()
+  const remove = vi.spyOn(bridge, 'deleteMiniApp')
+  const { demoApps, miniApp } = strings()
+  const name = demoApps.daily.name
+  await user.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  expect(screen.queryByRole('region', { name })).toBeNull()
+  expect(remove).not.toHaveBeenCalled()
+  await user.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
+  expect(remove).toHaveBeenCalledExactlyOnceWith('content', 'daily', { version: 1, dataAt: expect.any(Number) })
+  expect(panel.queryByText(name)).toBeNull()
+  expect(panel.getByText(demoApps.revenue.name)).toBeVisible()
+})
+
+it('closes a deletion confirmation when a new version arrives in the list', async () => {
+  const { user, bridge, panel } = await openMiniApps()
+  const remove = vi.spyOn(bridge, 'deleteMiniApp')
+  const { demoApps, miniApp } = strings()
+  const name = demoApps.revenue.name
+  await user.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  await act(() => bridge.restoreMiniApp('content', 'revenue', 1))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(remove).not.toHaveBeenCalled()
+  expect(panel.getByRole('button', { name: /收入汇总\s*v3/ })).toBeVisible()
+})
+
+it('closes a deletion confirmation in the window when the data changes', async () => {
+  const { user, bridge } = await openRevenueFromChat()
+  const remove = vi.spyOn(bridge, 'deleteMiniApp')
+  const { demoApps, miniApp } = strings()
+  const app = within(screen.getByRole('region', { name: demoApps.revenue.name }))
+  await user.click(app.getByRole('button', { name: miniApp.window.more }))
+  await user.click(app.getByRole('button', { name: miniApp.sheet.delete }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(demoApps.revenue.name) })
+  await act(() => bridge.saveMiniAppData('content', 'revenue', { total: 1 }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(remove).not.toHaveBeenCalled()
+})
+
+it('shows the deletion error and keeps the mini app open if deletion fails', async () => {
+  const { user, bridge, panel } = await openMiniApps()
+  vi.spyOn(bridge, 'deleteMiniApp').mockRejectedValue(new Error('offline'))
+  const { demoApps, miniApp } = strings()
+  const name = demoApps.revenue.name
+  await user.click(panel.getByText(name))
+  await user.click(panel.getByRole('button', { name: miniApp.tab.deleteApp(name) }))
+  const dialog = screen.getByRole('dialog', { name: miniApp.window.deleteTitle(name) })
+  await user.click(within(dialog).getByRole('button', { name: miniApp.window.delete }))
+  expect(await panel.findByRole('alert')).toHaveTextContent(miniApp.window.deleteFailed('offline'))
+  expect(screen.getByRole('region', { name })).toBeVisible()
 })
 
 it("lists the bot's mini apps with their versions under the library filter", async () => {

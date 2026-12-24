@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { HarnessEvent } from '../shared/bridge'
 import { deleteMiniApp, miniAppHtml, miniAppTools, restoreMiniApp, saveMiniAppData } from './miniApps'
 import { createStore, type Store } from './store'
@@ -79,7 +79,34 @@ it('restores an old page as a new version', async () => {
 
 it('deletes a mini app with its files', async () => {
   const saved = await savedId({})
-  deleteMiniApp(context(), saved)
+  deleteMiniApp(context(), saved, { version: 1, dataAt: null })
   expect(apps()).toEqual([])
   expect(fs.existsSync(workspace.resolve(`apps/${saved}`))).toBe(false)
+})
+
+it.each(['page', 'data'])('refuses a stale deletion after the %s changed and keeps the files', async (change) => {
+  const saved = await savedId({})
+  if (change === 'page') await saveApp({ id: saved, name: '归档' })
+  else saveMiniAppData(context(), saved, { total: 2 })
+  expect(() => deleteMiniApp(context(), saved, { version: 1, dataAt: null })).toThrow('重新确认')
+  expect(apps()).toHaveLength(1)
+  expect(fs.existsSync(workspace.resolve(`apps/${saved}/v1.html`))).toBe(true)
+})
+
+it('accepts the previous device deletion format without revision data', async () => {
+  const saved = await savedId({})
+  deleteMiniApp(context(), saved)
+  expect(apps()).toEqual([])
+})
+
+it('invalidates a deletion even if two data saves share a clock tick', async () => {
+  const id = await savedId({})
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1000)
+  try {
+    const dataAt = saveMiniAppData(context(), id, { total: 1 })
+    saveMiniAppData(context(), id, { total: 2 })
+    expect(() => deleteMiniApp(context(), id, { version: 1, dataAt })).toThrow('重新确认')
+  } finally {
+    clock.mockRestore()
+  }
 })

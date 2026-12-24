@@ -1,20 +1,24 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { experimental_createSteering, type Experimental_Steering, type ToolSet } from 'ai'
+import { experimental_createSteering, type Experimental_Steering } from 'ai'
 import { canControlTask, type HarnessEvent, isUnfinished, type TaskResult, type TaskView } from '../shared/bridge'
+import type { FollowUp } from '../shared/collaboration'
 import { type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import { strings } from '../shared/strings'
 import { newId } from '../shared/newId'
 import type { CliTools } from './cliTools'
 import type { CodingAgents } from './codingAgents'
 import { codingAgentTools } from './codingAgentTools'
+import { collaborationSource, notifyCollaboration } from './collaborationStore'
 import { describeError, NoKeyError } from './describeError'
+import { createFollowUps } from './followUps'
+import { type ActiveTask, guardedTools } from './guardedTools'
 import { historyTools } from './historyTools'
 import { libraryItems } from './library'
 import { type Mcp, serversOf } from './mcp'
 import { miniAppTools } from './miniApps'
 import { isUnchangedReport } from './routineReports'
 import { taskSystem } from './prompt'
-import { ProcessStopError, STOP_TIMEOUT_MS } from './processTree'
+import { STOP_TIMEOUT_MS } from './processTree'
 import { cliChange, partChange } from './taskProcess'
 import { createTaskRecorder } from './taskRecorder'
 import { type ModelChoices, type ModelObject, type RunModel, runModel } from './runModel'
@@ -32,13 +36,6 @@ type Conclusion = Pick<TaskResult, 'text' | 'isClipped' | 'isUnchanged'>
 
 export const RECENT_TASKS = 20
 const TIMED_OUT = 'timed-out'
-
-interface ActiveTask {
-  controller: AbortController
-  steering: Experimental_Steering
-  processes: Set<Promise<unknown>>
-  unconfirmed: Promise<void>[]
-}
 
 interface TaskRunnerOptions {
   store: Store
@@ -68,6 +65,9 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   let waiting: string[] = []
   const publish = (botId: string) => emit({ kind: 'tasks', botId, tasks: taskViews(store, botId) })
   const recorder = createTaskRecorder({ store, emit, publish })
+  const followUps = createFollowUps(store, emit, (item, brief) => {
+    start({ brief, title: item.title, requestedBy: item.from, botId: item.to, source: { kind: 'chat' } }, item)
+  })
   for (const result of store.pendingResults()) {
     const botId = store.task(result.taskId)?.requestedBy
     if (botId && store.get().bots[botId]) store.append(botId, result)
@@ -80,15 +80,27 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     if (result) store.append(task.requestedBy, result)
   }
 
-  function start({ brief, ...fields }: NewTask): Task {
+  function start({ brief, ...fields }: NewTask, followUp?: FollowUp): Task {
     if (isClosing) throw new Error(strings().harness.tasks.quitting)
     const status = running.size < limits().runningTasks ? 'running' : 'waiting'
     const bot = store.get().bots[fields.botId]
     const flow = bot?.flows.find((candidate) => candidate.id === fields.flowId)
     const model = fields.model ?? flow?.model ?? bot?.taskModel
     const task: Task = { ...fields, model, id: newId('t'), status, statusText: '', createdAt: Date.now() }
-    store.saveTask(task)
-    store.append(task.id, { kind: 'from-bot', from: task.requestedBy, text: brief })
+    store.transaction(() => {
+      store.saveTask(task)
+      store.append(task.id, { kind: 'from-bot', from: task.requestedBy, text: brief })
+      if (followUp)
+        store.collaborations.save({
+          ...followUp,
+          status: 'running',
+          taskId: task.id,
+          updatedAt: Date.now(),
+          problem: undefined,
+          nextCheckAt: undefined,
+        })
+    })
+    if (followUp) notifyCollaboration(emit, followUp)
     publish(task.botId)
     if (status === 'running') launch(task)
     else waiting = [...waiting, task.id]
@@ -203,7 +215,9 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   }
 
   function saveStop(task: Task, failureReason?: string) {
-    store.saveTask({ ...task, status: failureReason ? 'failed' : 'stopped', endedAt: Date.now(), failureReason })
+    const stopped: Task = { ...task, status: failureReason ? 'failed' : 'stopped', endedAt: Date.now(), failureReason }
+    store.saveTask(stopped)
+    void followUps.checkFollowUps(stopped)
   }
 
   function endAborted(taskId: string, active: ActiveTask, run: RunModel | null) {
@@ -243,7 +257,10 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     const codingAgents = await options.codingAgents.found()
     const cliToolRules = await options.cliTools.rules()
     const [first] = store.range(task.id, 1, 1)
-    const brief = first?.kind === 'from-bot' ? first.text : ''
+    const followUp = store.collaborations.byTask(task.id)
+    if (!store.get().bots[task.requestedBy]) throw new Error(strings().harness.unknownBot(task.requestedBy))
+    if (followUp && !collaborationSource(store, followUp)) throw new Error(strings().harness.followUps.sourceMissing)
+    const brief = (first?.kind === 'from-bot' ? first.text : '') + (task.flowId ? followUps.flowNote(task.botId) : '')
     const from =
       task.source.kind === 'routine'
         ? `例行任务「${task.title}」到点了`
@@ -302,7 +319,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
             error: strings().harness.tasks.stopFailed,
           }),
         () => {
-          if (abortSignal.aborted) return false
+          if (abortSignal.aborted || (followUp && !collaborationSource(store, followUp))) return false
           const current = store.task(task.id)
           return current?.status === 'running' && !current.amendments?.some((change) => !change.isDelivered)
         },
@@ -334,6 +351,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     if (task?.status !== 'running') return
     const result = saveResult(task, status, conclusion, run)
     publish(task.botId)
+    void followUps.checkFollowUps({ ...task, status })
     if (result) deliver(task.requestedBy, result)
   }
 
@@ -366,6 +384,7 @@ export function createTaskRunner(options: TaskRunnerOptions) {
   function stopAll() {
     if (isClosing) return
     isClosing = true
+    followUps.stop()
     waiting = []
     recorder.stop()
     const pending = []
@@ -412,44 +431,21 @@ export function createTaskRunner(options: TaskRunnerOptions) {
     for (const [id, { controller }] of running) if (!store.task(id)) controller.abort()
   }
 
-  return { start, startRoutine, amend, stop, stopDeleted, stopAll, startWaiting, process: recorder.process }
+  return {
+    checkFollowUps: followUps.checkFollowUps,
+    start,
+    startRoutine,
+    amend,
+    stop,
+    stopDeleted,
+    stopAll,
+    startWaiting,
+    process: recorder.process,
+  }
 }
 
 function steer(steering: Experimental_Steering, text: string, index: number) {
   void steering.steer(`用户更新了任务要求（第 ${index + 1} 次）：\n${text}`, { id: String(index) })
-}
-
-function guardedTools(
-  active: ActiveTask,
-  tools: ToolSet,
-  commandStopFailed: (toolCallId: string) => void,
-  canRun: () => boolean,
-): ToolSet {
-  function guard(name: string, tool: ToolSet[string]): ToolSet[string] {
-    const execute = tool.execute
-    if (!execute) return tool
-    return {
-      ...tool,
-      execute(input, options) {
-        if (!canRun()) throw new Error(strings().harness.tasks.changed)
-        const result = execute(input, options)
-        if ((name === 'run_command' || name === 'run_coding_agent') && result instanceof Promise) {
-          const tracked = result.catch((error: unknown) => {
-            if (error instanceof ProcessStopError) {
-              active.unconfirmed.push(error.exited)
-              if (name === 'run_command') commandStopFailed(options.toolCallId)
-              active.controller.abort(error)
-            }
-            throw error
-          })
-          active.processes.add(tracked)
-          return tracked.finally(() => active.processes.delete(tracked))
-        }
-        return result
-      },
-    }
-  }
-  return Object.fromEntries(Object.entries(tools).map(([name, tool]) => [name, guard(name, tool)]))
 }
 
 export type TaskRunner = ReturnType<typeof createTaskRunner>

@@ -117,7 +117,7 @@ body {
   :where(button, [role="button"]) {
     user-select: none;
   }
-  :where(button, [role="button"]):not(:disabled, [aria-disabled="true"]) {
+  :where(button, [role="button"], a[data-button]):not(:disabled, [aria-disabled="true"]) {
     --hover-tint: color-mix(in srgb, currentColor 8%, transparent);
     /* a menu moves focus (a listbox, the highlight) with the pointer, so its items light up on that alone; on hover too, arrowing lights two */
     &:where(:hover, :focus-visible):not([role^="menuitem"], [role="option"]),
@@ -178,6 +178,21 @@ body {
   width: 8px;
 }
 [data-model-scroll]::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-muted) 55%, transparent) padding-box;
+}
+
+/* 长会话里常显细条，方便随时看位置、拖回旧消息。预留宽度，避免滚动条出现时消息左右跳动。 */
+[data-chat-scroll] {
+  scrollbar-width: auto;
+  scrollbar-gutter: stable;
+}
+[data-chat-scroll]::-webkit-scrollbar:vertical {
+  display: block;
+  width: 8px;
+}
+[data-chat-scroll]::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-muted) 55%, transparent) padding-box;

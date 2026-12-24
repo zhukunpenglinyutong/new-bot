@@ -24,15 +24,20 @@ export function updateFlows(
   botId: string,
   change: (flows: Flow[]) => Flow[],
 ) {
+  const flows = saveFlows(store, botId, change)
+  emit({ kind: 'flows', botId, flows })
+}
+
+export function saveFlows(store: Store, botId: string, change: (flows: Flow[]) => Flow[]) {
   const bot = store.get().bots[botId]
   if (!bot) throw new Error(strings().harness.unknownBot(botId))
   const flows = change(bot.flows)
   const chars = charsOf(flows)
   // a change that shrinks them is always let through, so going over never locks the flows in
   if (chars > MAX_FLOW_CHARS && chars > charsOf(bot.flows))
-    throw new Error(`流程加起来超过 ${MAX_FLOW_CHARS} 字（它们每轮都写进系统提示词），先精简或删掉不用的`)
+    throw new Error(strings().harness.flowChange.tooLong(MAX_FLOW_CHARS))
   store.updateBot(botId, { flows })
-  emit({ kind: 'flows', botId, flows })
+  return flows
 }
 
 const charsOf = (flows: Flow[]) =>

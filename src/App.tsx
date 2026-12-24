@@ -29,7 +29,7 @@ import { useIslandNotices } from './island/useIslandNotices'
 import { LibraryDialog } from './library/LibraryDialog'
 import { useLibraryFile } from './library/useLibraryFile'
 import { MiniAppHost } from './miniApp/MiniAppHost'
-import { EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
+import { deleteMiniApp, EMPTY_RUNS, miniAppRuns, rectOf } from './miniApp/miniAppRuns'
 import { type MessageFocus, NavigationContext, type TaskRef } from './NavigationContext'
 import { TasksContext } from './TasksContext'
 import { Onboarding } from './onboarding/Onboarding'
@@ -198,8 +198,6 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
   const answerDuty = (offer: string, isAccepted: boolean, isReviewOn: boolean) =>
     bridge.answerDutyOffer(bot.id, offer, isAccepted, isReviewOn)
   const skillUpload = useSkillUpload(bot.id, bridge)
-  const openMiniApp = (miniAppId: string, from: Element) =>
-    dispatchMiniAppRuns({ kind: 'open', botId: bot.id, miniAppId, at: Date.now(), origin: rectOf(from) })
   const thumbUrl = (app: MiniApp) => bridge.miniAppUrl(bot.id, app.id, latestVersion(app).version, app.dataAt)
   const front = miniAppRunsState.runs.find((run) => run.status === 'front')
   const viewing = front?.botId === bot.id ? thread.panel.miniApps.find((app) => app.id === front.miniAppId) : undefined
@@ -215,7 +213,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
     openFlows: panelNav.openFlows,
     openSkill: (skillBotId: string, name: string) => setAbility(openedSkill(bot.id, { botId: skillBotId, name })),
     openSkillFiles: setSkillFiles,
-    openMiniApp,
+    openMiniApp: (miniAppId: string, from: Element) =>
+      dispatchMiniAppRuns({ kind: 'open', botId: bot.id, miniAppId, at: Date.now(), origin: rectOf(from) }),
     openTask(ref: TaskRef | null) {
       if (ref && ref.botId !== bot.id) openBot(ref.botId)
       panelNav.openTask(ref)
@@ -280,8 +279,8 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                     attachmentUrl={bridge.attachmentUrl}
                     onPickChatImage={bridge.pickChatImage}
                     onOpenFile={openLibraryFile}
-                    onSend={(text, files, quoteSeq) => {
-                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null)
+                    onSend={(text, files, quoteSeq, onFailure) => {
+                      const isSent = harness.send(bot.id, text, files, quoteSeq, viewing?.id ?? null, onFailure)
                       if (isSent && bot.id === MAIN_BOT_ID) guide.complete('hello')
                       return isSent
                     }}
@@ -347,6 +346,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
                       onAbility={panelNav.setAbility}
                       onFill={(text) => fill(bot.id, text)}
                       miniAppRuns={miniAppRunsState.runs.filter((run) => run.botId === bot.id)}
+                      onDeleteMiniApp={(app) => deleteMiniApp(bridge, dispatchMiniAppRuns, bot.id, app)}
                       thumbUrl={thumbUrl}
                       onToggleRoutine={(id, isEnabled) => harness.setRoutineEnabled(bot.id, id, isEnabled)}
                       onOpenLibraryItem={openLibraryFile}
