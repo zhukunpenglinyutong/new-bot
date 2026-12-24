@@ -205,6 +205,7 @@ export function ChatView({
       />
       <div
         ref={scrollRef}
+        data-chat-scroll=""
         data-has-header={Boolean(header) || undefined}
         className="@container-size flex-1 overflow-y-auto @max-5xl:data-has-header:mt-11"
       >
