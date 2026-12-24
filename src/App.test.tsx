@@ -694,6 +694,18 @@ describe('App on a scripted bridge', () => {
     expect(await screen.findByText('已导出到 /Users/me/Desktop/New Bot 备份 2026-11-18 2305')).toBeInTheDocument()
   })
 
+  it('links to the official website from the community page with just the short label', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('button', { name: '社区与反馈' }))
+    const website = screen.getByRole('link', { name: 'New Bot 官网' })
+    expect(website).toHaveTextContent(/^官网$/)
+    expect(website).toHaveAttribute('href', 'https://newbot.app/')
+    expect(website).toHaveAttribute('target', '_blank')
+    expect(website).toHaveAttribute('rel', 'noreferrer')
+  })
+
   it('enlarges the WeChat QR code and returns to the community page when closed', async () => {
     const user = userEvent.setup()
     renderApp()

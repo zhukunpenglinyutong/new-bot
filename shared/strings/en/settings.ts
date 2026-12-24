@@ -95,6 +95,8 @@ export const settings: Strings['settings'] = {
     close: 'Close',
   },
   community: {
+    website: 'Website',
+    websiteLabel: `${APP_NAME} website`,
     wechat: 'WeChat Official Account',
     follow: 'Scan to follow us for news and tips.',
     qrLabel: 'WeChat Official Account QR code',

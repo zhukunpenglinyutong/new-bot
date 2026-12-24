@@ -87,6 +87,8 @@ export const settings = {
     close: '关闭',
   },
   community: {
+    website: '官网',
+    websiteLabel: `${APP_NAME} 官网`,
     wechat: '微信公众号',
     follow: '扫码关注，了解新功能和使用技巧。',
     qrLabel: '微信公众号二维码',
