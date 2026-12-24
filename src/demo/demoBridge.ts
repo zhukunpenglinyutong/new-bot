@@ -219,9 +219,10 @@ export function createDemoBridge(): AppBridge {
         return path
       })
       const entries = transcripts.get(botId) ?? []
-      const target = quoteSeq ?? (files.length ? null : questionForAnswer(pendingDecisions(entries, Date.now()), text))
+      const pending = pendingDecisions(entries, Date.now())
+      const target = quoteSeq ?? (files.length ? null : questionForAnswer(pending, text))
       const quoted = entries.find((entry) => entry.seq === target)
-      const quoteText = quoted && quotedText(quoted)
+      const quoteText = quoted && quotedText(quoted, pending)
       const quote = quoted && quoteText !== undefined ? { seq: quoted.seq, text: quoteText } : undefined
       const miniApp = miniAppId === null ? undefined : sentFrom(botId, miniAppId, false)
       append(botId, {

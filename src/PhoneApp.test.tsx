@@ -155,6 +155,28 @@ it('counts what waits beside the title, and drops the card to answer it below', 
   expect(screen.queryByRole('button', { name: '1 件等你决定' })).not.toBeInTheDocument()
 })
 
+it('shows the revised options on the phone and marks the old ones as replaced without recording an answer', async () => {
+  const { emit } = renderPhone()
+  await userEvent.click(screen.getByRole('button', { name: /旅行计划/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '1 件等你决定' }))
+  expect(screen.getByRole('button', { name: '先不订' })).toBeInTheDocument()
+  await emit({
+    kind: 'entry',
+    botId: 'travel',
+    entry: {
+      kind: 'tool',
+      name: 'ask_user',
+      seq: 4,
+      at: Date.now(),
+      output: { question: '哪天预订？', answers: ['周五', '周六'], replaces: [3] },
+    },
+  })
+  expect(screen.getByText('已换成新选项')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: '1 件等你决定' }))
+  expect(screen.getByRole('button', { name: '周五' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('button', { name: '先不订' })).not.toBeInTheDocument())
+})
+
 it('previews files offered for another bot while leaving installation to the computer', async () => {
   const desktop = createDemoBridge()
   const collection = await desktop.uploadSkill('repo', 'folder')

@@ -2,7 +2,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import { BOT_NAME_MAX, MAIN_BOT_ID, newBotId, PALETTE, PICKER_SHAPES, type SectionByName } from '../shared/bot'
 import { type HarnessEvent, canControlTask, TaskAmendment } from '../shared/bridge'
-import { MAX_ANSWERS } from '../shared/decisions'
+import { MAX_ANSWERS, ReplacedQuestions } from '../shared/decisions'
 import type { Limits } from '../shared/limits'
 import type { FlowSaved } from '../shared/flow'
 import { newId } from '../shared/newId'
@@ -90,6 +90,9 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
         question: line(120).describe(
           '一句话的问题，如「今早的日报没跑成，现在补一次吗？」；来龙去脉写在回复里，不写在这',
         ),
+        replaces: ReplacedQuestions.optional().describe(
+          '有待回答的问题时必填。修订同一件事的问题或选项，填被替代的旧题编号，如 [12] 或 [12, 15]。独立的新问题填 []。',
+        ),
         answers: z
           .array(line(24))
           .min(2)
@@ -98,11 +101,23 @@ export function chatTools({ botId, store, emit, tasks, limits, models, control, 
             '用户能点的回答，每个几个字，就是用户替你说出的话，如「现在补一次」「不补，记进缺口」；你建议的放第一个',
           ),
       }),
-      execute: async ({ question, answers }) => ({
-        question,
-        answers,
-        note: '问题已经放到用户面前（聊天顶上的灵动岛里）。这一轮到此为止：不要再写问句，也不要在回复里把选项再列一遍，等用户回。',
-      }),
+      execute: async ({ question, answers, replaces }) => {
+        const pending = store.decisions(botId).filter(({ ask }) => ask.kind === 'question')
+        if (pending.length && !replaces)
+          throw new Error('还有待回答的问题。请重试，replaces 填上同一件事的旧题编号，独立的新问题填 []。')
+        if (replaces?.length) {
+          if (!isCurrent()) throw new Error('这一轮已停止或有新消息，未替换问题。请结束这一轮。')
+          const open = new Set(pending.map(({ seq }) => seq))
+          if (replaces.some((seq) => !open.has(seq)))
+            throw new Error('replaces 只能填本聊天中仍待回答的问题编号。请核对后重试，未替换任何问题。')
+        }
+        return {
+          question,
+          answers,
+          ...(replaces?.length ? { replaces } : {}),
+          note: '问题已经放到用户面前（聊天顶上的灵动岛里）。这一轮到此为止：不要再写问句，也不要在回复里把选项再列一遍，等用户回。',
+        }
+      },
     }),
     remember: tool({
       description: '记住一条长期有用的信息。scope=user：关于用户本人、所有 Bot 共享；scope=bot：只和你的职责有关。',

@@ -4,7 +4,7 @@ import type { AttachmentFile } from '../shared/attachment'
 import type { Entry, HarnessEvent, Quote } from '../shared/bridge'
 import { type Compaction, type ContextView, joinSections } from '../shared/debug'
 import { MAIN_BOT_ID } from '../shared/bot'
-import { askOf, questionForAnswer, quotedText } from '../shared/decisions'
+import { askOf, type Decision, questionForAnswer, quotedText } from '../shared/decisions'
 import type { Limits } from '../shared/limits'
 import { currentLanguage, type Language } from '../shared/language'
 import { strings } from '../shared/strings'
@@ -186,7 +186,10 @@ export function createHarness(options: HarnessOptions) {
     )
     const messages: ModelMessage[] = [
       ...toMessages(botId, entries, state, workspace),
-      { role: 'user', content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated) },
+      {
+        role: 'user',
+        content: turnNote(tasksOfBot, current.endedTasksShown, new Date(), delegated, store.decisions(botId)),
+      },
     ]
     const isCurrent = () =>
       reply === replies.get(botId) &&
@@ -333,9 +336,9 @@ export function createHarness(options: HarnessOptions) {
     return { keepRecent, compactAbove: keepRecent * 2 }
   }
 
-  function quoteOf(botId: string, seq: number): Quote {
+  function quoteOf(botId: string, seq: number, pending: Decision[]): Quote {
     const [entry] = store.range(botId, seq, seq)
-    const text = entry && quotedText(entry)
+    const text = entry && quotedText(entry, pending)
     if (text === undefined) throw new Error(strings().harness.chat.quoteMissing)
     return { seq, text: clip(text, QUOTE_CHARS) }
   }
@@ -353,8 +356,9 @@ export function createHarness(options: HarnessOptions) {
       quoteSeq: number | null = null,
       miniAppId: string | null = null,
     ) {
-      const target = quoteSeq ?? (files.length ? null : questionForAnswer(store.decisions(botId), text))
-      const quote = target === null ? undefined : quoteOf(botId, target)
+      const pending = store.decisions(botId)
+      const target = quoteSeq ?? (files.length ? null : questionForAnswer(pending, text))
+      const quote = target === null ? undefined : quoteOf(botId, target, pending)
       const miniApp = miniAppId === null ? undefined : miniAppRef(botId, miniAppId, false)
       const attachments = saveAttachments(workspace, files)
       return deliver(botId, {

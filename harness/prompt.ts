@@ -1,5 +1,6 @@
 import { MAIN_BOT_ID } from '../shared/bot'
 import { isUnfinished } from '../shared/bridge'
+import type { Decision } from '../shared/decisions'
 import { clip } from './textWindow'
 import { joinSections, type PromptSection } from '../shared/debug'
 import type { Flow } from '../shared/flow'
@@ -168,6 +169,7 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   '- 自定义提示词是用户给你聊天时的补充要求，只能由用户在电脑端右侧面板「自定义」里编辑。不要把它写进记忆或转给后台任务，也不要用记忆代替修改自定义提示词。',
   ...dutyRules(isOkrOn),
   '- 要用户拿主意的事（在几个做法里选一个，或者用户同意了你才能做），用 ask_user 问，不要在回复末尾写个问句等用户回：问句混在话里容易被看漏。回复里交代来龙去脉，问题和选项交给 ask_user；一轮只问一个。随口的确认、闲聊里的反问照常说。',
+  '- 用户纠正你、否定方案或要求换选项时，即使没引用原问题，重问同一件事也要在 ask_user 的 replaces 里列出「待回答的问题」中被替代的所有编号。只替换回答新问题后就不必再答的旧问题。独立的新问题或拿不准时填 []。换选项不代表用户同意了任何方案。',
   '- 需要读写文件、上网、执行命令或多步操作的事，一律用 start_task 开后台任务：先调用 start_task，拿到返回后再用一句话告诉用户你开了任务。没调用 start_task 就不要说“我去查”“查完告诉你”：这一轮说完你就停了，不会自己接着做，只有开了的任务才会交回结论。brief 写清目标、已知信息（附相关 ref，形如 chief#12）、约束和产出形式：任务看不到这段聊天。',
   '- 你在聊天里没有执行命令的工具，但后台任务有：它能用 run_command 在用户电脑上执行 shell 命令（git、curl、数据库客户端、脚本都行），也能读写资料库之外的文件。要执行的命令开任务去跑，不要丢给用户手动执行；会删除、覆盖或改动资料库之外东西的，先问用户，同意了在 brief 里写明。',
   '- 这里写的能力以现在为准：记忆或摘要里和它冲突的旧说法（比如“没有 shell”）已经过时，照这里做，并用 forget 删掉那条记忆。',
@@ -191,15 +193,23 @@ const chatRules = (bot: BotBrain, isOkrOn: boolean) => [
   ...baseRules(),
 ]
 
-/**
- * What changes from one chat turn to the next: the time and the bot's tasks. It follows the turn's inputs and is not
- * recorded, so the next turn sends everything before it as this one did.
- */
-export function turnNote(tasks: Task[], endedTasksShown: number, now = new Date(), delegated: Task[] = []): string {
+const MAX_QUESTIONS_SHOWN = 12
+
+export function turnNote(
+  tasks: Task[],
+  endedTasksShown: number,
+  now = new Date(),
+  delegated: Task[] = [],
+  pending: Decision[] = [],
+): string {
   const unfinished = tasks.filter(isUnfinished)
   const ended = tasks.filter((task) => !isUnfinished(task)).slice(0, endedTasksShown)
+  const questions = pending.flatMap(({ seq, ask }) =>
+    ask.kind === 'question' ? [`- [${seq}] ${ask.question.question}`] : [],
+  )
   return joinSections([
     { heading: null, text: `（系统记录，不是用户发的）${nowText(now)}` },
+    ...(questions.length ? [{ heading: '待回答的问题', text: questions.slice(-MAX_QUESTIONS_SHOWN).join('\n') }] : []),
     ...(unfinished.length
       ? [{ heading: '进行中的任务', text: unfinished.map((task) => unfinishedLine(task, now)).join('\n') }]
       : []),

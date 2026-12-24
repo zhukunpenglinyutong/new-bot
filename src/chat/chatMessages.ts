@@ -1,6 +1,6 @@
 import type { Bot } from '../../shared/bot'
 import type { Entry, Quote } from '../../shared/bridge'
-import { type Ask, askOf, pendingDecisions } from '../../shared/decisions'
+import { type Ask, type Decision, decisionsIn } from '../../shared/decisions'
 import { groupRoutineReports } from './groupRoutineReports'
 import { timeLabel } from '../timeLabel'
 import type { Thread } from '../harnessState'
@@ -95,9 +95,9 @@ export const GAP_MS = 20 * 60_000 // a time divider appears after this much sile
 function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number): Message[] {
   let last = 0
   const lastEntry = entries.at(-1)
-  const outcomeOf = outcomes(entries, bot, bots, now)
+  const asks = askMessages(entries, bot, bots, now)
   return entries.flatMap((e, index): Message[] => {
-    const ask = askOf(e)
+    const ask = asks.get(e.seq)
     const task = taskMessage(e, bot, bots)
     if (
       e.kind === 'skill-answer' ||
@@ -190,7 +190,7 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
         ]
       }
       case 'tool':
-        if (ask) return [...divider, { kind: 'ask', seq: e.seq, ask, outcome: outcomeOf(e.seq, ask) }]
+        if (ask) return [...divider, ask]
         return task ? [...divider, task] : []
       default:
         return e satisfies never
@@ -198,17 +198,17 @@ function transcriptMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number
   })
 }
 
-/** How each ask of a chat ended, by its seq: null while it still waits on the user. */
-function outcomes(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
+function askMessages(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
   const words = strings()
-  const waiting = new Set(pendingDecisions(entries, now).map((decision) => decision.seq))
+  const { asks, status } = decisionsIn(entries, now)
   const agreed = new Map(entries.flatMap((e) => (e.kind === 'duty-answer' ? [[e.offer, e.isAccepted]] : [])))
   const installed = new Map(entries.flatMap((e) => (e.kind === 'skill-answer' ? [[e.offer, e.names]] : [])))
   const picked = new Map(entries.flatMap((e) => (e.kind === 'user' && e.quote ? [[e.quote.seq, e.text]] : [])))
-  const ignored = new Set(entries.flatMap((e) => (e.kind === 'ask-ignored' ? [e.ask] : [])))
-  return (seq: number, ask: Ask): AskOutcome | null => {
-    if (waiting.has(seq)) return null
-    if (ignored.has(seq)) return { text: words.chat.asks.ignored, isYes: false }
+  function outcomeOf(decision: Decision): AskOutcome | null {
+    const state = status(decision)
+    if (state === 'pending') return null
+    if (state === 'ignored') return { text: words.chat.asks.ignored, isYes: false }
+    const { seq, ask } = decision
     switch (ask.kind) {
       case 'duty': {
         const isAccepted = agreed.get(ask.offer.offer)
@@ -228,6 +228,7 @@ function outcomes(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
         return { text, isYes: true }
       }
       case 'question': {
+        if (state === 'replaced') return { text: words.chat.asks.replaced, isYes: false }
         const answer = picked.get(seq)?.trim()
         const text =
           answer && ask.question.answers.includes(answer) ? words.chat.asks.picked(answer) : words.chat.asks.replied
@@ -237,6 +238,12 @@ function outcomes(entries: Entry[], bot: Bot, bots: Bot[], now: number) {
         return ask satisfies never
     }
   }
+  return new Map(
+    asks.map((decision) => [
+      decision.seq,
+      { kind: 'ask' as const, seq: decision.seq, ask: decision.ask, outcome: outcomeOf(decision) },
+    ]),
+  )
 }
 
 function taskMessage(entry: Entry, bot: Bot, bots: Bot[]): Extract<Message, { kind: 'task' }> | undefined {

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useReducer, useRef, useState } from 'react'
 import type { Bot, SectionByName } from '../shared/bot'
 import type { Trace } from '../shared/debug'
 import { type Entry, type HarnessEvent, type AppBridge, type TaskView, isUnfinished } from '../shared/bridge'
+import { pendingDecisions } from '../shared/decisions'
 import { isDutyRequest } from '../shared/duty'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { SidebarState } from '../shared/sidebar'
@@ -301,7 +302,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
     },
     /** False when the message is refused before anything is sent; the thread shows why. */
     send(botId: string, text: string, files: File[], quoteSeq: number | null, miniAppId: string | null): boolean {
-      const refusal = refusalOf(text, files, limits)
+      const refusal = refusalOf(text, files, limits, quoteSeq, threads[botId]?.entries ?? [])
       if (refusal) {
         dispatch({ kind: 'error', botId, message: refusal })
         return false
@@ -337,7 +338,17 @@ export function useHarness(bridge: AppBridge, options: Options) {
 }
 
 // checked before the bytes are read: a huge file would be loaded into memory only to be refused by the harness
-function refusalOf(text: string, files: File[], { attachmentsPerMessage, attachmentMegabytes }: Limits) {
+function refusalOf(
+  text: string,
+  files: File[],
+  { attachmentsPerMessage, attachmentMegabytes }: Limits,
+  quoteSeq: number | null,
+  entries: Entry[],
+) {
+  if (quoteSeq !== null && entries.findLast(({ seq }) => seq === quoteSeq)?.kind === 'tool') {
+    if (!pendingDecisions(entries, Date.now()).some(({ seq }) => seq === quoteSeq))
+      return strings().chat.asks.closedReply
+  }
   if (text.length > MESSAGE_MAX_CHARS) return strings().app.send.tooLong(MESSAGE_MAX_CHARS, text.length)
   if (files.length > attachmentsPerMessage) return strings().app.send.tooManyFiles(attachmentsPerMessage)
   const tooBig = files.find((file) => file.size > attachmentMegabytes * BYTES_PER_MB)

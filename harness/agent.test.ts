@@ -501,6 +501,88 @@ describe('harness turn', () => {
     expect(events).toContainEqual({ kind: 'decisions', botId: 'chief', count: 0 })
   })
 
+  it('revises a decision twice without a quoted reply and matches a shared option only to the latest version', async () => {
+    const ask = (question: string, replaces: number[]) =>
+      step(undefined, [{ name: 'ask_user', input: { question, answers: ['按这个来', '再改'], replaces } }])
+    const model = new MockLanguageModelV4({
+      doStream: [
+        ask('修复后开 PR 吗？', []),
+        step(),
+        ask('直接合到 main 吗？', [2]),
+        step(),
+        ask('合到 1.0.3 分支吗？', [4]),
+        step(),
+        step('收到'),
+      ],
+    })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '改完怎么交付？')
+    await harness.send('chief', '不开 PR，重新给我选项')
+    await harness.send('chief', '分支不对，再改一下')
+    expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([6])
+    expect(events.findLast((event) => event.kind === 'decisions')).toEqual({
+      kind: 'decisions',
+      botId: 'chief',
+      count: 1,
+    })
+    expect(systemOf(model, 0)).toContain('replaces')
+    const note = JSON.stringify(model.doStreamCalls[4].prompt.at(-1))
+    expect(note).toContain('[4] 直接合到 main 吗？')
+    expect(note).not.toContain('开 PR')
+    await harness.send('chief', '按这个来')
+    expect(store.history('chief').findLast((entry) => entry.kind === 'user')).toMatchObject({
+      quote: { seq: 6, text: '合到 1.0.3 分支吗？' },
+    })
+    expect(store.decisionCount('chief')).toBe(0)
+  })
+
+  it('requires a replacement to name only open questions in this chat before retiring any of them', async () => {
+    const question = { question: '怎么交付？', answers: ['开 PR', '直接提交'] }
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step(undefined, [{ name: 'ask_user', input: { ...question, replaces: [1, 2] } }]),
+        step(undefined, [{ name: 'ask_user', input: { ...question, replaces: [1] } }]),
+        step(),
+      ],
+    })
+    const { store, harness } = setup(model)
+    store.append('chief', { kind: 'tool', name: 'ask_user', output: question })
+    store.append('chief', { kind: 'tool', name: 'ask_user', output: question })
+    harness.ignoreAsk('chief', 2, true)
+    await harness.send('chief', '再问一次')
+    expect(store.history('chief')[4]).toMatchObject({ output: { error: expect.stringContaining('replaces') } })
+    expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([6])
+  })
+
+  it('asks the model to distinguish an independent question from a revision when it omits replaces', async () => {
+    const question = { question: '补日报吗？', answers: ['补', '不补'] }
+    const model = new MockLanguageModelV4({
+      doStream: [
+        step(undefined, [{ name: 'ask_user', input: question }]),
+        step(undefined, [{ name: 'ask_user', input: { ...question, replaces: [] } }]),
+        step(),
+      ],
+    })
+    const { store, harness } = setup(model)
+    store.append('chief', { kind: 'tool', name: 'ask_user', output: { question: '订票吗？', answers: ['订', '不订'] } })
+    await harness.send('chief', '日报呢？')
+    expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([1, 4])
+    expect(toolOutputs(store, 'ask_user')[1]).toContain('replaces')
+  })
+
+  it('refuses a late click on a superseded question without delivering an answer to the bot', () => {
+    const { store, harness } = setup(null)
+    const question = { question: '合入 main？', answers: ['同意', '取消'] }
+    store.append('chief', { kind: 'tool', name: 'ask_user', output: question })
+    store.append('chief', {
+      kind: 'tool',
+      name: 'ask_user',
+      output: { ...question, question: '合入 1.0.3？', replaces: [1] },
+    })
+    expect(() => harness.send('chief', '同意', [], 1)).toThrow(strings().harness.askNotWaiting)
+    expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([2])
+  })
+
   it('quotes a typed answer matching exactly one pending question and leaves the rest open', async () => {
     const { store, harness } = setup(new MockLanguageModelV4({ doStream: [step('收到'), step('收到'), step('收到')] }))
     for (const [question, option] of [

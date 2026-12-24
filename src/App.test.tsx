@@ -1521,6 +1521,34 @@ describe('replying to a message', () => {
     expect(screen.getByRole('textbox', { name: '跟 小满 说点什么' })).toBeInTheDocument()
   })
 
+  it('keeps a draft for a replaced question until the user chooses where to send it', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const ask = (seq: number, question: string, replaces: number[]) =>
+      emit({
+        kind: 'entry',
+        botId: 'chief',
+        entry: {
+          ...stamp(seq),
+          kind: 'tool',
+          name: 'ask_user',
+          output: { question, answers: ['好', '不行'], replaces },
+        },
+      })
+    await ask(1, '明天发吗？', [])
+    await user.click(messages().getByRole('button', { name: '回复「明天发吗？」' }))
+    const input = screen.getByRole('textbox', { name: '回复…' })
+    await user.type(input, '等我看过再发')
+    await ask(2, '周五发吗？', [1])
+    await user.type(input, '{enter}')
+    expect(bridge.send).not.toHaveBeenCalled()
+    expect(input).toHaveTextContent('等我看过再发')
+    expect(screen.getByText(/请取消回复或选择新问题/)).toBeInTheDocument()
+    await user.click(messages().getByRole('button', { name: '回复「周五发吗？」' }))
+    await user.type(input, '{enter}')
+    expect(bridge.send).toHaveBeenCalledWith('chief', '等我看过再发', [], 2, null)
+  })
+
   it('drops the quote when it is cancelled, and keeps it to the chat it was picked in', async () => {
     const user = userEvent.setup()
     renderApp()

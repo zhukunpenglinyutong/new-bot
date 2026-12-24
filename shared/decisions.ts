@@ -2,11 +2,17 @@ import { z } from 'zod'
 import type { Entry } from './bridge'
 import { DutyOffer } from './duty'
 import { isSkillOfferFresh, SkillOffer } from './skill'
+import { strings } from './strings'
 
 export const MAX_ANSWERS = 4
+export const ReplacedQuestions = z.array(z.number().int().positive())
 
 /** What ask_user records: a question the bot put to the user, and the answers it offers to pick from. */
-const Question = z.object({ question: z.string(), answers: z.array(z.string()).min(1).max(MAX_ANSWERS) })
+const Question = z.object({
+  question: z.string(),
+  answers: z.array(z.string()).min(1).max(MAX_ANSWERS),
+  replaces: ReplacedQuestions.optional(),
+})
 type Question = z.infer<typeof Question>
 
 /** What a bot puts to the user in its chat and then waits on: a duty card, an install card or a question. */
@@ -40,10 +46,11 @@ export function askFromTool(name: string, output: unknown): Ask | undefined {
 }
 
 /** What a reply to an entry quotes: a message's own text, or the question a bot asked; undefined when it has neither. */
-export function quotedText(entry: Entry): string | undefined {
+export function quotedText(entry: Entry, pending: Decision[]): string | undefined {
   const ask = askOf(entry)
-  if (ask?.kind === 'question') return ask.question.question
-  return 'text' in entry ? entry.text : undefined
+  if (ask?.kind !== 'question') return 'text' in entry ? entry.text : undefined
+  if (!pending.some(({ seq }) => seq === entry.seq)) throw new Error(strings().harness.askNotWaiting)
+  return ask.question.question
 }
 
 /** An ask still waiting on the user, with the entry that holds it. */
@@ -80,10 +87,11 @@ export function chatOffer(entries: Entry[], offerId: string, now: number) {
   return card && { ask: card.ask, status: status(card) }
 }
 
-function decisionsIn(entries: Entry[], now: number) {
+export function decisionsIn(entries: Entry[], now: number) {
   const answered = new Set<string>()
   const ignored = new Set<number>()
   const replied = new Set<number>()
+  const replaced = new Set<number>()
   const latestDutyCard = new Map<string, number>()
   const asks: Decision[] = []
   const outdated = new Set<number>()
@@ -105,6 +113,9 @@ function decisionsIn(entries: Entry[], now: number) {
         const ask = askOf(entry)
         if (!ask) break
         asks.push({ seq: entry.seq, at: entry.at, ask })
+        if (ask.kind === 'question') {
+          for (const seq of ask.question.replaces ?? []) if (seq < entry.seq) replaced.add(seq)
+        }
         if (ask.kind === 'duty') {
           if (entry.isOutdated) outdated.add(entry.seq)
           const { botId } = ask.offer
@@ -125,7 +136,8 @@ function decisionsIn(entries: Entry[], now: number) {
       case 'skill':
         return isSkillOfferFresh(at, now) ? 'pending' : 'expired'
       case 'question':
-        return seq > lastLegacyReply && !replied.has(seq) ? 'pending' : 'answered'
+        if (seq <= lastLegacyReply || replied.has(seq)) return 'answered'
+        return replaced.has(seq) ? 'replaced' : 'pending'
       default:
         return ask satisfies never
     }
