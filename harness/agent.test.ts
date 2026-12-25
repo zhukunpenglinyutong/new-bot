@@ -1828,7 +1828,10 @@ describe('background tasks', () => {
         },
       },
     }))
-  const startTask = (title: string, brief = `做${title}`) => ({ name: 'start_task', input: { title, brief } })
+  const startTask = (title: string, brief = `做${title}`, botId = 'chief') => ({
+    name: 'start_task',
+    input: { title, brief, botId },
+  })
   const taskCalls = (model: MockLanguageModelV4) => model.doStreamCalls.filter((call) => isTaskCall(call.prompt))
   const chatCalls = (model: MockLanguageModelV4) => model.doStreamCalls.filter((call) => !isTaskCall(call.prompt))
   const kinds = (store: Store) => store.history('chief').map((entry) => entry.kind)
@@ -1848,7 +1851,7 @@ describe('background tasks', () => {
     expect(store.history('chief').at(-1)).toMatchObject({ kind: 'bot', text: '开了任务，做完告诉你。' })
     expect(store.tasksOf('chief', 10)).toMatchObject([{ title: '日报', status: 'running' }])
     const card = store.history('chief').find((entry) => entry.kind === 'tool')
-    expect(card).toMatchObject({ name: 'start_task', input: { title: '日报' } })
+    expect(card).toMatchObject({ name: 'start_task', input: { title: '日报', botId: 'chief' } })
     expect(events).toContainEqual({ kind: 'entry', botId: 'chief', entry: card })
     task.open()
     await reported(store)
@@ -2096,16 +2099,13 @@ describe('background tasks', () => {
     expect(store.task(running.id)?.amendments).toEqual([{ text, isDelivered: true }])
   })
 
+  const weeklyOnKimi = { name: 'start_task', input: { title: '周报', brief: '写周报', botId: 'chief', model: KIMI } }
+
   it('blocks an obsolete launch after model validation and prevents the withdrawal turn from starting it again', async () => {
     const validation = Promise.withResolvers<string[]>()
     const listModels = vi.fn(() => validation.promise)
     const model = scriptedModel({
-      chat: [
-        now(undefined, [{ name: 'start_task', input: { title: '周报', brief: '写周报', model: KIMI } }]),
-        now('等新要求。'),
-        now(undefined, [startTask('周报')]),
-        now('不做了。'),
-      ],
+      chat: [now(undefined, [weeklyOnKimi]), now('等新要求。'), now(undefined, [startTask('周报')]), now('不做了。')],
       task: [now('完成')],
     })
     const { store, harness } = setup(model, () => ({}), NO_MCP, { ...choicesOf(), listModels })
@@ -2126,7 +2126,7 @@ describe('background tasks', () => {
     const model = scriptedModel({
       chat: [
         now(undefined, [startTask('周报')]),
-        now(undefined, [{ name: 'start_task', input: { title: '周报', brief: '写周报', model: KIMI } }]),
+        now(undefined, [weeklyOnKimi]),
         now('停了。'),
         now(undefined, [startTask('周报')]),
         now('按新要求重做。'),
@@ -2151,7 +2151,7 @@ describe('background tasks', () => {
     const validation = Promise.withResolvers<string[]>()
     const listModels = vi.fn(() => validation.promise)
     const model = scriptedModel({
-      chat: [now(undefined, [{ name: 'start_task', input: { title: '周报', brief: '写周报', model: KIMI } }])],
+      chat: [now(undefined, [weeklyOnKimi])],
       task: [now('完成')],
     })
     const { store, harness } = setup(model, () => ({}), NO_MCP, { ...choicesOf(), listModels })
@@ -2288,7 +2288,9 @@ describe('background tasks', () => {
     const model = scriptedModel({
       chat: [
         now(undefined, [startTask('原任务')]),
-        now(undefined, [{ name: 'start_task', input: { title: '重复任务', brief: '再做一遍', model: KIMI } }]),
+        now(undefined, [
+          { name: 'start_task', input: { title: '重复任务', brief: '再做一遍', botId: 'chief', model: KIMI } },
+        ]),
         now('不再重开。'),
       ],
       task: [now(undefined, [{ name: 'run_command', input: { command: 'echo ready' } }])],
@@ -2971,7 +2973,10 @@ describe('background tasks', () => {
   })
 
   it('keeps MCP away from a new bot: its chat never mentions it and its tasks get none of its tools', async () => {
-    const model = scriptedModel({ chat: [now(undefined, [startTask('查资料')]), now('开了。')], task: [] })
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('查资料', '查一下资料', 'secretary')]), now('开了。')],
+      task: [],
+    })
     const { store, harness } = setup(model, undefined, twoServers().mcp)
     await harness.send('secretary', '查一下资料')
     await vi.waitFor(() => expect(store.tasksOf('secretary', 10)).toMatchObject([{ status: 'done' }]))
@@ -2985,7 +2990,7 @@ describe('background tasks', () => {
     const model = scriptedModel(script)
     const { store, harness } = setup(model, undefined, twoServers().mcp)
     await harness.send('chief', '让秘书能用浏览器')
-    script.chat.push(now(undefined, [startTask('点按钮')]), now('开了。'))
+    script.chat.push(now(undefined, [startTask('点按钮', '点一下按钮', 'secretary')]), now('开了。'))
     await harness.send('secretary', '帮我点一下按钮')
     await vi.waitFor(() => expect(store.tasksOf('secretary', 10)).toMatchObject([{ status: 'done' }]))
     expect(toolNames(taskCalls(model)[0]).filter((name) => name.includes('__'))).toEqual(['browser__click'])
@@ -3010,7 +3015,10 @@ describe('background tasks', () => {
   })
 
   it('lets a bot saved before servers were handed out keep using every MCP server', async () => {
-    const model = scriptedModel({ chat: [now(undefined, [startTask('点按钮')]), now('开了。')], task: [] })
+    const model = scriptedModel({
+      chat: [now(undefined, [startTask('点按钮', '点一下按钮', 'secretary')]), now('开了。')],
+      task: [],
+    })
     const { store, harness } = setup(model, undefined, twoServers().mcp)
     store.updateBot('secretary', { mcpServers: undefined })
     await harness.send('secretary', '帮我点一下按钮')
@@ -3078,6 +3086,37 @@ describe('background tasks', () => {
     await reported(store)
     const first = chatCalls(model)[0].prompt.slice(0, -1)
     expect(chatCalls(model)[2].prompt.slice(0, first.length)).toEqual(first)
+  })
+
+  it.each([{}, { bot_id: 'secretary' }, { botID: 'secretary' }, { botId: '' }, { botId: '   ' }])(
+    'does not start a task without an explicit botId (%j)',
+    async (target) => {
+      const input = { title: '查日程', brief: '让秘书查明天的日程', ...target }
+      const model = scriptedModel({ chat: [now(undefined, [{ name: 'start_task', input }])], task: [] })
+      const { store, harness } = setup(model)
+      await harness.send('chief', '让秘书查明天的日程')
+      expect(store.tasksRequestedBy('chief', 10)).toEqual([])
+      expect(taskCalls(model)).toHaveLength(0)
+      expect(toolOutputs(store, 'start_task')).toEqual([expect.stringContaining('必须填写 botId')])
+    },
+  )
+
+  it('starts only the delegated task when the model corrects a missing botId', async () => {
+    const input = { title: '查日程', brief: '查明天的日程' }
+    const model = scriptedModel({
+      chat: [
+        now(undefined, [{ name: 'start_task', input }]),
+        now(undefined, [{ name: 'start_task', input: { ...input, botId: 'secretary' } }]),
+        now('交给秘书了。'),
+      ],
+      task: [now('明天 10 点开会')],
+    })
+    const { store, harness } = setup(model)
+    await harness.send('chief', '让秘书查明天的日程')
+    await reported(store)
+    const feedback = chatCalls(model)[1].prompt.filter((message) => message.role === 'tool')
+    expect(JSON.stringify(feedback)).toContain('必须填写 botId')
+    expect(store.tasksRequestedBy('chief', 10)).toMatchObject([{ botId: 'secretary', requestedBy: 'chief' }])
   })
 
   it('refuses to start a task as a bot that does not exist', async () => {
@@ -3419,7 +3458,10 @@ describe('background tasks', () => {
   })
 
   it('runs a task by one of its flows, which the task follows step by step', async () => {
-    const byFlow = { name: 'start_task', input: { title: '发版说明', brief: '整理 v0.9 的发版说明', flowId: 'f1' } }
+    const byFlow = {
+      name: 'start_task',
+      input: { title: '发版说明', brief: '整理 v0.9 的发版说明', botId: 'chief', flowId: 'f1' },
+    }
     const model = scriptedModel({ chat: [now(undefined, [byFlow]), now('开了。')], task: [now('草稿写好了')] })
     const { store, harness } = setup(model)
     withFlow(store)
@@ -3435,21 +3477,18 @@ describe('background tasks', () => {
     expect(views.at(-1)).toMatchObject({ title: '发版说明', flowId: 'f1' })
   })
 
-  it('refuses a task by a flow run as another bot, saying to leave the bot out', async () => {
-    const asOther = {
-      name: 'start_task',
-      input: { title: '发版说明', brief: '整理', botId: 'secretary', flowId: 'f1' },
-    }
-    const model = scriptedModel({ chat: [now(undefined, [asOther])], task: [] })
+  it.each([{ flowId: 'f1' }, { miniAppId: 'a1' }])('requires the owner as botId when passing %j', async (resource) => {
+    const input = { title: '发版说明', brief: '整理', botId: 'secretary', ...resource }
+    const model = scriptedModel({ chat: [now(undefined, [{ name: 'start_task', input }])], task: [] })
     const { store, harness } = setup(model)
     withFlow(store)
-    await harness.send('chief', '让秘书按发版流程做')
-    expect(toolOutputs(store, 'start_task')).toEqual([expect.stringContaining('不要填 botId')])
-    expect(store.tasksOf('secretary', 10)).toEqual([])
+    await harness.send('chief', '让秘书整理发版说明')
+    expect(toolOutputs(store, 'start_task')).toEqual([expect.stringContaining('botId 必须是「chief」')])
+    expect(store.tasksRequestedBy('chief', 10)).toEqual([])
   })
 
   it('runs a task without a flow when the flow id is left empty', async () => {
-    const empty = { name: 'start_task', input: { title: '周报', brief: '写周报', flowId: '' } }
+    const empty = { name: 'start_task', input: { title: '周报', brief: '写周报', botId: 'chief', flowId: '' } }
     const model = scriptedModel({ chat: [now(undefined, [empty]), now('开了。')], task: [now('周报')] })
     const { store, harness } = setup(model)
     await harness.send('chief', '写周报')
@@ -3459,7 +3498,10 @@ describe('background tasks', () => {
   })
 
   it('refuses a task by a flow its bot does not have', async () => {
-    const byFlow = { name: 'start_task', input: { title: '周报', brief: '写周报', flowId: 'f-missing' } }
+    const byFlow = {
+      name: 'start_task',
+      input: { title: '周报', brief: '写周报', botId: 'chief', flowId: 'f-missing' },
+    }
     const model = scriptedModel({ chat: [now(undefined, [byFlow])], task: [] })
     const { store, harness } = setup(model)
     await harness.send('chief', '按周报流程写')
@@ -3478,7 +3520,7 @@ describe('background tasks', () => {
     expect(JSON.stringify(taskCalls(model)[0].prompt[0])).toContain('按流程「发版说明」做')
   })
 
-  const onKimi = { name: 'start_task', input: { title: '巡检', brief: '看五个仓库', model: KIMI } }
+  const onKimi = { name: 'start_task', input: { title: '巡检', brief: '看五个仓库', botId: 'chief', model: KIMI } }
 
   it('runs a task on the model the bot names, and tells the chat which one it ran on', async () => {
     const model = scriptedModel({ chat: [now(undefined, [onKimi]), now('开了。')], task: [] })
@@ -3508,7 +3550,10 @@ describe('background tasks', () => {
   })
 
   it('runs a task by a flow on the model set for that flow', async () => {
-    const byFlow = { name: 'start_task', input: { title: '发版说明', brief: '写 0.8 的', flowId: 'f1' } }
+    const byFlow = {
+      name: 'start_task',
+      input: { title: '发版说明', brief: '写 0.8 的', botId: 'chief', flowId: 'f1' },
+    }
     const model = scriptedModel({ chat: [now(undefined, [byFlow]), now('开了。')], task: [] })
     const { store, harness } = setup(model, undefined, NO_MCP, choicesOf({ 'kimi-k2': kimiModel([step('草稿')]) }))
     await harness.setBotModel('chief', 'tasks', { ...KIMI, model: 'kimi-k2-turbo' })
@@ -3553,7 +3598,7 @@ describe('background tasks', () => {
 
   it('switches the model its tasks run on when asked, telling the panel, and runs tasks naming none there', async () => {
     const toKimi = { name: 'set_model', input: { target: 'tasks', model: KIMI } }
-    const patrol = { name: 'start_task', input: { title: '巡检', brief: '看五个仓库' } }
+    const patrol = startTask('巡检', '看五个仓库')
     const model = scriptedModel({
       chat: [now(undefined, [toKimi]), now('改好了。'), now(undefined, [patrol]), now('开了。')],
       task: [],
