@@ -589,6 +589,50 @@ describe('harness turn', () => {
     expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([3])
   })
 
+  it('reviews a shared option together with the words that identify its question in the same turn', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [step('那就不补日报。')],
+      doGenerate: reviewResult('[{"seq":1,"evidence":"我说的是补日报"}]'),
+    })
+    const { store, harness } = setup(model)
+    for (const question of ['补日报吗？', '换方案吗？'])
+      store.append('chief', { kind: 'tool', name: 'ask_user', output: { question, answers: ['好', '不用'] } })
+    await Promise.all([harness.send('chief', '不用'), harness.send('chief', '我说的是补日报')])
+
+    await vi.waitFor(() => expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([2]))
+    expect(model.doGenerateCalls).toHaveLength(1)
+    expect(model.doGenerateCalls[0].prompt.at(-1)).toMatchObject({
+      content: [{ text: expect.stringContaining('"messages":["不用","我说的是补日报"]') }],
+    })
+    expect(store.history('chief').at(-1)).toMatchObject({ kind: 'ask-ignored', ask: 1, isAutomatic: true })
+  })
+
+  it.each([
+    { unified: 'other' as const, raw: undefined, count: 0 },
+    { unified: 'other' as const, raw: 'unknown', count: 1 },
+    { unified: 'length' as const, raw: 'length', count: 1 },
+  ])(
+    'accepts a complete review with an omitted finish reason but not an explicit failure ($raw)',
+    async ({ unified, raw, count }) => {
+      const model = new MockLanguageModelV4({
+        doStream: [step('明早再发。')],
+        doGenerate: {
+          ...reviewResult('[{"seq":1,"evidence":"等明早一起发"}]'),
+          finishReason: { unified, raw },
+        },
+      })
+      const { store, harness } = setup(model)
+      store.append('chief', {
+        kind: 'tool',
+        name: 'ask_user',
+        output: { question: '什么时候发日报？', answers: ['现在发', '明早发'] },
+      })
+      await harness.send('chief', '日报等明早一起发吧')
+      await vi.waitFor(() => expect(store.usageRuns(0)[0]?.input).toBe(2))
+      expect(store.decisionCount('chief')).toBe(count)
+    },
+  )
+
   it.each(['[]', 'invalid', '[{"seq":1,"evidence":"我自己来"}]', '[{"seq":2,"evidence":"为什么"}]'])(
     'leaves a follow-up open unless the review identifies a pending question and actual user words (%s)',
     async (response) => {
@@ -722,12 +766,13 @@ describe('harness turn', () => {
     await harness.send('chief', '明天几点开会？')
     await vi.waitFor(() => expect(store.usageRuns(0)[0]?.input).toBe(2))
     await harness.send('chief', '不用')
+    await vi.waitFor(() => expect(store.usageRuns(0).map(({ input }) => input)).toEqual([2, 2]))
     expect(store.decisionCount('chief')).toBe(2)
     await harness.send('chief', ' 换方案 ')
     const reply = store.history('chief').findLast((entry) => entry.kind === 'user')
     expect(reply).toMatchObject({ quote: { seq: 2, text: '换方案吗？' } })
     expect(store.decisions('chief').map(({ seq }) => seq)).toEqual([1])
-    expect(model.doGenerateCalls).toHaveLength(1)
+    expect(model.doGenerateCalls).toHaveLength(2)
   })
 
   it('recovers a duty card from a text-only draft without ever showing the unsupported claim', async () => {
