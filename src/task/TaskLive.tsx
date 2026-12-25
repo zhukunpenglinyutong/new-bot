@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { Bot } from '../../shared/bot'
 import { isUnfinished, type TaskView } from '../../shared/bridge'
 import type { Flow } from '../../shared/flow'
 import { strings } from '../../shared/strings'
@@ -23,7 +24,7 @@ import { TaskTerminal } from './TaskTerminal'
 type View = 'steps' | 'terminal'
 
 interface Props {
-  botId: string
+  bot: Bot
   task: TaskView
   tasks: TaskView[] // the bot's, to hop between the ones it is running
   flow: Flow | undefined // the one it follows
@@ -37,7 +38,8 @@ interface Snooze {
 }
 
 /** One task as it happens: who works on it, whether it is alive, what it did step by step, and a way to stop it. */
-export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
+export function TaskLive({ bot, task, tasks, flow, onFill }: Props) {
+  const botId = bot.id
   const now = useNow(TICK_MS)
   const { processOf, mainModel, runningLimit, stop } = useTasks()
   const [snooze, setSnooze] = useState<Snooze | null>(null)
@@ -54,11 +56,11 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
   return (
     <section aria-label={task.title} className="flex h-full flex-col">
       <header className="flex items-center gap-2 px-4 pt-3">
-        <TaskNav botId={botId} task={task} tasks={tasks} now={now} />
+        <TaskNav bot={bot} task={task} tasks={tasks} now={now} />
       </header>
       <div className="px-4 pt-3 pb-1">
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-          <TaskMark task={task} size={16} />
+          <TaskMark bot={bot} task={task} size={16} />
           <span className="truncate">{[runner.name, runner.model, task.agent?.dir].filter(Boolean).join(' · ')}</span>
         </p>
         <h2 className="mt-1.5 text-lg font-semibold text-ink">{task.title}</h2>
@@ -102,9 +104,7 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
             />
           ) : (
             <>
-              {earlier.length > 0 && (
-                <EarlierTasks botId={botId} tasks={earlier} at={task.startedAt ?? task.createdAt} />
-              )}
+              {earlier.length > 0 && <EarlierTasks bot={bot} tasks={earlier} at={task.startedAt ?? task.createdAt} />}
               <TaskSteps
                 task={task}
                 process={process}
@@ -145,14 +145,15 @@ export function TaskLive({ botId, task, tasks, flow, onFill }: Props) {
 }
 
 interface NavProps {
-  botId: string
+  bot: Bot
   task: TaskView
   tasks: TaskView[]
   now: number
 }
 
 // back to the bot's activity, and the other tasks it is running; the open one stays even once it is over
-function TaskNav({ botId, task, tasks, now }: NavProps) {
+function TaskNav({ bot, task, tasks, now }: NavProps) {
+  const botId = bot.id
   const { openTask } = useNavigation()
   const { processOf } = useTasks()
   const going = tasks.filter((other) => isUnfinished(other) || other.id === task.id)
@@ -170,7 +171,7 @@ function TaskNav({ botId, task, tasks, now }: NavProps) {
               onClick={() => openTask({ botId, taskId: other.id })}
               className="relative rounded-md p-1 aria-current:bg-hover"
             >
-              <TaskMark task={other} size={20} />
+              <TaskMark bot={bot} task={other} size={20} />
               <span className="absolute right-0.5 bottom-0.5 grid size-2.5 place-items-center rounded-full bg-canvas">
                 <PhaseDot phase={taskPhase(other, processOf(botId, other.id), now)} />
               </span>

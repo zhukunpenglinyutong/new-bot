@@ -26,6 +26,7 @@ interface Props {
  */
 export function AgendaTail({ asks, tasks, bots, chatBotId, processOf, onOpen }: Props) {
   const [first] = asks
+  const bot = bots.find((candidate) => candidate.id === chatBotId)
   return (
     <button
       type="button"
@@ -42,28 +43,28 @@ export function AgendaTail({ asks, tasks, bots, chatBotId, processOf, onOpen }: 
           {tasks.length > 0 && (
             <>
               <span className="h-3.5 w-px bg-white/20" />
-              <FoldedTasks tasks={tasks} processOf={processOf} />
+              <FoldedTasks bot={bot} tasks={tasks} processOf={processOf} />
             </>
           )}
         </>
       ) : (
-        <TasksLine tasks={tasks} processOf={processOf} />
+        <TasksLine bot={bot} tasks={tasks} processOf={processOf} />
       )}
     </button>
   )
 }
 
-type TasksProps = Pick<Props, 'tasks' | 'processOf'>
+type TasksProps = Pick<Props, 'tasks' | 'processOf'> & { bot: Bot | undefined }
 
 /** The tasks alone: the one it runs, its title (or that it waits or is silent) and for how long; or how many of each. */
-function TasksLine({ tasks, processOf }: TasksProps) {
+function TasksLine({ bot, tasks, processOf }: TasksProps) {
   const now = useNow(TICK_MS)
   const phases = tasks.map((task) => ({ task, phase: taskPhase(task, processOf(task.id), now) }))
   const [only] = phases
   if (only && phases.length === 1)
     return (
       <>
-        <TaskMark task={only.task} size={18} />
+        <TaskMark bot={bot} task={only.task} size={18} />
         <span
           data-phase={only.phase}
           className="max-w-[220px] truncate text-sm text-white/60 data-[phase=stalled]:text-warning"
@@ -80,7 +81,7 @@ function TasksLine({ tasks, processOf }: TasksProps) {
       <span className="flex -space-x-1.5">
         {tasks.slice(0, 3).map((task) => (
           <span key={task.id} className="rounded-sm ring-2 ring-black">
-            <TaskMark task={task} size={18} />
+            <TaskMark bot={bot} task={task} size={18} />
           </span>
         ))}
       </span>
@@ -93,7 +94,7 @@ function TasksLine({ tasks, processOf }: TasksProps) {
  * The tasks beside an ask, folded: the first one's mark in a ring that turns while they run (orange once one is silent,
  * dashed while they all wait), then its time, or how many there are.
  */
-function FoldedTasks({ tasks, processOf }: TasksProps) {
+function FoldedTasks({ bot, tasks, processOf }: TasksProps) {
   const now = useNow(TICK_MS)
   const phases = tasks.map((task) => taskPhase(task, processOf(task.id), now))
   const [first] = tasks
@@ -106,7 +107,7 @@ function FoldedTasks({ tasks, processOf }: TasksProps) {
           data-phase={ringOf(phases)}
           className="absolute inset-0 rounded-full border-2 border-working border-t-transparent motion-safe:animate-spin data-[phase=stalled]:animate-none data-[phase=stalled]:border-warning data-[phase=waiting]:animate-none data-[phase=waiting]:border-dashed data-[phase=waiting]:border-white/40"
         />
-        <TaskMark task={first} size={14} />
+        <TaskMark bot={bot} task={first} size={14} />
         <span className="sr-only">{countsLabel(phases)}</span>
         {tasks.length > 1 && (
           <span

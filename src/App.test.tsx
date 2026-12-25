@@ -921,6 +921,36 @@ describe('App on a scripted bridge', () => {
       },
     })
 
+  it('shows the executor from a delegated chat card through the live view and recent tasks', async () => {
+    const user = userEvent.setup()
+    const task: TaskView = { ...failedTask(), status: 'running', endedAt: null, requestedBy: 'chief', isRoutine: false }
+    const base = fakeBridge()
+    bridge = {
+      ...base,
+      panel: vi.fn(async (botId: string) => ({
+        ...(await base.panel(botId)),
+        tasks: botId === 'secretary' ? [task] : [],
+      })),
+    }
+    renderApp()
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [task] })
+    await showTaskCard(1, task)
+    const card = within(screen.getByTestId('messages')).getByRole('button', { name: '查看任务 整理反馈' })
+    expect(card.querySelector('[data-avatar-of]')).toHaveAttribute('data-avatar-of', 'secretary')
+    await user.click(card)
+    const live = await screen.findByRole('region', { name: task.title })
+    expect(live.querySelector('[data-avatar-of]')).toHaveAttribute('data-avatar-of', 'secretary')
+    await user.click(screen.getByRole('button', { name: '近况' }))
+    const running = await screen.findByRole('list', { name: '进行中' })
+    expect(running.querySelector('[data-avatar-of]')).toHaveAttribute('data-avatar-of', 'secretary')
+    await emit({ kind: 'tasks', botId: 'secretary', tasks: [{ ...task, status: 'done', endedAt: Date.now() }] })
+    const recent = await screen.findByRole('list', { name: '最近任务' })
+    const row = within(recent).getByRole('button', { name: '查看任务 整理反馈' })
+    expect(row.querySelector('[data-avatar-of]')).toHaveAttribute('data-avatar-of', 'secretary')
+    expect(row).toHaveTextContent('来自 小满')
+    expect(within(row).getByRole('img', { name: '完成' })).toBeInTheDocument()
+  })
+
   it.each(['running', 'waiting'] as const)('stops a %s task from its card during a reply', async (status) => {
     const user = userEvent.setup()
     renderApp()

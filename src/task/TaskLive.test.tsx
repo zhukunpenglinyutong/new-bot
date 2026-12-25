@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { Bot } from '../../shared/bot'
 import type { TaskView } from '../../shared/bridge'
 import type { TaskProcess } from '../../shared/taskProcess'
 import { renderDemoApp } from '../demo/renderDemoApp'
@@ -14,6 +15,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
+const bot: Bot = { id: 'dev', name: 'Dev', shape: 'cat', color: '#1BA9C8' }
 const AGENT = { id: 'claude', name: 'Claude Code', model: 'claude-opus-5-5', sessionId: 's-42', dir: 'repos/app' }
 
 function renderLive(patch: Partial<TaskView> = {}, process?: TaskProcess, earlier: TaskView[] = []) {
@@ -63,7 +65,7 @@ function renderLive(patch: Partial<TaskView> = {}, process?: TaskProcess, earlie
           amend,
         }}
       >
-        <TaskLive botId="dev" task={task} tasks={tasks} flow={undefined} onFill={onFill} />
+        <TaskLive bot={bot} task={task} tasks={tasks} flow={undefined} onFill={onFill} />
       </TasksContext>
     </NavigationContext>,
   )
@@ -200,6 +202,15 @@ const EARLIER: TaskView = {
   requestedBy: null,
   isRoutine: false,
 }
+
+it('shows the executing bot in the task details and the running task navigation', () => {
+  renderLive({ agent: undefined, requestedBy: 'chief' }, undefined, [
+    { ...EARLIER, agent: undefined, status: 'running', endedAt: null },
+  ])
+  const live = screen.getByRole('region', { name: '修登录' })
+  expect(live.querySelectorAll('[data-avatar-of="dev"]')).toHaveLength(3)
+  expect(within(live).getByRole('navigation').querySelectorAll('[data-avatar-of="dev"]')).toHaveLength(2)
+})
 
 it('shows the tasks it went on from in the same session above its steps, and opens one', async () => {
   const { user, openTask } = renderLive({ continues: 't0' }, undefined, [EARLIER])

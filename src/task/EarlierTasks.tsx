@@ -1,3 +1,4 @@
+import type { Bot } from '../../shared/bot'
 import type { TaskView } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { PanelCard } from '../bot/PanelCard'
@@ -5,13 +6,13 @@ import { clockLabel } from './TaskFacts'
 import { TaskRow } from './TaskRow'
 
 interface Props {
-  botId: string
+  bot: Bot
   tasks: TaskView[] // the ones before it in its coding agent session, oldest first
   at: number // when it took the session up
 }
 
 /** Above a task's steps, the tasks it went on from in the same session: the session reads as one conversation. */
-export function EarlierTasks({ botId, tasks, at }: Props) {
+export function EarlierTasks({ bot, tasks, at }: Props) {
   const words = strings().task
   return (
     <section aria-label={words.earlier}>
@@ -20,7 +21,7 @@ export function EarlierTasks({ botId, tasks, at }: Props) {
         <ul>
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskRow botId={botId} task={task} />
+              <TaskRow bot={bot} task={task} />
             </li>
           ))}
         </ul>
