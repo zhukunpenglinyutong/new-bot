@@ -349,8 +349,9 @@ function StartedTask({
   const words = strings().task.amendments
   const { openTask } = useNavigation()
   const { bots } = useMentions()
-  const name = (botId: string) => bots.find((bot) => bot.id === botId)?.name ?? botId
-  if (!bots.some((bot) => bot.id === message.botId))
+  const botById = (id: string) => bots.find((candidate) => candidate.id === id)
+  const bot = botById(message.botId)
+  if (!bot)
     return (
       <motion.div {...enter} className="my-4 self-center text-xs text-muted">
         {message.text}
@@ -372,15 +373,16 @@ function StartedTask({
     )
   const canStop = canControlTask(task)
   const confirmStop = canStop && (change ? change.kind === 'stop' : isConfirming)
+  const requester = task.requestedBy ? (botById(task.requestedBy)?.name ?? task.requestedBy) : bot.name
   return (
     <motion.div {...enter} className="my-2 w-[min(420px,80%)] self-start rounded-xl bg-surface p-1.5 shadow-ring">
       {(change || confirmStop) && (
         <p className="px-2.5 pt-1 text-xs text-muted wrap-anywhere">
-          {words.parties(name(task.requestedBy ?? message.botId), name(message.botId), timeLabel(task.createdAt))}
+          {words.parties(requester, bot.name, timeLabel(task.createdAt))}
         </p>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center">
-        <TaskRow botId={message.botId} task={task} />
+        <TaskRow bot={bot} task={task} />
         {canStop && !change && (
           <button
             type="button"

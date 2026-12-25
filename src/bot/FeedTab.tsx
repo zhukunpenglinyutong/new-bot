@@ -19,13 +19,13 @@ import { PanelCard, PanelEmpty, PanelSectionTitle } from './PanelCard'
 import { ModelTag } from './PanelModels'
 
 interface FeedTabProps {
-  botId: string
+  bot: Bot
   panel: PanelData
   bots: Bot[]
   onToggleRoutine: (routineId: string, isEnabled: boolean) => void
 }
 
-export function FeedTab({ botId, panel, bots, onToggleRoutine }: FeedTabProps) {
+export function FeedTab({ bot, panel, bots, onToggleRoutine }: FeedTabProps) {
   const collaborations = useCollaborations()
   const unfinished = panel.tasks.filter(isUnfinished)
   const ended = panel.tasks.filter((task) => !isUnfinished(task))
@@ -34,12 +34,12 @@ export function FeedTab({ botId, panel, bots, onToggleRoutine }: FeedTabProps) {
       {panel.tasks.length + panel.routines.length + collaborations.length === 0 && (
         <PanelEmpty>{strings().bot.panel.noActivity}</PanelEmpty>
       )}
-      {unfinished.length > 0 && <RunningTasks botId={botId} tasks={unfinished} />}
-      {collaborations.length > 0 && <CollaborationHistory items={collaborations} botId={botId} bots={bots} />}
+      {unfinished.length > 0 && <RunningTasks bot={bot} tasks={unfinished} />}
+      {collaborations.length > 0 && <CollaborationHistory items={collaborations} botId={bot.id} bots={bots} />}
       {panel.routines.length > 0 && (
-        <Routines botId={botId} routines={panel.routines} flows={panel.flows} onToggle={onToggleRoutine} />
+        <Routines botId={bot.id} routines={panel.routines} flows={panel.flows} onToggle={onToggleRoutine} />
       )}
-      {ended.length > 0 && <RecentTasks botId={botId} tasks={ended} bots={bots} />}
+      {ended.length > 0 && <RecentTasks bot={bot} tasks={ended} bots={bots} />}
     </>
   )
 }
@@ -85,7 +85,7 @@ function CollaborationHistory({ items, botId, bots }: { items: Collaboration[]; 
   )
 }
 
-function RunningTasks({ botId, tasks }: { botId: string; tasks: TaskView[] }) {
+function RunningTasks({ bot, tasks }: { bot: Bot; tasks: TaskView[] }) {
   const words = strings().bot.panel
   return (
     <>
@@ -94,7 +94,7 @@ function RunningTasks({ botId, tasks }: { botId: string; tasks: TaskView[] }) {
         <ul aria-label={words.inProgress}>
           {tasks.map((task) => (
             <li key={task.id}>
-              <TaskRow botId={botId} task={task} />
+              <TaskRow bot={bot} task={task} />
             </li>
           ))}
         </ul>
@@ -103,7 +103,7 @@ function RunningTasks({ botId, tasks }: { botId: string; tasks: TaskView[] }) {
   )
 }
 
-function RecentTasks({ botId, tasks, bots }: { botId: string; tasks: TaskView[]; bots: Bot[] }) {
+function RecentTasks({ bot, tasks, bots }: { bot: Bot; tasks: TaskView[]; bots: Bot[] }) {
   const words = strings().bot.panel
   const today = calendarDay(useNow(ELAPSED_REFRESH_MS))
   return (
@@ -120,7 +120,7 @@ function RecentTasks({ botId, tasks, bots }: { botId: string; tasks: TaskView[];
                 {ofDay.map((task) => (
                   <li key={task.id}>
                     <TaskHistoryRow
-                      botId={botId}
+                      bot={bot}
                       task={task}
                       origin={originLabel(task, bots)}
                       time={timeLabel(endedAt(task), { hour: '2-digit', minute: '2-digit', hour12: false })}

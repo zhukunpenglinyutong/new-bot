@@ -322,16 +322,27 @@ export function chatTools({
           .min(1)
           .max(4000)
           .describe('任务看不到这段聊天：写清目标、已知信息（附相关 ref）、约束、产出形式'),
-        botId: z.string().optional().describe('让哪个 Bot 去做（按它的职责和记忆）；不填就是你自己'),
-        flowId: OptionalId.describe('按你的哪个流程做（流程 id）；要做的事和某个流程对得上就填，不填 botId'),
-        miniAppId: OptionalId.describe('要改你的哪个小程序（小程序 id）；改页面或换数据都填，新做的不填，也不填 botId'),
+        botId: z
+          .string()
+          .optional()
+          .describe(`执行任务的 Bot 的 id，每次必填。派给其他 Bot 填对方的 id，自己执行填「${botId}」。`),
+        flowId: OptionalId.describe('按你的流程做时填流程 id，botId 填自己的 id。'),
+        miniAppId: OptionalId.describe(
+          '改你的小程序页面或数据时填小程序 id，botId 填自己的 id。新建时省略 miniAppId。',
+        ),
         model: MODEL_INPUT,
       }),
-      execute: async ({ title, brief, botId: runAs = botId, flowId, miniAppId, model }) => {
+      execute: async ({ title, brief, botId: runAs, flowId, miniAppId, model }) => {
+        if (!runAs?.trim())
+          throw new Error(
+            `未创建任务。必须填写 botId。请核对执行者后重试，派给其他 Bot 填对方的 id，自己执行才填「${botId}」。`,
+          )
         if (!store.get().roster.includes(runAs)) throw new Error(`没有 id 为 ${runAs} 的 Bot`)
         if (intent?.blocksTask(runAs, brief)) throw new Error(intent.reminder)
-        if (flowId && runAs !== botId) throw new Error('按流程做的任务只能你自己做：填了 flowId 就不要填 botId')
-        if (miniAppId && runAs !== botId) throw new Error('改小程序的任务只能你自己做：填了 miniAppId 就不要填 botId')
+        if (flowId && runAs !== botId)
+          throw new Error(`只有你自己能按你的流程做。填了 flowId 时，botId 必须是「${botId}」。`)
+        if (miniAppId && runAs !== botId)
+          throw new Error(`只有你自己能改你的小程序。填了 miniAppId 时，botId 必须是「${botId}」。`)
         if (flowId) checkFlow(store, botId, flowId)
         if (miniAppId) miniAppOf(store, botId, miniAppId)
         if (model) await checkModel(models, model)

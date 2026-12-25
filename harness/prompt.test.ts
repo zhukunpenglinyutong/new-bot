@@ -224,9 +224,19 @@ it('tells the chat its tasks can run commands, and that older memories saying ot
   expect(system).toContain('记忆或摘要里和它冲突的旧说法')
 })
 
+it.each(['chief', 'secretary'])('tells %s which botId to pass for every task', (id) => {
+  const system = chatSystem(state, null, { ...bot, id }, [], CLAUDE, MODELS, false)
+  expect(system).toContain('每次调用 start_task 都必须填写 botId')
+  expect(system).toContain(`自己执行时填「${id}」`)
+  expect(system).toContain('派给其他 Bot 时填「团队里的其他 Bot」中对应的 id')
+  expect(system).toContain('flowId，botId 填自己的 id')
+  expect(system).toContain('miniAppId，botId 填自己的 id')
+  expect(system).toContain('botId 填执行任务的 Bot 的 id')
+})
+
 it('tells the chat to start a task before saying it has, and never to promise work it started no task for', () => {
   const system = chatSystem(state, null, bot, [], [], MODELS, false)
-  expect(system).toContain('先调用 start_task，拿到返回后再用一句话告诉用户你开了任务')
+  expect(system).toContain('先调用 start_task，拿到 taskId 后再用一句话告诉用户你开了任务')
   expect(system).toContain('没调用 start_task 就不要说')
 })
 

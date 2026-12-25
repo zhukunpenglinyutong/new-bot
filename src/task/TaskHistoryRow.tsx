@@ -1,3 +1,4 @@
+import type { Bot } from '../../shared/bot'
 import type { TaskStatus, TaskView } from '../../shared/bridge'
 import { strings } from '../../shared/strings'
 import { useNavigation } from '../NavigationContext'
@@ -7,7 +8,7 @@ import { Icon, type IconName } from '../ui/Icon'
 import { TaskMark } from './TaskMark'
 
 interface Props {
-  botId: string // the bot that ran it
+  bot: Bot // the bot that ran it
   task: TaskView
   origin: string // a routine's, or whose request; '' for none
   time: string // when it ended
@@ -23,7 +24,7 @@ const END_ICON: Record<TaskStatus, IconName> = {
 }
 
 /** A task that is over: how it ended, who did it on what model, and when; opens what it did. */
-export function TaskHistoryRow({ botId, task, origin, time }: Props) {
+export function TaskHistoryRow({ bot, task, origin, time }: Props) {
   const { mainModel } = useTasks()
   const { openTask } = useNavigation()
   const runner = runnerOf(task, mainModel)
@@ -32,10 +33,10 @@ export function TaskHistoryRow({ botId, task, origin, time }: Props) {
     <button
       type="button"
       aria-label={strings().task.open(task.title)}
-      onClick={() => openTask({ botId, taskId: task.id })}
+      onClick={() => openTask({ botId: bot.id, taskId: task.id })}
       className="flex w-full items-center gap-3 rounded-lg p-2.5 text-left leading-[1.35]"
     >
-      <TaskMark task={task} size={28}>
+      <TaskMark bot={bot} task={task} size={28}>
         <span
           role="img"
           aria-label={strings().common.taskStatus[task.status]}

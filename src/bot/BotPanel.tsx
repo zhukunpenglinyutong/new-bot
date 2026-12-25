@@ -83,7 +83,7 @@ export function BotPanel({
         return (
           <>
             {!customTab && <PanelModels models={panel.models} entries={entries} />}
-            <FeedTab botId={bot.id} panel={panel} bots={bots} onToggleRoutine={onToggleRoutine} />
+            <FeedTab bot={bot} panel={panel} bots={bots} onToggleRoutine={onToggleRoutine} />
           </>
         )
       case 'abilities':
@@ -117,7 +117,7 @@ export function BotPanel({
       <aside aria-label={strings().bot.panel.details} className="h-full bg-canvas">
         <TaskLive
           key={live.id}
-          botId={bot.id}
+          bot={bot}
           task={live}
           tasks={panel.tasks}
           flow={panel.flows.find((flow) => flow.id === live.flowId)}

@@ -48,7 +48,7 @@ export function AgendaCard({ bot, trust, bots, asks, tasks, processOf, onAsk, on
         const phase = taskPhase(task, processOf(task.id), now)
         return (
           <Row key={task.id} onClick={() => onTask(task.id)}>
-            <TaskMark task={task} size={18} />
+            <TaskMark bot={bot} task={task} size={18} />
             <span data-phase={phase} className="min-w-0 flex-1 truncate data-[phase=stalled]:text-warning">
               {task.title}
             </span>
