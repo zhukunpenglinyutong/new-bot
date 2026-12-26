@@ -6,6 +6,14 @@ import { islandNotices, NO_NOTICES, type NoticeEvent, type Notices } from './isl
 const AT = Date.now()
 const user = (seq: number): Entry => ({ seq, at: AT, kind: 'user', text: '在吗' })
 const reply = (seq: number, text = '好的'): Entry => ({ seq, at: AT, kind: 'bot', text })
+const taskStart: Entry = {
+  seq: 2,
+  at: AT,
+  kind: 'tool',
+  name: 'start_task',
+  input: { title: '记录灵感', botId: 'ideas' },
+  output: { taskId: 't1' },
+}
 const taskResult = (
   seq: number,
   status: 'done' | 'failed',
@@ -52,6 +60,37 @@ describe('islandNotices', () => {
 
   it('stays quiet about replies in the open chat', () => {
     expect(run(arrive('chief', reply(1))).queue).toEqual([])
+  })
+
+  it('keeps a delegated task acknowledgement out of the island even after another tool call', () => {
+    const before = [user(1), taskStart, savedFlow(3, { saved: 'f1', isNew: true, mention: '' })]
+    expect(run(arrive('secretary', reply(4, '已交给灵感记录。'), before)).queue).toEqual([])
+  })
+
+  it('announces the reply reporting the result even if the task started without an acknowledgement', () => {
+    const before = [user(1), taskStart, taskResult(3, 'done')]
+    expect(kinds(run(arrive('secretary', reply(4, '已记好，编号 LG-0039。'), before)))).toEqual(['reply'])
+  })
+
+  it('still announces a task failure when the bot starts a follow-up in the same turn', () => {
+    const before = [taskResult(1, 'failed'), { ...taskStart, output: { taskId: 't2' } }]
+    expect(kinds(run(arrive('secretary', reply(3, '调研失败，已安排重试。'), before)))).toEqual(['reply'])
+  })
+
+  it('announces a question asked alongside a task start', () => {
+    const question: Entry = {
+      seq: 3,
+      at: AT,
+      kind: 'tool',
+      name: 'ask_user',
+      output: { question: '要分享吗？', answers: ['分享', '不用'] },
+    }
+    expect(kinds(run(arrive('secretary', reply(4, '要分享吗？'), [user(1), taskStart, question])))).toEqual(['reply'])
+  })
+
+  it('announces the reply when starting a task failed', () => {
+    const failed = { ...taskStart, output: { error: '没有这个 Bot' } }
+    expect(kinds(run(arrive('secretary', reply(3, '任务没开成。'), [user(1), failed])))).toEqual(['reply'])
   })
 
   it('keeps only the newest reply of each bot', () => {

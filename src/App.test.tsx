@@ -145,7 +145,10 @@ const EMPTY_USAGE: UsageView = { today: 20_000, hour: 12, since: null, records: 
 const EMPTY_MCP: McpConfigView = { problem: null, servers: [] }
 
 const listeners = new Set<(e: HarnessEvent) => void>()
-const emit = (e: HarnessEvent) => act(() => listeners.forEach((listener) => listener(e)))
+const emit = (...events: HarnessEvent[]) =>
+  act(() => {
+    for (const event of events) listeners.forEach((listener) => listener(event))
+  })
 
 const CONNECTED: ModelServicesView = {
   accounts: [
@@ -1978,6 +1981,25 @@ describe('the island at the top of the chat', () => {
     await user.click(screen.getByRole('button', { name: '打开' }))
     expect(screen.getByRole('textbox', { name: '跟 秘书Bot 说点什么' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '打开' })).not.toBeInTheDocument()
+  })
+
+  it('keeps a task acknowledgement in its chat without popping up the island when both entries arrive together', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const botId = 'secretary'
+    const text = '任务已经开了，稍后给你结果。'
+    await emit(
+      {
+        kind: 'entry',
+        botId,
+        entry: { ...stamp(1), kind: 'tool', name: 'start_task', input: { title: '调研' }, output: { taskId: 't1' } },
+      },
+      { kind: 'entry', botId, entry: { ...stamp(2), kind: 'bot', text } },
+    )
+    expect(screen.queryByRole('button', { name: '稍后' })).not.toBeInTheDocument()
+    const pinned = screen.getByRole('group', { name: '置顶区' })
+    await user.click(within(pinned).getByRole('button', { name: /秘书Bot/ }))
+    expect(within(screen.getByTestId('messages')).getByText(text)).toBeInTheDocument()
   })
 
   function routinePair(seq: number, kind: 'unchanged' | 'review' = 'unchanged') {

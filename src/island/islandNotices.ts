@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Entry } from '../../shared/bridge'
 import { askOf } from '../../shared/decisions'
 import { FlowSaved } from '../../shared/flow'
+import { taskCardOf } from '../../shared/taskCard'
 import type { Trace } from '../../shared/debug'
 import type { Asleep } from '../asleep'
 import { fieldOf } from './changes'
@@ -70,7 +71,10 @@ type NewNotice = Notice extends infer Each ? (Each extends Notice ? Omit<Each, '
 function noticesFor(event: Extract<NoticeEvent, { kind: 'entry' }>): NewNotice[] {
   const { botId, activeId, entry, before, isDebug, asleep } = event
   if (before.some((known) => known.seq === entry.seq)) return []
-  if (botId !== activeId) return entry.kind === 'bot' ? [{ kind: 'reply', botId, text: entry.text }] : []
+  if (botId !== activeId) {
+    if (entry.kind !== 'bot' || isTaskStartReply(before)) return []
+    return [{ kind: 'reply', botId, text: entry.text }]
+  }
   const points = pointsOf(entry, before)
   const woke: NewNotice[] = asleep ? [{ kind: 'woke', botId, asleep, at: entry.at }] : []
   const news = [...woke, ...newsOf(entry, botId, isDebug, points)]
@@ -78,6 +82,21 @@ function noticesFor(event: Extract<NoticeEvent, { kind: 'entry' }>): NewNotice[]
   const from = trustOf(before).level
   const level = trustOf([...before, entry]).level
   return level > from ? [...news, { kind: 'level-up', botId, from, level }] : news
+}
+
+function isTaskStartReply(before: Entry[]): boolean {
+  let hasStartedTask = false
+  for (let index = before.length - 1; index >= 0; index--) {
+    const entry = before[index]
+    if (entry.kind === 'task-result') return false
+    if (entry.kind !== 'tool') break
+    if (askOf(entry)) return false
+    const card = taskCardOf(entry)
+    if (!card) continue
+    if (card.name !== 'start_task') return false
+    hasStartedTask = true
+  }
+  return hasStartedTask
 }
 
 function newsOf(entry: Entry, botId: string, isDebug: boolean, points: number): NewNotice[] {

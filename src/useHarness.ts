@@ -67,6 +67,7 @@ export function useHarness(bridge: AppBridge, options: Options) {
   const saveSidebar = useEffectEvent(async (sidebar: SidebarState) =>
     (await bridge.saveSidebar(sidebar)).forEach(options.onBotCreated),
   )
+  const entriesSinceRender = new Map<string, Entry[]>()
   const onEvent = useEffectEvent((event: HarnessEvent) => {
     switch (event.kind) {
       case 'collaborations':
@@ -75,9 +76,14 @@ export function useHarness(bridge: AppBridge, options: Options) {
       case 'busy':
         dispatch({ ...event, since: Date.now(), draw: Math.random() })
         return options.onBusy(event.botId, event.busy)
-      case 'entry':
-        options.onEntry(event.botId, event.entry, threads[event.botId]?.entries ?? [])
+      case 'entry': {
+        const { botId, entry } = event
+        const entries = threads[botId]?.entries ?? []
+        const pending = entriesSinceRender.get(botId) ?? []
+        options.onEntry(botId, entry, pending.length ? entries.concat(pending) : entries)
+        entriesSinceRender.set(botId, [...pending, entry])
         return dispatch(event)
+      }
       case 'deleted': {
         const deleted = historyReads.current.get(event.botId)
         if (deleted) for (const seq of event.seqs) deleted.add(seq)
