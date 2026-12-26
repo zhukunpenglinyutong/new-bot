@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { safeStorage } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { strings } from '../shared/strings'
 import {
   afterRun,
   type BackupSettings,
@@ -57,7 +58,9 @@ describe('migrating backup settings', () => {
     openBackupSecrets(staging).write(original)
     vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false)
     const locked = openBackupSecrets(staging)
-    expect(() => locked.write({ dataKey: null, passwords: {} })).toThrow('backup.bin')
+    expect(() => locked.write({ dataKey: null, passwords: {} })).toThrow(
+      new Error(strings().main.accounts.cannotRead('backup.bin')),
+    )
     expect(openBackupSecrets(staging).value).toEqual(original)
   })
 

@@ -1,4 +1,4 @@
-import { APP_NAME } from '../../appIdentity'
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
 import { plural } from '../../language'
 import type { Strings } from '../../strings'
 
@@ -34,6 +34,23 @@ export const models: Strings['models'] = {
     disconnected: 'Tavily disconnected',
     switchedTo: (model) => `Switched to ${model}`,
     pickModel: 'Connected; pick a model on the right',
+  },
+  credentials: {
+    unreadable: 'Saved model accounts are temporarily unavailable',
+    unreadableHint: `${APP_NAME} could not read or decrypt model.bin and left it untouched. To protect your accounts, model settings cannot be saved during this session.`,
+    fallback: 'You can still use the main model provided by your environment.',
+    showSteps: 'View recovery steps',
+    hideSteps: 'Hide recovery steps',
+    steps: [
+      'Use your original system account. Check that the app can access system credentials and read model.bin.',
+      `Quit ${APP_NAME} completely from the menu or system tray, then reopen it. Closing the window may leave the app running.`,
+      `If that fails, make sure you can get all your keys again. Quit the app and back up model.bin from the app folder (by default, .${APP_SLUG} in your home folder). In-app backups exclude this file.`,
+      'To start over, rename the original file to an unused name while the app is closed. Reopen the app, reconnect your accounts and choose a main model and web search provider. Reconnect Tavily if you used it.',
+    ],
+    privacy: 'Never post model.bin, backups or keys in a public issue.',
+    damaged: 'The saved model settings have an invalid format',
+    damagedHint: `The original settings are unavailable. You can set up your accounts again. When you save, ${APP_NAME} will keep a copy of the original file.`,
+    reconfigure: 'Set up again',
   },
   tavily: {
     name: 'Tavily',

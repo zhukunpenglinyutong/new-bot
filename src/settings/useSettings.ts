@@ -11,11 +11,11 @@ const PAGES_WITH_DRAFTS = new Set<SettingsPage>(['model', 'connectors', 'usage',
 
 /**
  * The settings and what only the computer keeps: the model services, the devices and the device asking to pair.
- * `canAskForKey` is false while the onboarding is due: it connects a model itself. A failed read goes to `onFailure`.
+ * Onboarding handles model setup and credential recovery itself. A failed bridge call goes to `onFailure`.
  */
 export function useSettings(
   bridge: AppBridge,
-  canAskForKey: boolean,
+  canOpenModelSettings: boolean,
   onFailure: (what: string, error: unknown) => void,
 ) {
   const [page, setPage] = useState<SettingsPage | null>(null)
@@ -34,13 +34,13 @@ export function useSettings(
     () => bridge.getModelServices(),
     (services) => {
       setModelServices(services)
-      if (services.chat === null && canAskForKey) requestPage('model')
+      if (canOpenModelSettings && (services.credentialIssue || services.chat === null)) requestPage('model')
     },
     failedToRead,
   )
   useSubscription(bridge.onEvent, (event) => {
     if (event.kind === 'open-settings') requestPage(event.page ?? 'model')
-    if (event.kind === 'error' && event.code === 'no-key') requestPage('model')
+    if (canOpenModelSettings && event.kind === 'error' && event.code === 'no-key') requestPage('model')
     if (event.kind === 'devices') setDevices(event.devices)
     if (event.kind === 'pairing') setPairing(event.request)
   })

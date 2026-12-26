@@ -1,4 +1,4 @@
-import { APP_NAME } from '../../appIdentity'
+import { APP_NAME, APP_SLUG } from '../../appIdentity'
 
 export const models = {
   useNames: {
@@ -32,6 +32,23 @@ export const models = {
     disconnected: '已断开 Tavily',
     switchedTo: (model: string) => `已换成 ${model}`,
     pickModel: '已连接，点右边选一个模型',
+  },
+  credentials: {
+    unreadable: '暂时无法读取已保存的模型账号',
+    unreadableHint: `${APP_NAME} 无法读取或解密 model.bin，原文件未被改动。为保护已有账号，本次运行期间无法保存模型设置。`,
+    fallback: '仍可使用环境变量提供的主模型。',
+    showSteps: '查看恢复步骤',
+    hideSteps: '收起恢复步骤',
+    steps: [
+      '确认使用的是原来的系统账号，检查应用是否有权访问系统凭据和读取 model.bin。',
+      `从菜单或托盘彻底退出 ${APP_NAME}，再重新打开。只关窗口可能不会退出。`,
+      `若仍无法恢复，先确认能重新取得所有 Key。退出应用后，单独备份应用目录（默认为用户主目录下的 .${APP_SLUG}）里的 model.bin。应用内的数据备份不包含此文件。`,
+      '决定重新配置后，先在应用退出时给原文件换个未用过的名字。再打开应用，重新连接模型账号、选择主模型和网络搜索服务。用过 Tavily 的话也要重新连接。',
+    ],
+    privacy: '请勿在公开 issue 中上传 model.bin、备份文件或 Key。',
+    damaged: '已保存的模型配置格式异常',
+    damagedHint: `原配置暂时无法使用。你可以重新配置账号，保存时 ${APP_NAME} 会保留原文件的副本。`,
+    reconfigure: '重新配置',
   },
   tavily: {
     name: 'Tavily',

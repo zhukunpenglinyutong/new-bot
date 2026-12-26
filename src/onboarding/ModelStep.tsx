@@ -14,6 +14,7 @@ import {
 } from '../../shared/modelServices'
 import { strings } from '../../shared/strings'
 import { ipcErrorMessage } from '../ipcErrorMessage'
+import { ModelCredentialNotice } from '../ModelCredentialNotice'
 import { ProtocolField } from '../ProtocolField'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Icon } from '../ui/Icon'
@@ -50,7 +51,27 @@ interface Address {
   manualModel?: string
 }
 
-export function ModelStep({ services, bridge, onServicesChange, onBack, onNext }: Props) {
+export function ModelStep(props: Props) {
+  const { services, onBack, onNext } = props
+  const [isReconfiguring, setIsReconfiguring] = useState(false)
+  const issue = services?.credentialIssue
+  if (!issue || (issue === 'damaged' && isReconfiguring)) return <ModelForm {...props} />
+  return (
+    <>
+      <StepHeading top={36} title={strings().models.page.title} />
+      <div className="absolute inset-x-0 top-[88px] bottom-14 mx-auto w-[560px] overflow-y-auto">
+        <ModelCredentialNotice
+          issue={issue}
+          hasFallback={!!services.chat}
+          onReconfigure={() => setIsReconfiguring(true)}
+        />
+      </div>
+      <StepFooter onBack={onBack} forwardLabel={words.later} onForward={onNext} />
+    </>
+  )
+}
+
+function ModelForm({ services, bridge, onServicesChange, onBack, onNext }: Props) {
   const [address, setAddress] = useState<Address | null>(null)
   const [keyInput, setKeyInput] = useState(EMPTY_KEY)
   const [selection, setSelection] = useState<ModelSelection | null>(null)

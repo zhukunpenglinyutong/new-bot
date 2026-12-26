@@ -68,7 +68,7 @@ export function BotModelPicker({ bridge, botId, target, main, choice }: Props) {
           if (isSaving) return
           if (request) return close()
           setError(undefined)
-          setRequest({ key: event.timeStamp, accounts: readAccounts(bridge) })
+          setRequest({ key: event.timeStamp, result: readAccounts(bridge) })
         }}
         className="flex w-full items-center gap-3 rounded-md p-1.5 text-left leading-[1.4] text-ink aria-busy:opacity-60 aria-expanded:bg-bubble"
       >
@@ -110,8 +110,7 @@ export function BotModelPicker({ bridge, botId, target, main, choice }: Props) {
 }
 
 async function readAccounts(bridge: BotModelBridge) {
-  const { accounts } = await bridge.getModelServices()
-  return readModelLists(bridge, accounts)
+  return readModelLists(bridge, await bridge.getModelServices())
 }
 
 interface MenuProps extends Pick<Props, 'target' | 'main' | 'choice'> {
@@ -196,12 +195,10 @@ function ModelMenu({ id, request, target, main, choice, onPick, onClose }: MenuP
       <div className="min-h-0 overflow-y-auto overscroll-contain">
         <Option label={words.followsMain} model={main} checked={!choice} onClick={() => onPick(null)} />
         <div role="separator" className="mx-2.5 my-1.5 h-px bg-line" />
-        {options.length ? (
-          options
-        ) : (
-          <p className="px-2.5 py-2 text-sm text-muted wrap-anywhere">
-            {error ?? (query ? menu.noMatches : menu.loading)}
-          </p>
+        {error && <p className="px-2.5 py-2 text-sm text-muted wrap-anywhere">{error}</p>}
+        {options}
+        {!options.length && (!error || query) && (
+          <p className="px-2.5 py-2 text-sm text-muted">{query ? menu.noMatches : menu.loading}</p>
         )}
       </div>
       <p className="px-2.5 pt-2 pb-1.5 text-xs text-muted">{target === 'chat' ? words.chatHint : words.tasksHint}</p>

@@ -4,6 +4,7 @@ import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AccountSaveResult, ModelProtocol, ModelServicesView } from '../../shared/modelServices'
+import { strings } from '../../shared/strings'
 import { ModelSettings } from './ModelSettings'
 
 afterEach(cleanup)
@@ -805,6 +806,55 @@ it('says why an account could not be disconnected', async () => {
     within(await screen.findByRole('dialog', { name: '断开 DeepSeek？' })).getByRole('button', { name: '断开' }),
   )
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('钥匙串拒绝了删除')
+})
+
+it('shows recovery steps without offering to change unreadable model or search settings', async () => {
+  const { credentials, account, page } = strings().models
+  const { user, bridge } = renderPage({
+    accounts: [],
+    chat: null,
+    searchProvider: null,
+    tavily: null,
+    credentialIssue: 'unreadable',
+  })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByLabelText(account.apiKey)).toBeNull()
+  expect(screen.queryByText(page.addAccount)).toBeNull()
+  expect(screen.queryByText(page.mainModel)).toBeNull()
+  expect(screen.queryByText(page.search)).toBeNull()
+  expect(screen.queryByText(page.noModel)).toBeNull()
+  expect(screen.queryByText(credentials.reconfigure)).toBeNull()
+  expect(screen.getByRole('heading', { name: credentials.unreadable })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: credentials.showSteps, expanded: false }))
+  expect(screen.getByRole('list')).toHaveTextContent('model.bin')
+  expect(screen.getByRole('list')).toHaveTextContent('Tavily')
+  expect(screen.getByText(credentials.privacy)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: credentials.hideSteps, expanded: true }))
+  expect(screen.queryByRole('list')).toBeNull()
+  expect(bridge.listModels).not.toHaveBeenCalled()
+})
+
+it('opens the provider list for damaged credentials only after an explicit reconfiguration request', async () => {
+  const { credentials, account, services } = strings().models
+  const { user, bridge, onServicesChange } = renderPage({
+    accounts: [],
+    chat: null,
+    searchProvider: null,
+    tavily: null,
+    credentialIssue: 'damaged',
+  })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText(credentials.damagedHint)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: credentials.reconfigure }))
+  const list = screen.getByRole('dialog', { name: services.addAccount })
+  await user.click(within(list).getByRole('button', { name: /^DeepSeek/ }))
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+  bridge.saveAccount.mockResolvedValue(CONNECTED)
+  await user.type(screen.getByLabelText(account.apiKey), 'test-key')
+  await user.click(screen.getByRole('button', { name: account.connect }))
+  expect(onServicesChange).toHaveBeenCalledWith(CONNECTED)
+  expect(screen.queryByText(credentials.damaged)).toBeNull()
+  expect(screen.getByRole('button', { name: 'deepseek-flash' })).toBeInTheDocument()
 })
 
 it('opens on connecting DeepSeek when nothing is connected yet', () => {

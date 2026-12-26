@@ -19,21 +19,26 @@ const EMPTY: ModelServicesView = { accounts: [], chat: null, searchProvider: nul
 const SAVED: ModelServicesView = { ...EMPTY, accounts: [RELAY] }
 const ACTIVE: ModelServicesView = { ...SAVED, chat: { accountId: RELAY.id, model: 'pro' } }
 
-function renderStep(initial: ModelServicesView | null = EMPTY) {
+function renderModel(initial: ModelServicesView | null) {
   const bridge = {
     saveAccount: vi.fn(async (): Promise<AccountSaveResult> => SAVED),
     listModels: vi.fn(async () => ['flash', 'pro']),
     setChatModel: vi.fn(async (chat: ModelChoice) => ({ ...SAVED, chat })),
   }
   const onNext = vi.fn()
+  const onBack = vi.fn()
   function Setup() {
     const [services, setServices] = useState(initial)
     return (
-      <ModelStep services={services} bridge={bridge} onServicesChange={setServices} onNext={onNext} onBack={vi.fn()} />
+      <ModelStep services={services} bridge={bridge} onServicesChange={setServices} onNext={onNext} onBack={onBack} />
     )
   }
   render(<Setup />)
-  const user = userEvent.setup()
+  return { user: userEvent.setup(), bridge, onNext, onBack }
+}
+
+function renderStep(initial: ModelServicesView | null = EMPTY) {
+  const { user, bridge, onNext } = renderModel(initial)
   const address = screen.getByRole('textbox', { name: 'Base URL' })
   const key = screen.getByLabelText('API Key')
   const changeAddress = async (value: string) => {
@@ -50,6 +55,31 @@ function renderStep(initial: ModelServicesView | null = EMPTY) {
   }
   return { user, bridge, onNext, address, key, changeAddress, changeProtocol, connect }
 }
+
+it.each(['unreadable', 'damaged'] as const)(
+  'offers back and later without asking for a key when credentials are %s',
+  async (credentialIssue) => {
+    const { user, bridge, onNext, onBack } = renderModel({ ...EMPTY, credentialIssue })
+    const { models, onboarding } = strings()
+    expect(screen.getByText(models.credentials[credentialIssue])).toBeInTheDocument()
+    expect(screen.queryByLabelText(models.account.apiKey)).toBeNull()
+    expect(screen.queryByText(onboarding.model.lede)).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    await user.click(screen.getByRole('button', { name: onboarding.back }))
+    expect(onBack).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: onboarding.model.later }))
+    expect(onNext).toHaveBeenCalledOnce()
+    expect(bridge.saveAccount).not.toHaveBeenCalled()
+    expect(bridge.listModels).not.toHaveBeenCalled()
+  },
+)
+
+it('opens the onboarding form only after opting to replace damaged credentials', async () => {
+  const { user, bridge } = renderModel({ ...EMPTY, credentialIssue: 'damaged' })
+  await user.click(screen.getByRole('button', { name: strings().models.credentials.reconfigure }))
+  expect(screen.getByLabelText(strings().models.account.apiKey)).toHaveFocus()
+  expect(bridge.saveAccount).not.toHaveBeenCalled()
+})
 
 it('connects a compatible endpoint and uses the selected model before continuing', async () => {
   const { user, bridge, onNext, address, key, connect } = renderStep()

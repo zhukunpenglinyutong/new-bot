@@ -58,15 +58,19 @@ it.each(['model.bin', 'mcp-logins.bin', 'backup.bin'])('refuses invalid data in 
   expect(fs.readFileSync(path.join(home, file), 'utf8')).toBe('sealed:{"bad":"sensitive"}')
 })
 
-it('reports the affected file without exposing decryption errors or using an environment key', () => {
-  fs.writeFileSync(path.join(home, 'model.bin'), 'sensitive')
-  vi.stubEnv('DEEPSEEK_API_KEY', 'fallback')
-  try {
-    expect(() => checkCredentials(home)).toThrow(new Error(strings().main.migration.credentials('model.bin')))
-  } finally {
-    vi.unstubAllEnvs()
-  }
-})
+it.each(['model.bin', 'mcp-logins.bin', 'backup.bin'])(
+  'blocks migration of %s without exposing decryption errors or using an environment key',
+  (file) => {
+    fs.writeFileSync(path.join(home, file), 'sensitive')
+    vi.stubEnv('DEEPSEEK_API_KEY', 'fallback')
+    try {
+      expect(() => checkCredentials(home)).toThrow(new Error(strings().main.migration.credentials(file)))
+      expect(fs.readFileSync(path.join(home, file), 'utf8')).toBe('sensitive')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  },
+)
 
 it('stops migration while the keychain is unavailable', () => {
   vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValue(false)

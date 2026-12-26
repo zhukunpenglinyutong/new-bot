@@ -41,7 +41,9 @@ it('keeps MCP logins intact even if the keychain becomes available after startup
   fs.writeFileSync(path.join(home, 'mcp-logins.bin'), 'sealed:{"server":{"verifier":"saved"}}')
   vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValueOnce(false)
   const store = createMcpLoginStore(home)
-  expect(() => store.write({ second: { verifier: 'other' } })).toThrow('mcp-logins.bin')
+  expect(() => store.write({ second: { verifier: 'other' } })).toThrow(
+    new Error(strings().main.accounts.cannotRead('mcp-logins.bin')),
+  )
   expect(createMcpLoginStore(home).read()).toEqual({ server: { verifier: 'saved' } })
 })
 
@@ -70,8 +72,9 @@ it('keeps the previous ciphertext intact when a disk error interrupts a write', 
 
 it('does not replace a different file installed since the store was opened', () => {
   const store = credentials.open(home)
+  expect(store.credentialIssue).toBeUndefined()
   fs.writeFileSync(file, 'replace')
-  expect(() => store.write({ value: 'after' })).toThrow(credentials.name)
+  expect(() => store.write({ value: 'after' })).toThrow(new Error(strings().main.accounts.cannotRead(credentials.name)))
   expect(fs.readFileSync(file, 'utf8')).toBe('replace')
 })
 
@@ -79,6 +82,7 @@ it('allows first configuration without a keychain read and never stores plaintex
   fs.unlinkSync(file)
   const store = credentials.open(home)
   expect(store.value).toBeUndefined()
+  expect(store.credentialIssue).toBeUndefined()
   expect(safeStorage.decryptString).not.toHaveBeenCalled()
   store.write({ value: 'first' })
   store.write({ value: 'last' })
@@ -101,6 +105,30 @@ it('does not silently save a fallback when the keychain cannot decrypt', () => {
   fs.writeFileSync(file, 'unreadable')
   const store = credentials.open(home)
   expect(store.value).toBeUndefined()
+  expect(store.credentialIssue).toBe('unreadable')
+  expect(store.ensureWritable).toThrow(new Error(strings().main.accounts.cannotRead(credentials.name)))
   expect(() => store.write({ value: 'new' })).toThrow(strings().main.accounts.cannotRead(credentials.name))
   expect(fs.readFileSync(file, 'utf8')).toBe('unreadable')
+})
+
+it('refuses to read or replace a directory at the credential path', () => {
+  fs.unlinkSync(file)
+  fs.mkdirSync(file)
+  const store = credentials.open(home)
+  expect(store.credentialIssue).toBe('unreadable')
+  expect(() => store.write({ value: 'new' })).toThrow(strings().main.accounts.cannotRead(credentials.name))
+  expect(fs.statSync(file).isDirectory()).toBe(true)
+  expect(safeStorage.decryptString).not.toHaveBeenCalled()
+})
+
+it.each(['{', '{"value":42}'])('allows deliberate replacement of malformed decrypted data %s', (text) => {
+  fs.writeFileSync(file, 'sealed:' + text)
+  const store = credentials.open(home)
+  expect(store.credentialIssue).toBe('damaged')
+  expect(store.value).toBeUndefined()
+  expect(store.ensureWritable).not.toThrow()
+  expect(fs.readdirSync(home)).toEqual([credentials.name])
+  store.write({ value: 'new' })
+  expect(store.credentialIssue).toBeUndefined()
+  expect(credentials.read(home)).toEqual({ value: 'new' })
 })

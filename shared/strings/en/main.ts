@@ -142,7 +142,7 @@ export const main: Strings['main'] = {
     cannotSave: (file) =>
       `Could not safely save ${file}. The original file was kept. Check the keychain, free space and write permissions, then try again.`,
     cannotRead: (file) =>
-      `Could not read ${file}. Unlock the keychain and restart the app. If the problem persists, back up the file and move it aside before restarting. The original file is unchanged.`,
+      `Could not read ${file}, or the file has changed. The app left it untouched to protect your credentials. Use the original system account and check access to system credentials and permission to read the file. Quit the app completely and reopen it. Closing the window may leave it running. If the problem persists, make sure you can obtain the keys or other credentials again and back up the file separately before considering reconfiguration. Never post credential files, backups or keys in a public issue.`,
     noKeychain: 'The system keychain is unavailable, so the key cannot be saved safely',
     superseded: 'Settings changed during the check. Connect again to apply this change.',
     searchNeedsDeepSeek: 'DeepSeek search requires an account at the official DeepSeek address',

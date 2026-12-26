@@ -6,6 +6,7 @@ import { safeStorage } from 'electron'
 import { assert, beforeEach, expect, it, vi } from 'vitest'
 import { SERVICES, TAVILY_ENDPOINT } from '../shared/modelServices'
 import { setLanguage } from '../shared/language'
+import { strings } from '../shared/strings'
 import { createModelServices, modelCredentials } from './modelServices'
 
 const listModels = vi.hoisted(() =>
@@ -253,9 +254,23 @@ it("shows a provider's account under the provider's name in the app's language, 
   }
 })
 
-it('keeps a saved file it cannot read aside instead of writing over it', async () => {
-  fs.writeFileSync(path.join(dir, 'model.bin'), 'sealed:{not json')
-  await createModelServices(dir).saveAccount(DEEPSEEK, null)
+it('archives damaged settings only once and clears the issue on the first successful save', async () => {
+  const file = path.join(dir, 'model.bin')
+  fs.writeFileSync(file, 'sealed:{not json')
+  const services = createModelServices(dir)
+  expect(services.view()).toStrictEqual({
+    credentialIssue: 'damaged',
+    accounts: [],
+    chat: null,
+    searchProvider: null,
+    tavily: null,
+  })
+  const view = await services.saveAccount(DEEPSEEK, null)
+  expect(view).not.toHaveProperty('credentialIssue')
+  expect(services.view()).toStrictEqual(view)
+  expect(fs.readFileSync(file, 'utf8')).not.toContain('credentialIssue')
+  await services.saveTavily(TAVILY)
+  expect(createModelServices(dir).view()).toEqual(services.view())
   const kept = fs.readdirSync(dir).filter((name) => name.startsWith('model.bin.unreadable-'))
   expect(kept.map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))).toEqual(['sealed:{not json'])
 })
@@ -267,20 +282,57 @@ it('leaves a file it could not read in place until something is saved, so a keyc
 })
 
 it('never replaces accounts after a transient keychain refusal, even if encryption recovers', async () => {
-  await createModelServices(dir).saveAccount(DEEPSEEK, null)
+  const original = createModelServices(dir)
+  await original.saveAccount(DEEPSEEK, null)
+  const previous = await original.saveTavily(TAVILY)
+  listModels.mockClear()
+  checkTavily.mockClear()
   const file = path.join(dir, 'model.bin')
   const saved = fs.readFileSync(file)
   vi.spyOn(safeStorage, 'decryptString').mockImplementationOnce(() => {
     throw new Error('refused')
   })
   const locked = createModelServices(dir)
-  await expect(locked.saveAccount(OPENAI, null)).rejects.toThrow('model.bin')
+  expect(locked.view()).toStrictEqual({
+    credentialIssue: 'unreadable',
+    accounts: [],
+    chat: null,
+    searchProvider: null,
+    tavily: null,
+  })
+  const failure = new Error(strings().main.accounts.cannotRead('model.bin'))
+  await expect(locked.saveAccount(OPENAI, null)).rejects.toThrow(failure)
+  await expect(locked.saveTavily(TAVILY)).rejects.toThrow(failure)
+  expect(listModels).not.toHaveBeenCalled()
+  expect(checkTavily).not.toHaveBeenCalled()
   expect(fs.readFileSync(file)).toEqual(saved)
-  expect(
-    createModelServices(dir)
-      .accounts()
-      .map((account) => account.id),
-  ).toEqual(['deepseek'])
+  expect(fs.readdirSync(dir)).toEqual(['model.bin'])
+  expect(createModelServices(dir).view()).toStrictEqual(previous)
+  expect(locked.view().credentialIssue).toBe('unreadable')
+  expect(() => locked.setSearchProvider(null)).toThrow(failure)
+})
+
+it('keeps the environment model usable without hiding or unlocking unreadable credentials', async () => {
+  const file = path.join(dir, 'model.bin')
+  fs.writeFileSync(file, 'private-ciphertext')
+  vi.spyOn(safeStorage, 'decryptString').mockImplementationOnce(() => {
+    throw new Error('private-error')
+  })
+  vi.stubEnv('DEEPSEEK_API_KEY', DEEPSEEK.apiKey)
+  try {
+    const services = createModelServices(dir)
+    expect(services.model()).not.toBeNull()
+    const view = services.view()
+    expect(view.credentialIssue).toBe('unreadable')
+    expect(view.accounts[0].keyHint).toBe('••••1234')
+    expect(JSON.stringify(view)).not.toMatch(/private-error|private-ciphertext|sk-deep1234/)
+    expect(() => services.setChatModel(view.chat)).toThrow('model.bin')
+    await expect(services.saveAccount(OPENAI, null)).rejects.toThrow('model.bin')
+    expect(listModels).not.toHaveBeenCalled()
+    expect(fs.readFileSync(file, 'utf8')).toBe('private-ciphertext')
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 it('keeps the original unreadable file in place if sealing the replacement fails', async () => {
@@ -289,7 +341,9 @@ it('keeps the original unreadable file in place if sealing the replacement fails
   vi.spyOn(safeStorage, 'encryptString').mockImplementationOnce(() => {
     throw new Error('sensitive')
   })
-  await expect(createModelServices(dir).saveAccount(DEEPSEEK, null)).rejects.toThrow('model.bin')
+  const services = createModelServices(dir)
+  await expect(services.saveAccount(DEEPSEEK, null)).rejects.toThrow('model.bin')
+  expect(services.view().credentialIssue).toBe('damaged')
   expect(fs.readFileSync(file, 'utf8')).toBe('sealed:{not json')
 })
 
@@ -355,6 +409,7 @@ it('rejects damaged search data even when the file includes the 1.0.0 search cho
   const saved = { accounts: [], chat: null, searchAccountId: null, searchProvider: 'tavily', tavily: {} }
   fs.writeFileSync(path.join(dir, 'model.bin'), safeStorage.encryptString(JSON.stringify(saved)))
   expect(() => modelCredentials.read(dir)).toThrow('model.bin')
+  expect(createModelServices(dir).view().credentialIssue).toBe('damaged')
 })
 
 it('connects Tavily independently of the main model and keeps its key out of the renderer', async () => {

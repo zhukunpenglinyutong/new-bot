@@ -10,6 +10,7 @@ import {
   type SearchProvider,
 } from '../../shared/modelServices'
 import { ipcErrorMessage } from '../ipcErrorMessage'
+import { ModelCredentialNotice } from '../ModelCredentialNotice'
 import { type MenuEntry, MenuIcon } from '../ui/ContextMenu'
 import { Icon } from '../ui/Icon'
 import { useFlash } from '../ui/useFlash'
@@ -43,14 +44,33 @@ interface Props {
 const CONNECT_DEEPSEEK: AccountStep = { kind: 'form', service: 'deepseek', account: null, isFromList: false }
 
 /** The 模型服务 page: the main model and what web search uses, then the accounts they can use. Every change applies at once. */
-export function ModelSettings({ bridge, services, onServicesChange }: Props) {
+export function ModelSettings(props: Props) {
+  const { credentialIssue, chat } = props.services
+  const [isReconfiguring, setIsReconfiguring] = useState(false)
+  if (!credentialIssue || (credentialIssue === 'damaged' && isReconfiguring)) return <ModelConfiguration {...props} />
+  return (
+    <SettingsPage title={strings().models.page.title}>
+      <div className="mt-7">
+        <ModelCredentialNotice
+          issue={credentialIssue}
+          hasFallback={!!chat}
+          onReconfigure={() => setIsReconfiguring(true)}
+        />
+      </div>
+    </SettingsPage>
+  )
+}
+
+function ModelConfiguration({ bridge, services, onServicesChange }: Props) {
   const words = strings().models.page
   const [editing, setEditing] = useState<{ start: AccountStep; use: AccountUse | null } | null>(
-    services.accounts.length === 0 && !services.tavily ? { start: CONNECT_DEEPSEEK, use: 'chat' } : null,
+    services.accounts.length === 0 && !services.tavily
+      ? { start: services.credentialIssue ? { kind: 'list' } : CONNECT_DEEPSEEK, use: 'chat' }
+      : null,
   )
   const [isManagingTavily, setIsManagingTavily] = useState(false)
   const [picker, setPicker] = useState<ModelRequest | 'after-save'>()
-  const openPicker = () => setPicker({ key: performance.now(), accounts: readModelLists(bridge, services.accounts) })
+  const openPicker = () => setPicker({ key: performance.now(), result: readModelLists(bridge, services) })
   const [accountDrafts, setAccountDrafts] = useState<AccountDrafts>({})
   const [tavilyDraft, setTavilyDraft] = useState<TavilyDraft>()
   const [said, say] = useFlash<{ use: AccountUse; text: string }>()
@@ -113,7 +133,10 @@ export function ModelSettings({ bridge, services, onServicesChange }: Props) {
     })
 
   return (
-    <SettingsPage title={words.title} intro={words.intro}>
+    <SettingsPage
+      title={words.title}
+      intro={services.credentialIssue ? strings().models.credentials.damagedHint : words.intro}
+    >
       <SettingsSection title={words.inUse}>
         <SettingsRow label={words.mainModel} hint={hintOf('chat', chatHintOf(services))}>
           <MainModelPicker

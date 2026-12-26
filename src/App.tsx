@@ -139,7 +139,7 @@ export function App({ bridge, initialSidebar = INITIAL_SIDEBAR, needsOnboarding 
       if (routineIds.some((routineId) => !before.includes(routineId))) guide.complete('routine')
     },
   })
-  const settings = useSettings(bridge, !needsOnboarding, harness.reportFailure)
+  const settings = useSettings(bridge, onboarding === null, harness.reportFailure)
   const guide = useGuide({
     bots,
     isPaused: onboarding !== null,

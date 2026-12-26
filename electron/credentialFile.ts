@@ -41,7 +41,12 @@ export function credentialFile<Value>(
         source = load(file)
       } catch {
         // A later keychain unlock cannot restore the logins missing from this session's in-memory copy.
-        return { value: undefined, ensureWritable: unreadable, write: unreadable }
+        return {
+          value: undefined,
+          credentialIssue: 'unreadable' as const,
+          ensureWritable: unreadable,
+          write: unreadable,
+        }
       }
       let { bytes, isDamaged } = source
       function ensureWritable() {
@@ -60,7 +65,14 @@ export function credentialFile<Value>(
           throw new Error(strings().main.accounts.cannotSave(name))
         }
       }
-      return { value: source.value, ensureWritable, write }
+      return {
+        value: source.value,
+        get credentialIssue() {
+          return isDamaged ? ('damaged' as const) : undefined
+        },
+        ensureWritable,
+        write,
+      }
     },
   }
 }

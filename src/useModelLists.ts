@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { AppBridge } from '../shared/bridge'
-import type { AccountView } from '../shared/modelServices'
+import type { AccountView, ModelServicesView } from '../shared/modelServices'
 import { strings } from '../shared/strings'
 import { ipcErrorMessage, type Loaded, settle } from './ipcErrorMessage'
 import { useReadOnMount } from './ui/useReadOnMount'
 
 export interface ModelRequest {
   key: number
-  accounts: ReturnType<typeof readModelLists>
+  result: ReturnType<typeof readModelLists>
 }
 
 interface AccountList {
@@ -23,10 +23,11 @@ export function useModelLists(request: ModelRequest, onOpen: () => void) {
   useReadOnMount(
     () => {
       onOpen()
-      return request.accounts
+      return request.result
     },
-    (accounts) => {
-      if (!accounts.length) return setError(menu.noAccounts)
+    ({ accounts, credentialIssue }) => {
+      if (credentialIssue) setError(strings().models.credentials[credentialIssue])
+      else if (!accounts.length) return setError(menu.noAccounts)
       setLists(accounts.map(({ account, label }) => ({ account, label })))
       for (const { account, models } of accounts) {
         models.then((result) =>
@@ -39,12 +40,18 @@ export function useModelLists(request: ModelRequest, onOpen: () => void) {
   return { lists, error }
 }
 
-export async function readModelLists(bridge: Pick<AppBridge, 'listModels'>, accounts: AccountView[]) {
-  return accounts.map((account) => ({
-    account,
-    label: accountLabel(account, accounts),
-    models: settle(Promise.resolve().then(() => bridge.listModels(account.id))),
-  }))
+export async function readModelLists(
+  bridge: Pick<AppBridge, 'listModels'>,
+  { accounts, credentialIssue }: ModelServicesView,
+) {
+  return {
+    credentialIssue,
+    accounts: accounts.map((account) => ({
+      account,
+      label: accountLabel(account, accounts),
+      models: settle(Promise.resolve().then(() => bridge.listModels(account.id))),
+    })),
+  }
 }
 
 function accountLabel(account: AccountView, accounts: AccountView[]) {

@@ -12,6 +12,7 @@ import {
   ModelProtocol,
   AccountUse,
   canSearch,
+  type CredentialIssue,
   DEEPSEEK_MODEL,
   ModelChoice,
   type ModelServicesView,
@@ -87,6 +88,7 @@ export function createModelServices(dir: string) {
   const modelsByAccount = new Map<string, string[]>()
 
   const accountOf = (id: string) => saved.accounts.find((account) => account.id === id)
+  const view = () => viewOf(saved, credentials.credentialIssue)
 
   function write(next: Saved): ModelServicesView {
     const updated = next.searchProvider && !searchConfigOf(next) ? { ...next, searchProvider: null } : next
@@ -98,7 +100,7 @@ export function createModelServices(dir: string) {
     if (updated.accounts !== saved.accounts || updated.chat !== saved.chat)
       model = modelOf(updated.accounts, updated.chat)
     saved = updated
-    return viewOf(saved)
+    return view()
   }
 
   return {
@@ -106,7 +108,7 @@ export function createModelServices(dir: string) {
     accounts: () => saved.accounts.map((account) => ({ id: account.id, name: nameOf(account) })),
     modelOf: (choice: ModelChoice) => modelOf(saved.accounts, choice), // null: its account was removed
     searchConfig: () => searchConfigOf(saved),
-    view: () => viewOf(saved),
+    view,
     async listModels(accountId: unknown) {
       const account = accountOf(parse(AccountId, accountId))
       if (!account) throw new Error(disconnected())
@@ -274,8 +276,12 @@ const nameOf = (account: Pick<Account, 'service' | 'name'>) =>
 
 const keyHint = (apiKey: string) => (apiKey ? '••••' + (apiKey.length > 4 ? apiKey.slice(-4) : '') : '')
 
-function viewOf({ accounts, chat, searchProvider, tavily }: Saved): ModelServicesView {
+function viewOf(
+  { accounts, chat, searchProvider, tavily }: Saved,
+  credentialIssue?: CredentialIssue,
+): ModelServicesView {
   return {
+    ...(credentialIssue && { credentialIssue }),
     accounts: accounts.map(({ apiKey, ...account }) => ({
       ...account,
       name: nameOf(account),

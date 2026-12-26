@@ -2,6 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { BotModels, Entry } from '../../shared/bridge'
+import type { ModelServicesView } from '../../shared/modelServices'
+import { strings } from '../../shared/strings'
 import { CustomModels } from './CustomTab'
 import { PanelModels } from './PanelModels'
 
@@ -49,12 +51,14 @@ const selected = { accountId: 'two', model: 'kimi', isGone: false }
 
 function renderDesktop(models: BotModels = { main, chat: null, tasks: null }, entries: Entry[] = []) {
   const bridge = {
-    getModelServices: vi.fn(async () => ({
-      accounts: [account, second],
-      chat: { accountId: 'one', model: main },
-      searchProvider: null,
-      tavily: null,
-    })),
+    getModelServices: vi.fn(
+      async (): Promise<ModelServicesView> => ({
+        accounts: [account, second],
+        chat: { accountId: 'one', model: main },
+        searchProvider: null,
+        tavily: null,
+      }),
+    ),
     listModels: vi.fn(async (id: string) => (id === 'one' ? [main, 'kimi'] : ['kimi'])),
     setBotModel: vi.fn(async () => {}),
   }
@@ -93,6 +97,38 @@ it('disambiguates the same model on two same-named accounts and switches only th
   expect(await screen.findByRole('menuitemradio', { name: /2222.*kimi/, checked: true })).toBeInTheDocument()
   await user.click(screen.getByRole('menuitemradio', { name: /1111.*kimi/, checked: false }))
   expect(bridge.setBotModel).toHaveBeenCalledWith('alice', 'tasks', { accountId: 'one', model: 'kimi' })
+})
+
+it.each(['unreadable', 'damaged'] as const)(
+  'explains why the account list is empty when credentials are %s',
+  async (credentialIssue) => {
+    const { user, bridge } = renderDesktop({ main: null, chat: null, tasks: null })
+    bridge.getModelServices.mockResolvedValue({
+      accounts: [],
+      chat: null,
+      searchProvider: null,
+      tavily: null,
+      credentialIssue,
+    })
+    await user.click(rowOf(strings().bot.models.chat).getByRole('button'))
+    expect(await screen.findByText(strings().models.credentials[credentialIssue])).toBeInTheDocument()
+    expect(screen.queryByText(strings().models.menu.noAccounts)).toBeNull()
+    expect(bridge.listModels).not.toHaveBeenCalled()
+  },
+)
+
+it('still lists the environment model alongside the credential warning', async () => {
+  const { user, bridge } = renderDesktop()
+  bridge.getModelServices.mockResolvedValue({
+    accounts: [account],
+    chat: { accountId: account.id, model: main },
+    searchProvider: null,
+    tavily: null,
+    credentialIssue: 'unreadable',
+  })
+  await user.click(rowOf(strings().bot.models.chat).getByRole('button'))
+  expect(await screen.findByText(strings().models.credentials.unreadable)).toBeInTheDocument()
+  expect(await screen.findByRole('menuitemradio', { name: /Demo.*deepseek-flash/ })).toBeInTheDocument()
 })
 
 it('allows resetting an unavailable account even when there are no accounts left', async () => {

@@ -5,6 +5,7 @@ import { MAIN_BOT, secretary } from '../shared/bot'
 import { type HarnessEvent, type McpConfigView, type AppBridge, type TaskView } from '../shared/bridge'
 import { BYTES_PER_MB, DEFAULT_LIMITS, type Limits, MESSAGE_MAX_CHARS } from '../shared/limits'
 import type { ModelServicesView } from '../shared/modelServices'
+import { strings } from '../shared/strings'
 import { TIMEZONE } from '../shared/timezone'
 import type { UsageView } from '../shared/usage'
 import { App } from './App'
@@ -535,6 +536,35 @@ describe('App on a scripted bridge', () => {
     hasFocus.mockRestore()
     act(() => window.dispatchEvent(new FocusEvent('focus')))
     expect(screen.queryByLabelText('未读')).not.toBeInTheDocument()
+  })
+
+  it('opens recovery on startup and on a missing key without blocking other settings', async () => {
+    vi.mocked(bridge.getModelServices).mockResolvedValue({ ...NOTHING_CONNECTED, credentialIssue: 'unreadable' })
+    const { settings, models } = strings()
+    const user = userEvent.setup()
+    renderApp()
+    const recovery = await screen.findByRole('dialog', { name: models.page.title })
+    expect(within(recovery).getByText(models.credentials.unreadable)).toBeInTheDocument()
+    expect(screen.queryByLabelText(models.account.apiKey)).toBeNull()
+    await user.click(within(recovery).getByRole('button', { name: settings.dialog.pages.general }))
+    expect(screen.getByRole('heading', { name: settings.general.title })).toBeInTheDocument()
+    await user.click(within(recovery).getByRole('button', { name: settings.dialog.close }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await emit({ kind: 'error', code: 'no-key', botId: 'chief', message: '401' })
+    expect(await screen.findByText(models.credentials.unreadable)).toBeInTheDocument()
+    expect(screen.queryByLabelText(models.account.apiKey)).toBeNull()
+    expect(bridge.getModelServices).toHaveBeenCalledOnce()
+  })
+
+  it('reports the disk issue even when the environment supplies a working model', async () => {
+    vi.mocked(bridge.getModelServices).mockResolvedValue({ ...CONNECTED, credentialIssue: 'unreadable' })
+    const { credentials, page } = strings().models
+    renderApp()
+    expect(await screen.findByText(credentials.unreadable)).toBeInTheDocument()
+    expect(screen.getByText(credentials.fallback)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'deepseek-flash' })).toBeNull()
+    expect(screen.queryByText(page.addAccount)).toBeNull()
+    expect(screen.queryByText('••••7890')).toBeNull()
   })
 
   it('asks to connect DeepSeek when no model is set and passes the key to the main process', async () => {
@@ -2201,6 +2231,15 @@ describe('the island at the top of the chat', () => {
 })
 
 describe('App before the onboarding has run', () => {
+  it('leaves credential recovery to the onboarding step instead of opening settings over it', async () => {
+    vi.mocked(bridge.getModelServices).mockResolvedValue({ ...NOTHING_CONNECTED, credentialIssue: 'unreadable' })
+    render(<App bridge={bridge} needsOnboarding />)
+    await emit({ kind: 'error', code: 'no-key', botId: 'chief', message: '401' })
+    expect(bridge.getModelServices).toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(strings().onboarding.dialogLabel)
+    expect(screen.queryByText(strings().models.credentials.unreadable)).toBeNull()
+  })
+
   it('shows the onboarding first, saves nothing meanwhile and does not push the settings for the missing key', async () => {
     bridge = fakeBridge(false)
     render(<App bridge={bridge} needsOnboarding />)

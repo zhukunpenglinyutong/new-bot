@@ -336,8 +336,11 @@ export interface AccountView {
 
 export type AccountSaveResult = ModelServicesView | { kind: 'manual' } | { kind: 'confirm'; model: string }
 
+export type CredentialIssue = 'unreadable' | 'damaged'
+
 /** The 模型服务 page: the accounts, and what each use is set to. */
 export interface ModelServicesView {
+  credentialIssue?: CredentialIssue
   accounts: AccountView[]
   chat: ModelChoice | null // the main model; null: the bots cannot reply until one is chosen
   searchProvider: SearchProvider | null
