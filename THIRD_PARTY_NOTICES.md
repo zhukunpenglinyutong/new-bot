@@ -2,8 +2,8 @@
 
 ## Earlier MIT contributions
 
-Earlier revisions of New Bot and Nengyong Bot (`v1.0.1` and earlier) were distributed under the MIT License.
-Current releases are distributed under the New Bot Community License 1.0. The notice below is preserved for
+Versions through `v1.0.1` were distributed under the MIT License as New Bot or Nengyong Bot.
+Current releases are distributed under the NewBot Community License 1.0. The notice below is preserved for
 third-party contributions submitted under the MIT License and carried over from the Git history.
 
 ```
@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Vercel AI SDK
 
-New Bot bundles `ai`, `@ai-sdk/anthropic`, `@ai-sdk/deepseek`, `@ai-sdk/mcp`, `@ai-sdk/openai`,
+NewBot bundles `ai`, `@ai-sdk/anthropic`, `@ai-sdk/deepseek`, `@ai-sdk/mcp`, `@ai-sdk/openai`,
 `@ai-sdk/openai-compatible`, `@ai-sdk/provider`, `@ai-sdk/provider-utils` and `@ai-sdk/gateway`
 from the [Vercel AI SDK](https://github.com/vercel/ai).
 

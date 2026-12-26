@@ -67,6 +67,25 @@ it('starts a fresh install without creating a legacy home', async () => {
   expect(onMigration).not.toHaveBeenCalled()
 })
 
+it('reopens the existing database and the exact migration marker written by the spaced name release', async () => {
+  const marker = 'new-bot-home-v1\nOpen New Bot.\n'
+  fs.writeFileSync(previous, marker)
+  const moved = path.join(root, 'New Bot Data')
+  const database = path.join(moved, DATABASE_FILE)
+  const store = createStore(database)
+  store.append('chief', { kind: 'user', text: '原有对话' })
+  store.close()
+  fs.mkdirSync(home)
+  fs.writeFileSync(path.join(home, DATA_DIR_FILE), moved)
+  const ready = await open()
+  expect(ready?.dataDir).toBe(moved)
+  ready?.release()
+  expect(messages(database)).toMatchObject([{ text: '原有对话' }])
+  expect(fs.readFileSync(previous, 'utf8')).toBe(marker)
+  expect(onMigration).not.toHaveBeenCalled()
+  expect(choose).not.toHaveBeenCalled()
+})
+
 it('publishes one verified home, keeps the original offline and never migrates it again', async () => {
   seed()
   fs.writeFileSync(path.join(previous, 'devices.json'), 'devices')
@@ -79,7 +98,7 @@ it('publishes one verified home, keeps the original offline and never migrates i
   expect(fs.readFileSync(path.join(home, 'devices.json'), 'utf8')).toBe('devices')
   for (const rel of ['data/library/docs', 'data/skills/bot', 'backups/blobs'])
     expect(fs.readFileSync(path.join(home, rel, 'example'), 'utf8')).toBe('example')
-  expect(fs.statSync(previous).isFile()).toBe(true)
+  expect(fs.readFileSync(previous, 'utf8')).toBe('new-bot-home-v1\nOpen New Bot.\n')
   expect(messages(path.join(home, 'data/app.db'))).toMatchObject([{ text: '原有对话' }])
   expect(messages(path.join(home + '.before-upgrade', 'data', LEGACY_DATABASE_FILE))).toHaveLength(1)
   expect(fs.existsSync(path.join(home, 'data', LEGACY_DATABASE_FILE))).toBe(false)

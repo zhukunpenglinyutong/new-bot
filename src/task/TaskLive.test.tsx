@@ -253,7 +253,7 @@ it('prints that its coding agent ended after what it did, not under the line tha
 
 it('shows no terminal for a task the bot does itself', () => {
   renderLive({ agent: undefined })
-  expect(screen.getByText('New Bot · deepseek-flash')).toBeInTheDocument()
+  expect(screen.getByText('NewBot · deepseek-flash')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '终端' })).not.toBeInTheDocument()
 })
 

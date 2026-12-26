@@ -241,7 +241,7 @@ function Band({ shape, level }: { shape: Shape; level: number }) {
       <ShapePattern shape={shape} className="opacity-15" />
       <Slot />
       <span className="absolute inset-x-3.5 top-[26px] flex justify-between text-xs font-semibold tracking-[0.14em] opacity-85">
-        <span>{APP_NAME.toUpperCase()}</span>
+        <span>{APP_NAME}</span>
         <span>{strings().bot.badge.staffId}</span>
       </span>
     </div>

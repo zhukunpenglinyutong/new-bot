@@ -6,17 +6,17 @@ import { currentLanguage, setLanguage } from '../shared/language'
 import { strings } from '../shared/strings'
 import { savedLanguage } from './language'
 import { homePaths, prepareHome } from './prepareHome'
-import { isPreviousRunning } from './previousInstallation'
+import { runningPreviousName } from './previousInstallation'
 
-const PREVIOUS_NAME = 'nengyong-bot'
+const LEGACY_PROFILE = 'nengyong-bot'
 const PROGRESS_DELAY_MS = 400
 
 export function configureProfile(isDev: boolean) {
   // Electron 45 selects the macOS/Linux encryption identity from the app name before ready.
-  app.setName(PREVIOUS_NAME)
+  app.setName(LEGACY_PROFILE)
   if (app.commandLine.hasSwitch('user-data-dir')) return
   const suffix = isDev ? '-dev' : ''
-  const previous = path.join(app.getPath('appData'), PREVIOUS_NAME + suffix)
+  const previous = path.join(app.getPath('appData'), LEGACY_PROFILE + suffix)
   const profile = fs.existsSync(previous) ? previous : path.join(app.getPath('appData'), APP_SLUG + suffix)
   fs.mkdirSync(profile, { recursive: true })
   app.setPath('userData', profile)
@@ -25,10 +25,11 @@ export function configureProfile(isDev: boolean) {
 
 // A second instance may never reach ready. Only showErrorBox works this early.
 export async function warnIfPreviousRunning() {
-  if (!(await isPreviousRunning())) return
+  const name = await runningPreviousName()
+  if (!name) return
   startupLanguage()
   const words = strings().main.migration
-  dialog.showErrorBox(words.stillRunning, words.quitPrevious)
+  dialog.showErrorBox(words.stillRunning(name), words.quitPrevious(name))
 }
 
 function startupLanguage() {

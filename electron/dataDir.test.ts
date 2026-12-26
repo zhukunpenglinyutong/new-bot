@@ -28,7 +28,7 @@ let appDir: string
 let store: Store
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'home-'))
-  appDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'install-')), 'New Bot')
+  appDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'install-')), 'NewBot')
   fs.mkdirSync(appDir)
   dataDir = resolveDataDir(home)
   store = createStore(path.join(dataDir, DATABASE_FILE))
@@ -47,7 +47,7 @@ it('keeps the data in data/ under the app home', () => {
 it('exports a dated folder with the database and the library', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'export-'))
   const target = exportData(store, dataDir, parent, appDir, new Date('2026-11-18T23:05:00+08:00'))
-  expect(path.basename(target)).toBe('New Bot 备份 2026-11-18 2305')
+  expect(path.basename(target)).toBe('NewBot 备份 2026-11-18 2305')
   expect(entriesIn(target)).toMatchObject([{ text: '你好' }])
   expect(fs.existsSync(path.join(target, LIBRARY_DIR, '周报.md'))).toBe(true)
 })
@@ -69,9 +69,9 @@ it('imports a backup in place of the current data and keeps the current data nex
   expect(entriesIn(kept)).toHaveLength(2)
 })
 
-it('refuses to import a folder that holds no New Bot database', () => {
+it('refuses to import a folder that holds no NewBot database', () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'random-'))
-  expect(() => checkBackup(folder, dataDir)).toThrow('没有 New Bot 的数据')
+  expect(() => checkBackup(folder, dataDir)).toThrow('没有 NewBot 的数据')
 })
 
 it('refuses a backup that links to the live database instead of containing a copy', () => {
@@ -191,9 +191,9 @@ it('refuses to export a backup into the app folder', () => {
 })
 
 it('moves a data dir inside the app folder next to it and opens it there from then on', () => {
-  const inside = path.join(appDir, 'New Bot 数据')
+  const inside = path.join(appDir, 'NewBot 数据')
   moveData(store, home, dataDir, inside)
-  const outside = path.join(path.dirname(appDir), 'New Bot 数据')
+  const outside = path.join(path.dirname(appDir), 'NewBot 数据')
   expect(moveOutOfApp(home, inside, appDir)).toBe(outside)
   expect(resolveDataDir(home)).toBe(outside)
   expect(entriesIn(outside)).toMatchObject([{ text: '你好' }])
@@ -206,10 +206,10 @@ it('leaves a data dir outside the app folder where it is', () => {
 })
 
 it('treats the entire macOS application bundle as the install folder', () => {
-  const bundle = path.join(appDir, 'New Bot.app')
+  const bundle = path.join(appDir, 'NewBot.app')
   const resources = path.join(bundle, 'Contents', 'Resources')
   fs.mkdirSync(resources, { recursive: true })
-  const installation = installationDir(path.join(bundle, 'Contents', 'MacOS', 'New Bot'))
+  const installation = installationDir(path.join(bundle, 'Contents', 'MacOS', 'NewBot'))
   expect(installation).toBe(bundle)
   expect(() => moveTarget(resources, dataDir, installation)).toThrow('安装目录')
   expect(() => moveOutOfApp(home, path.join(bundle, 'Contents'), installation)).toThrow('安装目录')
@@ -217,36 +217,49 @@ it('treats the entire macOS application bundle as the install folder', () => {
   expect(installationDir(path.join(ordinary, 'tool'))).toBe(ordinary)
 })
 
-it.each(['Nengyong Bot.exe', 'Uninstall Nengyong Bot.exe'])(
-  'protects the old Windows install folder when NSIS nested the new app beside %s',
-  (evidence) => {
-    const previous = path.join(appDir, 'Nengyong Bot')
-    const current = path.join(previous, 'New Bot')
-    const exe = path.join(current, 'New Bot.exe')
+it.each(['New Bot', 'Nengyong Bot'])(
+  'protects the old Windows install folder when NSIS nested the new app inside %s',
+  (name) => {
+    const previous = path.join(appDir, name)
+    const current = path.join(previous, 'NewBot')
+    const exe = path.join(current, 'NewBot.exe')
     fs.mkdirSync(current, { recursive: true })
     expect(installationDir(exe)).toBe(current)
-    fs.writeFileSync(path.join(previous, evidence), '')
+    fs.writeFileSync(path.join(previous, name + '.exe'), '')
     expect(installationDir(exe)).toBe(previous)
     fs.writeFileSync(exe, 'keep')
     expect(() => moveOutOfApp(home, current, previous)).toThrow('安装目录')
     const inside = path.join(previous, 'old user data')
     moveData(store, home, dataDir, inside)
     const outside = moveOutOfApp(home, inside, installationDir(exe))
-    expect(outside).toBe(path.join(appDir, 'New Bot 数据'))
+    expect(outside).toBe(path.join(appDir, 'NewBot 数据'))
     expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
   },
 )
 
+it('protects both Windows install folders after two successive name changes', () => {
+  const legacy = path.join(appDir, 'Nengyong Bot')
+  const previous = path.join(legacy, 'New Bot')
+  const current = path.join(previous, 'NewBot')
+  fs.mkdirSync(current, { recursive: true })
+  fs.writeFileSync(path.join(legacy, 'Uninstall Nengyong Bot.exe'), '')
+  fs.writeFileSync(path.join(previous, 'Uninstall New Bot.exe'), '')
+  expect(installationDir(path.join(current, 'NewBot.exe'))).toBe(legacy)
+  expect(installationDir(path.join(previous, 'NewBot.exe'))).toBe(legacy)
+  expect(installationDir(path.join(previous, 'New Bot.exe'))).toBe(legacy)
+  expect(() => moveOutOfApp(home, previous, legacy)).toThrow('安装目录')
+})
+
 it('does not broaden the Windows install folder for unrelated files or symlinks', () => {
-  const current = path.join(appDir, 'New Bot')
-  const exe = path.join(current, 'New Bot.exe')
+  const current = path.join(appDir, 'NewBot')
+  const exe = path.join(current, 'NewBot.exe')
   fs.mkdirSync(current)
   fs.writeFileSync(path.join(appDir, 'Nengyong Bot.exe'), '')
   expect(installationDir(exe)).toBe(current)
   const previous = path.join(appDir, 'Nengyong Bot')
   fs.mkdirSync(previous)
   fs.symlinkSync(path.join(appDir, 'Nengyong Bot.exe'), path.join(previous, 'Nengyong Bot.exe'))
-  expect(installationDir(path.join(previous, 'New Bot', 'New Bot.exe'))).toBe(path.join(previous, 'New Bot'))
+  expect(installationDir(path.join(previous, 'NewBot', 'NewBot.exe'))).toBe(path.join(previous, 'NewBot'))
 })
 
 it('rescues data reached through an external alias without removing the linked folder', () => {
@@ -256,7 +269,7 @@ it('rescues data reached through an external alias without removing the linked f
   fs.symlinkSync(inside, alias, 'junction')
   fs.writeFileSync(path.join(home, 'data-dir.txt'), alias)
   const outside = moveOutOfApp(home, alias, appDir)
-  expect(outside).toBe(path.join(path.dirname(appDir), 'New Bot 数据'))
+  expect(outside).toBe(path.join(path.dirname(appDir), 'NewBot 数据'))
   expect(resolveDataDir(home)).toBe(outside)
   expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
   expect(entriesIn(alias)).toMatchObject([{ text: '你好' }])
@@ -267,19 +280,19 @@ it('keeps external data intact when the app folder contains a link to it', () =>
   store.close()
   fs.symlinkSync(dataDir, inside, 'junction')
   fs.writeFileSync(path.join(home, 'data-dir.txt'), inside)
-  expect(moveOutOfApp(home, inside, appDir)).toBe(path.join(path.dirname(appDir), 'New Bot 数据'))
+  expect(moveOutOfApp(home, inside, appDir)).toBe(path.join(path.dirname(appDir), 'NewBot 数据'))
   expect(entriesIn(dataDir)).toMatchObject([{ text: '你好' }])
   expect(entriesIn(resolveDataDir(home))).toMatchObject([{ text: '你好' }])
 })
 
 it('never moves the installation itself or a parent directory via a link', () => {
-  fs.writeFileSync(path.join(appDir, 'New Bot.exe'), 'keep')
+  fs.writeFileSync(path.join(appDir, 'NewBot.exe'), 'keep')
   const alias = path.join(appDir, 'link')
   fs.symlinkSync(path.dirname(appDir), alias, 'junction')
   expect(() => moveOutOfApp(home, alias, appDir)).toThrow('安装目录')
   expect(() => moveOutOfApp(home, appDir, appDir)).toThrow('安装目录')
   expect(moveOutOfApp(home, path.dirname(appDir), appDir)).toBeNull()
-  expect(fs.readFileSync(path.join(appDir, 'New Bot.exe'), 'utf8')).toBe('keep')
+  expect(fs.readFileSync(path.join(appDir, 'NewBot.exe'), 'utf8')).toBe('keep')
   expect(resolveDataDir(home)).toBe(dataDir)
 })
 
@@ -302,7 +315,7 @@ it('leaves a folder created while the move was being confirmed completely untouc
 
 it('never overwrites a destination that appeared while exporting', () => {
   const now = new Date('2026-11-18T23:05:00+08:00')
-  const target = path.join(home, 'New Bot 备份 2026-11-18 2305')
+  const target = path.join(home, 'NewBot 备份 2026-11-18 2305')
   const backup = store.backupTo
   vi.spyOn(store, 'backupTo').mockImplementationOnce((file) => {
     fs.mkdirSync(target, { recursive: true })

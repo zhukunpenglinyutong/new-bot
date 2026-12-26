@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { requireApprovalForImportedFollowUps } from '../harness/collaborationStore'
 import { checkDatabase, type Store } from '../harness/store'
-import { APP_NAME, PREVIOUS_NAME } from '../shared/appIdentity'
+import { APP_NAME, PREVIOUS_NAMES } from '../shared/appIdentity'
 import { strings } from '../shared/strings'
 import { needsDatabaseUpgrade, exists } from './upgradeRecord'
 import { dataCopyFilter } from './homeLock'
@@ -14,6 +14,7 @@ export const LIBRARY_DIR = 'library'
 export const SKILLS_DIR = 'skills' // one folder per bot, one per skill in it: harness/skills.ts
 export const DATA_DIR_FILE = 'data-dir.txt'
 const DATABASE_SIDECARS = ['-wal', '-shm', '-journal']
+const INSTALL_NAMES = [APP_NAME, ...PREVIOUS_NAMES]
 
 /** The data dir (database + library): `data/` under the home, unless the user moved it elsewhere. */
 export function resolveDataDir(home: string, moved = movedDataDir(home)): string {
@@ -95,12 +96,25 @@ export function installationDir(exe: string): string {
   const parent = path.dirname(current)
   const bundle = path.dirname(parent)
   if (bundle.endsWith('.app') && current === path.join(bundle, 'Contents', 'MacOS')) return bundle
-  if (exe === path.join(parent, APP_NAME, APP_NAME + '.exe') && path.basename(parent) === PREVIOUS_NAME) {
-    for (const name of [PREVIOUS_NAME + '.exe', 'Uninstall ' + PREVIOUS_NAME + '.exe'])
-      if (fs.lstatSync(path.join(parent, name), { throwIfNoEntry: false })?.isFile()) return parent
+  // NSIS can append the new product name to the registered directory at each rename.
+  const folderIndex = INSTALL_NAMES.indexOf(path.basename(current))
+  const executableIndex = INSTALL_NAMES.findIndex((name) => path.basename(exe) === name + '.exe')
+  if (executableIndex < 0 || executableIndex > folderIndex) return current
+  let installation = current
+  for (const name of INSTALL_NAMES.slice(folderIndex + 1)) {
+    const outer = path.dirname(installation)
+    if (path.basename(outer) !== name) continue
+    if (
+      windowsInstallFiles(name).some((file) =>
+        fs.lstatSync(path.join(outer, file), { throwIfNoEntry: false })?.isFile(),
+      )
+    )
+      installation = outer
   }
-  return current
+  return installation
 }
+
+const windowsInstallFiles = (name: string) => [name + '.exe', 'Uninstall ' + name + '.exe']
 
 /**
  * Uninstalling deletes the app folder with whatever the user put in it: a data dir in there moves next to the folder.
@@ -115,7 +129,7 @@ export function moveOutOfApp(home: string, dataDir: string, appDir: string): str
     isInside(installation, source) ||
     isInside(appDir, dataDir) ||
     (installation.endsWith('.app') && isInside(path.join(installation, 'Contents', 'MacOS'), source)) ||
-    exists(path.join(source, APP_NAME + '.exe'))
+    INSTALL_NAMES.flatMap(windowsInstallFiles).some((file) => exists(path.join(source, file)))
   )
     throw new Error(strings().main.data.insideApp)
   const target = moveTarget(path.dirname(appDir), source, appDir)

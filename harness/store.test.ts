@@ -260,10 +260,10 @@ it('backs up into a database that opens with the same data', () => {
   expect(texts(createStore(copy).history('chief'))).toEqual(['a'])
 })
 
-it('refuses a file that is not a New Bot database', () => {
+it('refuses a file that is not a NewBot database', () => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, 'hello')
-  expect(() => checkDatabase(file)).toThrow('不是 New Bot 的数据')
+  expect(() => checkDatabase(file)).toThrow('不是 NewBot 的数据')
 })
 
 it('refuses a database written by a newer version', () => {

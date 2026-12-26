@@ -1,37 +1,39 @@
+import { APP_NAME, LEGACY_NAME } from '../../appIdentity'
+
 export const main = {
   menu: {
     settings: '设置…',
     openLibrary: '打开本地资料库',
     openDataDir: '打开数据目录',
-    openApp: '打开 New Bot',
-    quit: '退出 New Bot',
+    openApp: `打开 ${APP_NAME}`,
+    quit: `退出 ${APP_NAME}`,
   },
-  cannotOpenData: 'New Bot 无法打开数据',
+  cannotOpenData: `${APP_NAME} 无法打开数据`,
   migration: {
-    title: 'Nengyong Bot 已更名为 New Bot',
+    title: `${LEGACY_NAME} 已更名为 ${APP_NAME}`,
     progress: '正在迁移并检查你的数据，请稍候。原有数据会保留。',
     done: '数据已迁移，聊天记录和设置可以继续使用。',
-    stillRunning: 'Nengyong Bot 仍在运行',
-    quitPrevious: '请等旧版的任务结束，按 ⌘Q 退出 Nengyong Bot，再从「应用程序」打开 New Bot。',
-    cleanup: '要将旧版 Nengyong Bot 移到废纸篓吗？',
+    stillRunning: (name: string) => `${name} 仍在运行`,
+    quitPrevious: (name: string) => `请等旧版的任务结束，按 ⌘Q 退出 ${name}，再从「应用程序」打开 ${APP_NAME}。`,
+    cleanup: (name: string) => `要将旧版 ${name} 移到废纸篓吗？`,
     cleanupDetail: (file: string) =>
-      `数据已迁移。只会移动旧应用，聊天、设置和备份都会保留。\n\n${file}\n\n如果 Dock 里固定了旧图标，请将它移除，再右键点 New Bot，选择「选项」里的「在 Dock 中保留」。`,
+      `只会移动旧应用，聊天、设置和备份都会保留。\n\n${file}\n\n如果 Dock 里固定了旧图标，请将它移除，再右键点 ${APP_NAME}，选择「选项」里的「在 Dock 中保留」。`,
     keep: '保留旧版',
     trash: '移到废纸篓',
     cleanupFailed: '未能将旧版移到废纸篓',
-    cleanupHelp: '你可以继续使用 New Bot。请在 Finder 中确认旧版已退出，检查应用位置和访问权限后再试。',
+    cleanupHelp: `你可以继续使用 ${APP_NAME}。请在 Finder 中确认旧版已退出，检查应用位置和访问权限后再试。`,
     fileChanged: (file: string) => `迁移前后 ${file} 的内容不一致。请关闭正在编辑它的程序后重试，原文件已保留。`,
     credentials: (file: string) =>
       '无法解锁 ' + file + '。请在原来的系统账号下解锁钥匙串，允许访问后重新打开应用。原文件已保留。',
     backupSettings: (file: string) => '无法读取备份设置 ' + file + '。请检查文件后重试，原文件已保留。',
     conflict: (home: string, previous: string) =>
-      '发现两份数据。选择本次要打开的目录，另一份不会被覆盖。\n\nNew Bot  ' + home + '\nNengyong Bot  ' + previous,
-    current: '打开 New Bot 数据',
+      `发现两份数据。选择本次要打开的目录，另一份不会被覆盖。\n\n${APP_NAME}  ${home}\n${LEGACY_NAME}  ${previous}`,
+    current: `打开 ${APP_NAME} 数据`,
     interruptedImport: (saved: string) =>
       `导入没有完成。请先检查保留的原数据目录 ${saved}。确认内容后，将它改回 data 再重试。`,
     previousChanged: (file: string) =>
       `升级后旧库 ${file} 有变化。为防止漏掉聊天，两份数据都已保留。请先备份整个数据目录，再将旧库及其日志移到单独的文件夹，重试后可继续使用 app.db。`,
-    previous: '打开 Nengyong Bot 数据',
+    previous: `打开 ${LEGACY_NAME} 数据`,
     unavailable: (dir: string) =>
       '无法安全迁移 ' + dir + '。请检查这里是否有完整的数据库、足够的空间和读写权限，然后重试。',
     exists: (dir: string) => '已存在 ' + dir + '。请先确认并移走这份数据再重试，以免覆盖。',
@@ -40,22 +42,22 @@ export const main = {
   },
   homeInUse: {
     detail: (home: string) =>
-      `另一个 New Bot 正在用 ${home}。后打开的会把前一个正在跑的后台任务当成中断，它们的结论也交不回来。先退出已经打开的那个；开发时用 NEW_BOT_HOME 换一个应用目录。`,
+      `另一个 ${APP_NAME} 正在用 ${home}。后打开的会把前一个正在跑的后台任务当成中断，它们的结论也交不回来。先退出已经打开的那个；开发时用 NEW_BOT_HOME 换一个应用目录。`,
   },
   data: {
     missing: (moved: string, file: string) =>
       `找不到数据目录 ${moved}。它在移动硬盘上的话，接上后再打开；不要了就删掉 ${file}，会在默认位置从头开始。`,
     notAbsolute: (file: string) => `${file} 里应当是数据目录的完整路径，改正它，或删掉它在默认位置从头开始`,
-    folderName: 'New Bot 数据',
+    folderName: `${APP_NAME} 数据`,
     moveInside: '不能移到当前数据目录里面',
     exportInside: '请选择当前数据目录以外的备份位置。',
-    insideApp: '不能放在 New Bot 的安装目录里：卸载时那里的文件会被一起删掉',
+    insideApp: `不能放在 ${APP_NAME} 的安装目录里：卸载时那里的文件会被一起删掉`,
     folderExists: (target: string) => `已有同名的文件夹：${target}`,
     moveFailed: (reason: string) => `移动失败，数据没有改动：${reason}`,
-    backupName: (stamp: string) => `New Bot 备份 ${stamp}`,
+    backupName: (stamp: string) => `${APP_NAME} 备份 ${stamp}`,
     backupExists: (target: string) => `已有同名的备份：${target}`,
     importInUse: '不能导入当前正在使用的数据目录',
-    noData: (file: string) => `这个文件夹里没有 New Bot 的数据（${file}）`,
+    noData: (file: string) => `这个文件夹里没有 ${APP_NAME} 的数据（${file}）`,
     importFailed: (reason: string) => `导入失败，数据没有改动：${reason}`,
     importRollbackFailed: (kept: string, reason: string) =>
       `导入失败，没能把原数据放回原处（${reason}）。原数据保留在 ${kept}。`,
@@ -64,12 +66,12 @@ export const main = {
   dataLeftApp: {
     title: '数据已移出安装目录',
     detail: (from: string, to: string) =>
-      `数据原来在 New Bot 的安装目录里（${from}），卸载时会被一起删掉。现在移到了 ${to}，以后从这里打开。`,
+      `数据原来在 ${APP_NAME} 的安装目录里（${from}），卸载时会被一起删掉。现在移到了 ${to}，以后从这里打开。`,
   },
   dataInApp: {
     title: '数据还在安装目录里',
     detail: (dataDir: string, reason: string) =>
-      `数据在 New Bot 的安装目录里（${dataDir}），卸载时会被一起删掉，自动移出没有成功：${reason}。请在「设置 · 数据」里把存储位置改到别处。`,
+      `数据在 ${APP_NAME} 的安装目录里（${dataDir}），卸载时会被一起删掉，自动移出没有成功：${reason}。请在「设置 · 数据」里把存储位置改到别处。`,
   },
   dataDialogs: {
     cancel: '取消',
@@ -149,6 +151,6 @@ export const main = {
     cannotInstallHere: '这份安装不能在应用里更新，到 GitHub Releases 下载新版本',
     cannotDownload: '新版本没下载完，稍后重试',
     cannotInstall: '新版本装不上，到 GitHub Releases 下载安装',
-    moveToApplications: '先把 New Bot 拖进「应用程序」文件夹再更新：从安装盘或「下载」里直接打开的应用不能更新自己',
+    moveToApplications: `先把 ${APP_NAME} 拖进「应用程序」文件夹再更新：从安装盘或「下载」里直接打开的应用不能更新自己`,
   },
 }

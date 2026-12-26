@@ -3,6 +3,7 @@ import path from 'node:path'
 import { strings } from '../shared/strings'
 
 const UPGRADE_MARKER = 'new-bot-home-v1'
+// Releases 1.0.0–1.0.3 compare the entire file byte for byte, including the space in the old name.
 const RETIRED_HOME = UPGRADE_MARKER + '\nOpen New Bot.\n'
 
 // beta.1–8 create an empty database if the old home disappears. A file blocks their mkdir even after a restart.

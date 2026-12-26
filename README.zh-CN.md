@@ -1,15 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/01-hero-zh-dark.webp" />
-  <img alt="New Bot 截图：左边侧边栏按分组列出一群 Bot，右边主 Bot 小满把三件事派给不同的 Bot，顶部的灵动岛显示后台任务" src="./assets/illustrations/01-hero-zh-light.webp" />
+  <img alt="NewBot 截图：左边侧边栏按分组列出一群 Bot，右边主 Bot 小满把三件事派给不同的 Bot，顶部的灵动岛显示后台任务" src="./assets/illustrations/01-hero-zh-light.webp" />
 </picture>
 
 ---
 
 <div align="center"><a name="readme-top"></a>
 
-<img width="120" alt="New Bot 图标" src="./build/icon-1024.png" />
+<img width="120" alt="NewBot 图标" src="./build/icon-1024.png" />
 
-# New Bot
+# NewBot
 
 **一群在你电脑上干活的 AI 助手：主 Bot 接活分派，其他 Bot 各管一摊**
 
@@ -23,7 +23,7 @@
 
 </div>
 
-New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bot，每个管一件事：要动手的活交给后台任务，到点的事按例行任务自动跑，做成过的做法存成流程，结果可以做成能点的小程序，结论都回到聊天里。
+NewBot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bot，每个管一件事：要动手的活交给后台任务，到点的事按例行任务自动跑，做成过的做法存成流程，结果可以做成能点的小程序，结论都回到聊天里。
 
 ---
 
@@ -40,7 +40,7 @@ New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bo
 </tr>
 </table>
 
-> 想出现在这里？赞助合作请联系 [kz298@nau.edu](mailto:kz298@nau.edu?subject=New%20Bot%20Sponsorship)
+> 想出现在这里？赞助合作请联系 [kz298@nau.edu](mailto:kz298@nau.edu?subject=NewBot%20Sponsorship)
 
 ---
 
@@ -52,17 +52,21 @@ New Bot 是一个在本机运行的桌面应用。你在侧边栏里养一群 Bo
 
 首次安装后，跟着引导给主 Bot 起名、告诉它怎么称呼你、接一个模型服务（比如 DeepSeek，填 API Key 即可），再按你的身份招几个 Bot。
 
-### 从 Nengyong Bot 升级
+### 从旧版升级
+
+如果已安装的应用名称中间有空格，照常更新即可。NewBot 沿用原来的应用目录、聊天记录、账号和备份。已有数据文件夹的名字即使带空格，也请保留原样。在 Mac 上手动安装时，先按 ⌘Q 退出旧版，再从「应用程序」打开 `NewBot.app`。如果提示将旧版移到废纸篓，请先核对路径。
+
+#### 从 Nengyong Bot 升级
 
 已安装的测试版可以直接更新到 `1.0.0`。在设置的「更新记录」里点「检查更新」，找到新版本后点「立即更新」。升到正式版后，只会收到后续正式版的更新提示。
 
-如果数据放在移动硬盘上，请在升级前接好。手动安装时请先彻底退出旧版。第一次打开 New Bot 时，应用会自动把默认目录 `~/.nengyongbot` 里的数据迁到 `~/.new-bot`。校验通过后，原目录会保留在 `~/.new-bot.before-upgrade`，供需要时恢复。如果新旧目录里都有数据，应用会请你选择这次打开哪一份，另一份保持原样。
+如果数据放在移动硬盘上，请在升级前接好。手动安装时请先彻底退出旧版。第一次打开 NewBot 时，应用会自动把默认目录 `~/.nengyongbot` 里的数据迁到 `~/.new-bot`。校验通过后，原目录会保留在 `~/.new-bot.before-upgrade`，供需要时恢复。如果新旧目录里都有数据，应用会请你选择这次打开哪一份，另一份保持原样。
 
-如果你把数据目录移到了应用目录之外，升级后仍使用原位置。New Bot 会在这里生成 `app.db`，同时保留旧数据库。
+如果你把数据目录移到了应用目录之外，升级后仍使用原位置。NewBot 会在这里生成 `app.db`，同时保留旧数据库。
 
-在 Mac 上用 DMG 手动升级时，先按 ⌘Q 退出 Nengyong Bot，再从「应用程序」打开 New Bot。迁移完成后，如果检测到同一目录下的旧应用并通过校验，可以选择将它移到废纸篓。如果之前固定了旧图标，请从 Dock 移除它，再右键点 New Bot，选择「选项」里的「在 Dock 中保留」。
+在 Mac 上用 DMG 手动升级时，先按 ⌘Q 退出 Nengyong Bot，再从「应用程序」打开 NewBot。迁移完成后，如果检测到同一目录下的旧应用并通过校验，可以选择将它移到废纸篓。如果之前固定了旧图标，请从 Dock 移除它，再右键点 NewBot，选择「选项」里的「在 Dock 中保留」。
 
-迁移后，原来的 `~/.nengyongbot` 会变成一个小文件，防止误开旧版时创建空数据库。请保留它。误开早期版本时，可能看到目录已存在的报错，退出并打开 New Bot 即可。通过环境变量指定应用目录的用户请只运行新版，以免继续向旧数据库写入。
+迁移后，原来的 `~/.nengyongbot` 会变成一个小文件，防止误开旧版时创建空数据库。请保留它。误开早期版本时，可能看到目录已存在的报错，退出并打开 NewBot 即可。通过环境变量指定应用目录的用户请只运行新版，以免继续向旧数据库写入。
 
 ### 从源码运行
 
@@ -159,10 +163,10 @@ Bot 的后台任务能写一个手机竖屏大小的页面，再把数据放进�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/05-badge-zh-dark.webp" />
-  <img alt="截图：小满的工牌，写着入职天数、对话次数、流程数和工号；旁边斜放着发版助理的工位，它戴着耳机坐在电脑前跑任务" src="./assets/illustrations/05-badge-zh-light.webp" />
+  <img alt="截图：小满的工牌，写着入职天数、对话次数、能力数和工号。旁边斜放着发版助理的工位，它戴着耳机坐在电脑前跑任务" src="./assets/illustrations/05-badge-zh-light.webp" />
 </picture>
 
-面板顶上挂着 Bot 的工牌：入职第几天、对话次数、流程数和工号。和它对话、教它新流程、按流程把任务做成都会涨经验，等级从 Lv.1 到 Lv.99，卡头颜色跟着段位变。点条形码刷卡，翻到背面是工位：Bot 忙的时候在干活，没活时摸鱼（刷短剧、打游戏、望窗外、打盹）。书架上的文件夹是流程，便利贴是例行任务，绿植随入职天数长大。
+面板顶上挂着 Bot 的工牌：入职第几天、对话次数、能力数和工号。和它对话、教它新流程、按流程把任务做成都会涨经验，等级从 Lv.1 到 Lv.99，卡头颜色跟着段位变。点条形码刷卡，翻到背面是工位：Bot 忙的时候在干活，没活时摸鱼（刷短剧、打游戏、望窗外、打盹）。书架上的文件夹是流程，便利贴是例行任务，绿植随入职天数长大。
 
 ### 还有这些
 
@@ -235,11 +239,11 @@ npm run dist:linux  # 打 Linux 安装包（AppImage）
 
 ## 许可证
 
-New Bot 采用 [New Bot Community License 1.0](LICENSE)。[查看中文许可证说明与商业授权指引](docs/licenseGuide.zh-CN.md)。
+NewBot 采用 [NewBot Community License 1.0](LICENSE)。[查看中文许可证说明与商业授权指引](docs/licenseGuide.zh-CN.md)。
 
 个人使用、企业内部部署和定制均免费，不限规模。你也可以按协议出于非商业目的分享原版或修改版。
 
-将 New Bot、修改版或其功能作为产品或服务对外提供以获取直接或间接的商业收益，须事先取得[书面商业授权](COMMERCIAL.md)（中文申请说明见[许可证说明](docs/licenseGuide.zh-CN.md#如何申请商业授权)）。原样分发、公开源码或使用 AI 辅助开发均不免除这项要求。
+将 NewBot、修改版或其功能作为产品或服务对外提供以获取直接或间接的商业收益，须事先取得[书面商业授权](COMMERCIAL.md)（中文申请说明见[许可证说明](docs/licenseGuide.zh-CN.md#如何申请商业授权)）。原样分发、公开源码或使用 AI 辅助开发均不免除这项要求。
 
 [品牌规则](TRADEMARKS.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
@@ -251,7 +255,7 @@ New Bot 采用 [New Bot Community License 1.0](LICENSE)。[查看中文许可证
 
 [release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
 [release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
-[license-shield]: https://img.shields.io/badge/license-New%20Bot%20Community%201.0-white?labelColor=black&style=flat-square
+[license-shield]: https://img.shields.io/badge/license-NewBot%20Community%201.0-white?labelColor=black&style=flat-square
 [license-link]: ./docs/licenseGuide.zh-CN.md
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
 [stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square

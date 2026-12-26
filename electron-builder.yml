@@ -1,5 +1,5 @@
 appId: com.nengyongbot.app
-productName: New Bot
+productName: NewBot
 afterPack: scripts/afterPack.cjs
 directories:
   output: release
@@ -39,7 +39,7 @@ win:
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  shortcutName: New Bot
+  shortcutName: NewBot
   include: build/installer.nsh # keeps folders the user put in the install folder through updates
 linux:
   icon: build/icon-1024.png

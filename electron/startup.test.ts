@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { configureProfile, loadPage, startup, warnIfPreviousRunning } from './startup'
-import { isPreviousRunning } from './previousInstallation'
+import { runningPreviousName } from './previousInstallation'
 import { app, BrowserWindow, dialog } from 'electron'
 
 vi.mock('electron', () => ({
@@ -26,7 +26,7 @@ vi.mock('electron', () => ({
   dialog: { showMessageBoxSync: vi.fn(), showErrorBox: vi.fn() },
   safeStorage: {},
 }))
-vi.mock('./previousInstallation', () => ({ isPreviousRunning: vi.fn() }))
+vi.mock('./previousInstallation', () => ({ runningPreviousName: vi.fn() }))
 
 let root: string
 beforeEach(() => {
@@ -44,19 +44,19 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-it('tells someone opening the new app to quit the old instance before trying again', async () => {
-  vi.mocked(isPreviousRunning).mockResolvedValueOnce(true)
-  await warnIfPreviousRunning()
-  expect(dialog.showErrorBox).toHaveBeenCalledWith(
-    expect.stringContaining('Nengyong Bot'),
-    expect.stringContaining('⌘Q'),
-  )
-  expect(dialog.showMessageBoxSync).not.toHaveBeenCalled()
-  expect(fs.readdirSync(root)).toEqual([])
-})
+it.each(['Nengyong Bot', 'New Bot'] as const)(
+  'identifies the running %s instance before trying again',
+  async (name) => {
+    vi.mocked(runningPreviousName).mockResolvedValueOnce(name)
+    await warnIfPreviousRunning()
+    expect(dialog.showErrorBox).toHaveBeenCalledWith(expect.stringContaining(name), expect.stringContaining('⌘Q'))
+    expect(dialog.showMessageBoxSync).not.toHaveBeenCalled()
+    expect(fs.readdirSync(root)).toEqual([])
+  },
+)
 
-it('leaves an ordinary second launch to the running New Bot window', async () => {
-  vi.mocked(isPreviousRunning).mockResolvedValueOnce(false)
+it('leaves an ordinary second launch to the running NewBot window', async () => {
+  vi.mocked(runningPreviousName).mockResolvedValueOnce(undefined)
   await warnIfPreviousRunning()
   expect(dialog.showErrorBox).not.toHaveBeenCalled()
   expect(dialog.showMessageBoxSync).not.toHaveBeenCalled()
@@ -65,20 +65,20 @@ it('leaves an ordinary second launch to the running New Bot window', async () =>
 
 it('can warn before ready even if macOS reports no preferred language', async () => {
   vi.mocked(app.getPreferredSystemLanguages).mockReturnValueOnce([])
-  vi.mocked(isPreviousRunning).mockResolvedValueOnce(true)
+  vi.mocked(runningPreviousName).mockResolvedValueOnce('Nengyong Bot')
   await warnIfPreviousRunning()
   expect(dialog.showErrorBox).toHaveBeenCalledOnce()
 })
 
-it('keeps both stores of the installed profile and its original encryption identity', async () => {
-  const old = path.join(root, 'nengyong-bot')
+it.each(['nengyong-bot', 'new-bot'])('keeps the %s profile and its original encryption identity', async (name) => {
+  const old = path.join(root, name)
   fs.mkdirSync(old)
   configureProfile(false)
   expect(app.setName).toHaveBeenCalledWith('nengyong-bot')
   expect(app.setPath).toHaveBeenCalledWith('userData', old)
   expect(app.setPath).toHaveBeenCalledWith('sessionData', old)
   const ready = await startup()
-  expect(app.setName).toHaveBeenLastCalledWith('New Bot')
+  expect(app.setName).toHaveBeenLastCalledWith('NewBot')
   expect(ready?.hasMigrated).toBe(false)
   ready?.release()
 })

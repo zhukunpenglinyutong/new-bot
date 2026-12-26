@@ -56,7 +56,7 @@ const reply = (botId: string, text: string): HarnessEvent => ({
 
 it('lists the bots in the sections the computer arranged', () => {
   renderPhone()
-  expect(screen.getByRole('heading', { name: 'New Bot' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'NewBot' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /GitHub 数据日报/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '我的 App' })).toHaveAttribute('aria-expanded', 'true')
 })
@@ -81,7 +81,7 @@ it('opens a chat on a tap and goes back to the list', async () => {
   await userEvent.click(screen.getByRole('button', { name: /GitHub 数据日报/ }))
   expect(screen.getByRole('textbox')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '返回' }))
-  expect(screen.getByRole('heading', { name: 'New Bot' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'NewBot' })).toBeInTheDocument()
 })
 
 it('keeps what was typed to a bot after going back to the list and opening it again', async () => {
@@ -280,7 +280,7 @@ it('stops at a page that says so once the computer removed this device', () => {
   const phone = renderPhone()
   phone.setConnection('removed')
   expect(screen.getByRole('heading', { name: '这台设备已被移除' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'New Bot' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'NewBot' })).not.toBeInTheDocument()
 })
 
 it('opens a phone chat even when the browser does not implement Map.groupBy', async () => {

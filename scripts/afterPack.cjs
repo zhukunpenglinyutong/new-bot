@@ -8,7 +8,7 @@ module.exports = async function afterPack(context) {
   if (context.electronPlatformName === 'win32') {
     const launcher = path.join(context.appOutDir, 'resources', 'app.asar.unpacked', 'dist-electron', 'windowsJob.exe')
     if (!fs.existsSync(launcher)) throw new Error('Missing windowsJob.exe. Build the Windows installer on Windows x64.')
-    const argument = 'New Bot 测试'
+    const argument = `${context.packager.appInfo.productName} 测试`
     const output = execFileSync(launcher, [process.execPath, '-p', 'process.argv[1]', argument], {
       argv0: 'windowsJob',
       windowsHide: true,

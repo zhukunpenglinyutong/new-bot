@@ -19,7 +19,7 @@ NEW_BOT_HOME=/tmp/new-bot-dev npm run app  # 换一个应用目录，开发数�
 
 从 Nengyong Bot 升级时，`electron/prepareHome.ts` 在打开数据库和启动例行任务前处理迁移。默认应用目录从 `~/.nengyongbot` 迁到 `~/.new-bot`，校验后原目录留在 `~/.new-bot.before-upgrade`。用户通过环境变量指定的应用目录和移到外部的数据目录在原位升级。新旧应用目录都有数据时由用户选择，不合并。
 
-迁移后 `~/.nengyongbot` 是一个标记文件，防止 beta.1–8 误建空库。只有 `electron/upgradeRecord.ts` 识别的内容才表示已迁移。macOS 手动安装时，`electron/previousInstallation.ts` 识别同一安装目录中的旧应用，用户明确同意后重新核对再移到废纸篓。Dock 由用户管理。
+迁移后 `~/.nengyongbot` 是一个标记文件，防止 beta.1–8 误建空库。只有 `electron/upgradeRecord.ts` 识别的内容才表示已迁移。产品名去掉空格后沿用原标记、应用目录、Electron profile 和加密身份。macOS 手动安装时，`electron/previousInstallation.ts` 识别同一安装目录中的旧应用，用户明确同意后重新核对再移到废纸篓。Dock 由用户管理。
 
 ## 技术选型
 
@@ -106,7 +106,7 @@ src/        渲染进程（React）。只 import shared。
 
   | 词 | 只指 |
   | --- | --- |
-  | New Bot | 产品名，和项目名 `new-bot` 一起定义在 `shared/appIdentity.ts`。桌面界面通过 `window.appBridge` 调用 `AppBridge`（`shared/bridge.ts`） |
+  | NewBot | 产品名，和项目名 `new-bot` 一起定义在 `shared/appIdentity.ts`。桌面界面通过 `window.appBridge` 调用 `AppBridge`（`shared/bridge.ts`） |
   | Bot | 侧边栏里的一个助手：`id`、`name`、`shape`、`color` |
   | Entry | 落盘的一条对话记录，只增不改。用户删掉的消息记进 `deleted` 表，所有读取（界面、模型、搜历史、等级）都跳过它，原记录不动 |
   | transcript | 一份 Entry 记录：一个 Bot 的聊天（id 是 Bot id）或一个 Task 的过程（id 是 Task id） |
@@ -118,7 +118,7 @@ src/        渲染进程（React）。只 import shared。
   | dismissed | 离职的 Bot：用户在侧边栏菜单「离职…」、或主 Bot 用 dismiss_bot（用户同意了才用）让它离职后，它离开侧边栏，外形和原来的分组记在 `SidebarState.dismissed`，留 `DISMISSED_KEEP_DAYS`（7）天。设置「Bot 回收站」页（`DismissedSettings`）列出它们，期间点「恢复」回到原来的分组（分组不在了就回「其他」）；点「彻底删除」（`deleteBot`）把它的记忆、聊天记录、任务、流程、技能和小程序一起删掉，资料库里它写的文件留下。过了 7 天下次启动时只从回收站去掉，数据仍留在数据库里，只是再也找不回。离职期间不在 roster 里，例行任务不跑 |
   | Task | Bot 在后台做的一件事：一次运行、独立上下文，过程记在以它的 id 命名的 transcript 里，做完把结论投回发起方的聊天。开它的那一轮聊天下面是它的卡片（`TaskRow`），面板「近况」列出进行中和最近的任务，点了都打开它的 task live view。旧任务按需读回。聊天卡片能直接叫停运行中和排队的任务，需确认。结论保存在发起聊天的 `task-result`，点完成或失败的一行可展开。长结论给模型保留预览，展开时用发起聊天和结果序号从任务记录读取完整结论（`taskConclusion`），`search_history`、`read_history` 的 `taskRef` 指向原委托。重启补记结果时不重跑、不重复汇报 |
   | task amendment | 任务更正（`TaskAmendment`）。桌面任务现场的「改要求」按任务 id 直接提交，聊天用 `amend_task`，叫停用 `stop_task`。发起聊天中，`taskControl` 收到整句停令或限制（如「不要写文件」）且目标唯一时立即处理，`appliedToTask` 标记已处理的任务 id。普通更正要核对原话、目标、版本和当前轮，模型不能自行执行停令。意图不明确或由别的聊天协调时出确认卡。更正按顺序写入 Task，条数就是版本，版本过期要重新确认。`isDelivered` 表示新要求已进入任务的模型输入。正在执行的外部操作会继续，新要求送达前拦下按旧要求发起的新调用。任务中断后未送达的更正可以填回聊天，不自动重跑 |
-  | task live view | 任务现场：面板里一个 Task 正在发生的样子（`src/task/TaskLive.tsx`）：谁在做（coding agent 或 New Bot 自己）、用什么模型、在哪个目录，状态、已运行多久、第几步，一步步做了什么（`TaskProcess`，`shared/taskProcess.ts`：主进程边做边记，约每秒存一次、推一次 `task-process` 事件）；交给 coding agent 的还能切到只读的终端。接着之前某个任务的 coding agent 会话做的（Task 的 `continues`，开始时由 harness 记下），步骤上方列出这个会话里之前的任务（点了打开它）和「几点接着做」，终端里之前任务的输出变淡、排在前面；做完或停下的、有会话的任务底部有「接着做」，点了把「接着任务「标题」做：」填进输入框，不替用户发。它的任何输出（模型的、coding agent 的，含思考中的 token 进度）都刷新 `heardAt`，2 分钟没有输出就说它可能卡住了，让用户再等 2 分钟或停下它。底部是最晚几点停下和「停下」（要确认），它启动的进程都退出了才显示已停下。island 上没有 decision 时，一个任务显示它的标题（排队、没动静时说一声）、做了多久，几个时显示几个在跑、排队、没动静；有 decision 时任务收成一个小标志（转动的环，加用时或个数） |
+  | task live view | 任务现场：面板里一个 Task 正在发生的样子（`src/task/TaskLive.tsx`）：谁在做（coding agent 或 NewBot 自己）、用什么模型、在哪个目录，状态、已运行多久、第几步，一步步做了什么（`TaskProcess`，`shared/taskProcess.ts`：主进程边做边记，约每秒存一次、推一次 `task-process` 事件）；交给 coding agent 的还能切到只读的终端。接着之前某个任务的 coding agent 会话做的（Task 的 `continues`，开始时由 harness 记下），步骤上方列出这个会话里之前的任务（点了打开它）和「几点接着做」，终端里之前任务的输出变淡、排在前面；做完或停下的、有会话的任务底部有「接着做」，点了把「接着任务「标题」做：」填进输入框，不替用户发。它的任何输出（模型的、coding agent 的，含思考中的 token 进度）都刷新 `heardAt`，2 分钟没有输出就说它可能卡住了，让用户再等 2 分钟或停下它。底部是最晚几点停下和「停下」（要确认），它启动的进程都退出了才显示已停下。island 上没有 decision 时，一个任务显示它的标题（排队、没动静时说一声）、做了多久，几个时显示几个在跑、排队、没动静；有 decision 时任务收成一个小标志（转动的环，加用时或个数） |
   | Routine | Bot 的例行任务：到点（cron + 时区）把一段指令作为这个 Bot 的一个 Task 在后台跑，结论投回它的聊天；显示在面板「近况」里 |
   | routine report | 例行汇报由相邻的任务结论和聊天回复组成。同一例行任务连续两轮以上都确认无变化，聊天里合成一行，点开看原文。搜索命中和多选时自动展开。新旧记录都在本机判断，早期记录用任务 id 找回来源。对可能无变化的旧汇报，用户也可以从桌面端的任务结论里请主模型判断，结果记在 Task 上，原始 Entry 不变 |
   | collaboration | Bot 之间的交接记录（`shared/collaboration.ts`），关联发起聊天的原消息。引用交接澄清问题的回答通过 `clarificationSeqs` 关联原请求，发起、确认和执行前核对原话与补充回答。发起方删除原话后不再显示回跳入口，已交回的结果仍可在「近况」核实。双方的桌面面板「近况」都能看，只有用户在发起方能确认、拒绝、取消等待或核实结果。临时派单仍用 `start_task` |
@@ -145,7 +145,7 @@ src/        渲染进程（React）。只 import shared。
   | model protocol | 接口协议（`shared/modelServices.ts` 的 `ModelProtocol`）。自定义接口按账号选择 Chat Completions、Responses 或 Messages，聊天和任务共用。无协议字段的旧账号沿用 Chat Completions。新建的 OpenAI 和 Anthropic 官方地址账号分别用 Responses 和 Messages。由 `electron/accountModel.ts` 创建模型，Responses 关闭服务端存储 |
   | account | 账号：用户接上的一个 service：地址加 Key（Key 只进系统钥匙串，界面只拿到末 4 位）。每个 service 一个账号，自定义接口可以有多个。设置「模型服务」页下半部分列出账号；上半部分「用什么」选 main model 和 search provider，选了就生效 |
   | search provider | 网络搜索服务（`SearchProvider`）。设置「模型服务 → 网络搜索」可以选 DeepSeek 内置搜索、Tavily 或关闭。DeepSeek 复用官方地址的模型账号。Tavily 独立保存完整搜索地址和 Key，不列入模型账号。官方地址用 `/usage` 验证，兼容地址用一次基础搜索验证，改地址须重填 Key。搜索选择和凭据加密保存在 `model.bin`。后台任务调用 `web_search` 时读取当前选择，失败不切换服务。关闭保留连接，断开当前服务会关闭搜索 |
-  | New Bot Key | New Bot 自己的模型服务的 Key，计划免注册、买了填进来就能用。还没上线，「添加账号」列表最上面有它一行（`ServiceList`），点了只在原地提示筹备中。说明页（`HostedKeySettings`）暂未在设置里开放 |
+  | NewBot Key | NewBot 自己的模型服务的 Key，计划免注册、买了填进来就能用。还没上线，「添加账号」列表最上面有它一行（`ServiceList`），点了只在原地提示筹备中。说明页（`HostedKeySettings`）暂未在设置里开放 |
   | main model | 主模型：设置「模型服务 · 用什么」选的那个账号的模型（`ModelServicesView` 的 `chat`）。没有 model choice 的聊天、任务、例行任务、流程都用它，压缩旧聊天记录只用它 |
   | custom prompt | 自定义提示词（`BotBrain.customPrompt`）：只由用户在电脑端面板「自定义」里手动编辑，侧边栏右键 Bot 也可直达。保存后从下一轮起追加在这个 Bot 的聊天系统提示词末尾，清空即移除。不会写入记忆，不用于 Task 或 Routine。通过 `getCustomPrompt` 和 `setCustomPrompt` 访问，不放进设备可读的 `PanelData`，不给 Bot 编辑工具 |
   | model choice | 单独指定的模型：Bot 的聊天、Bot 的后台任务（`taskModel`）、Task、Routine、flow 可以记一个「哪个账号的哪个模型」（`ModelChoice`），Task 用自己的，没有就用它按的 flow 的，再没有就用它那个 Bot 后台任务的，开始时就定下来。用户可以在电脑端面板「自定义」分别指定这个 Bot 的聊天、后台任务模型或恢复跟随主模型（`setBotModel`，手动指定的带 `isManual`）。也可在聊天里要求 Bot 用 set_model 或 start_task、create_routine 的 model 设（每个 Bot 换自己的，主 Bot 还能换别的 Bot 的）。设备在「近况」只读展示模型。连不上、服务明确表示没有这个模型（404）或账号断开时，那次运行改用 main model（`harness/runModel.ts`），Entry 的 `fallbackFrom` 记下原来的模型 |
@@ -154,7 +154,7 @@ src/        渲染进程（React）。只 import shared。
   | usage | 用量：每调一次模型记一行（`usage` 表：Bot、属于哪次运行、模型、输入 / 命中缓存 / 输出 token）。聊天的一轮连同它的压缩摘要算一次运行，记在实际调用的模型上，一个 Task 算一次运行；设置「用量」页按天（选「今天」时按小时）、Bot、来源（聊天 / 例行任务 / Bot 委托）和模型汇总最近 30 天，看的时候才按 price 估算成钱，不存钱数 |
   | measure | 统计口径：用量页按什么算：花费（人民币或美元）、token 还是运行次数，在用量页右上角的下拉框选、记在 localStorage（`src/settings/measure.ts`），概览、图表和明细都跟着它。人民币按固定汇率 `CNY_PER_USD` 从美元折算；price 始终是美元 |
   | settings | 设置窗口及其数据。不用 key 代指 |
-  | community | 设置「社区与反馈」页（`CommunitySettings`）：标题右侧的「官网」在系统浏览器里打开 New Bot 官网。用微信扫公众号二维码，点二维码可以放大。GitHub 的「前往反馈」在系统浏览器里打开项目的 Issues 列表。 |
+  | community | 设置「社区与反馈」页（`CommunitySettings`）：标题右侧的「官网」在系统浏览器里打开 NewBot 官网。用微信扫公众号二维码，点二维码可以放大。GitHub 的「前往反馈」在系统浏览器里打开项目的 Issues 列表。 |
   | font size | 字体大小（`Preferences.fontSize`）。桌面端在「设置 → 通用 → 外观」选小、默认、大或特大，聊天和界面文字一起调整。选择保存在本机，设备端沿用默认字号。 |
   | home | 应用目录，默认 `~/.new-bot`（`NEW_BOT_HOME` 可改，未设时兼容 `NENGYONGBOT_HOME`）：加密的账号与它们的用处（`model.bin`）、界面语言（`language.json`）、MCP 配置与加密的 MCP 登录（`mcp-logins.bin`）、添加了的编程 Agent（`coding-agents.json`）和 cli tool（`cli-tools.json`）、精细化配置、OKR mode 的开关（`okr.json`）、用户填的 price、局域网访问的开关与配对过的设备（`devices.json`，只存令牌的哈希）、自动备份的设置（`backup.json`、`backup.bin`）和本机的备份（`backups/`）与数据目录 |
   | device | 设备：用户放进来的手机、平板或别的电脑（`shared/devices.ts`）。它在浏览器里打开这台电脑的局域网地址，用的是这台电脑上的 Bot：聊天（也能停下回复）、看面板、开关例行任务、停任务、开小程序；设置、侧边栏编排和数据只在电脑上（`shared/devices.ts` 的 `DEVICE_METHODS`）。界面是 `PhoneApp`：Bot 列表、点开的聊天、抽屉里的面板，没有 island（手机自己的灵动岛就在上面）。设置「设备」页列出它们，随时能移除 |
@@ -189,7 +189,7 @@ src/        渲染进程（React）。只 import shared。
   | asleep | 睡着：一个 Bot 的聊天记录 3 天（`ASLEEP_AFTER_MS`）没有新的一条（`src/asleep.ts` 的 `asleepOf`；时间来自 `previews` 的 `lastAt` 和之后的 Entry，从没有过记录的从 id 里的创建时间算）。只看记录，点开聊天不算，有了新的一条（通常是用户发的话）才醒。主 Bot、开着例行任务的、正在回复、干活或等你决定的都不睡。侧边栏里位置不动，头像闭眼、褪色、慢慢呼吸、右上角飘 z（`BotAvatar` 的 `isAsleep`），名字变浅，名字下面不写几天没动静，鼠标停在上面才在卡片里说（`asleepLabel`，「5 天没动静」或「建好 8 天，还没用过」）。开着它时输入框写「发一句话叫醒它…」，叫醒时 island 说「醒了」。不自动离职 |
   | onboarding | 还没走过引导时（新用户，或引导上线前就有数据的老用户）盖在应用上的引导（`src/onboarding/`）：给主 Bot 起名、问用户称呼、讲 Bot 能做什么、接模型、按身份招 Bot，最后新 Bot 飞进侧边栏、主 Bot 先开口；走完之前什么都不存 |
   | identity | 引导里用户选的身份（程序员、产品经理……）：每个身份带 5 个可招的 Bot 和几条建议 |
-  | guide | 新手指引（`src/guide/`）：onboarding 之后，主 Bot 页面左上角「对话 | 新手指引」两个页签，新手指引页是 7 件小事的清单：打招呼、点灵动岛、招一个生活助手、建一个分组、定一个例行任务、看一遍面板、查看用量统计（`GUIDE_TASKS`）。做成与否由用户真的做了那件事算（发消息、点开 island、侧边栏多了 Bot 或分组、多了 Routine、面板四个页签都看过、从左侧边栏或设置打开「用量」），不靠点「完成」；onboarding 还开着时不算。进度记在 localStorage（`guide`），旧版已完成的「换个主题」保留为「查看用量统计」的进度。主 Bot 置顶头像下面显示做了几件。清单下面的「给 New Bot 点个 Star」是选修，打开 GitHub 项目页就记为完成（`hasOpenedRepository`），不检查是否点星，不计入 7 件、下一步或毕业条件。点一件的「带我去做」，回到对话，用 coach mark 一步步指出去点哪；每做成一件，聊天顶上一张 island 样式的黑卡加满屏彩纸（没有声音），查看用量的奖励等关掉设置再显示。7 件做完是毕业卡，点「毕业」后页签和计数都收起，送主 Bot 一顶毕业帽（outfit）。没毕业的用户都看得到，老用户也一样 |
+  | guide | 新手指引（`src/guide/`）：onboarding 之后，主 Bot 页面左上角「对话 | 新手指引」两个页签，新手指引页是 7 件小事的清单：打招呼、点灵动岛、招一个生活助手、建一个分组、定一个例行任务、看一遍面板、查看用量统计（`GUIDE_TASKS`）。做成与否由用户真的做了那件事算（发消息、点开 island、侧边栏多了 Bot 或分组、多了 Routine、面板四个页签都看过、从左侧边栏或设置打开「用量」），不靠点「完成」；onboarding 还开着时不算。进度记在 localStorage（`guide`），旧版已完成的「换个主题」保留为「查看用量统计」的进度。主 Bot 置顶头像下面显示做了几件。清单下面的「给 NewBot 点个 Star」是选修，打开 GitHub 项目页就记为完成（`hasOpenedRepository`），不检查是否点星，不计入 7 件、下一步或毕业条件。点一件的「带我去做」，回到对话，用 coach mark 一步步指出去点哪；每做成一件，聊天顶上一张 island 样式的黑卡加满屏彩纸（没有声音），查看用量的奖励等关掉设置再显示。7 件做完是毕业卡，点「毕业」后页签和计数都收起，送主 Bot 一顶毕业帽（outfit）。没毕业的用户都看得到，老用户也一样 |
   | coach mark | guide 里指路的标记（`CoachMark`）：一个蓝色圆环圈住下一步要点的东西，旁边一句黑色提示；目标由 `coachOf` 按当前界面算出，屏幕上第一个找得到的才圈。它和彩纸都放在 top layer（`popover`），盖得住打开的对话框 |
   | connector | 连接器：能让 Bot 的后台任务多做事的一样东西：一个 coding agent（CLI）、一个 cli tool（标签也是 CLI）或一个 MCP 服务，内置的目录在 `shared/connectors.ts`。设置「连接器」页只列添加了的，两种标签都有时能按 CLI / MCP 筛选，标签各用一种颜色；「添加连接器」在列表标题右边，打开目录：按用途分组、能搜，点一个看它能让 Bot 做什么、怎么连（已装的 CLI、浏览器登录、填令牌、本机命令、连另一个桌面应用），点了就添加，要登录的接着打开浏览器；连不上的不留下。不在目录里的点目录右上角「自定义连接器」：填地址、命令，或粘贴 mcpServers 配置。点已添加的一行看它的工具、怎么连的，能重新连接、登录、移除 |
   | MCP | 用户接入的 MCP 服务：配置存在 `home/mcp.json`（Claude Desktop 的 mcpServers 格式），在设置「连接器」页添加和移除，每个服务是一个 connector。远程服务要登录时（401）显示「还没登录」，用户点了才在浏览器里走 OAuth 登录（`harness/mcpAuth.ts`：本机回调、动态注册、PKCE），令牌用系统钥匙串加密存在 `home/mcp-logins.bin`，之后连接都带上它；配置里自己写了 Authorization 的不管。窗口里看到的配置，headers 和 env 的值都遮住；工具只给 Task，名字是「服务名__工具名」。按 Bot 分：`BotBrain.mcpServers` 只记服务名，Bot 的任务只拿到分给它、配置里还有的服务的工具，聊天提示词也只提这些；新 Bot 一个都没有，没有这一项的老 Bot 和主 Bot 用全部。只有主 Bot 能分（set_mcp_servers，用户要求时才分），界面不放入口 |

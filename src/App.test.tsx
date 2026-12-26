@@ -222,7 +222,7 @@ function fakeBridge(hasModel = true): AppBridge {
     getDataDir: vi.fn(async () => '/Users/me/.new-bot/data'),
     openDataDir: vi.fn(async () => {}),
     moveDataDir: vi.fn(async () => {}),
-    exportData: vi.fn(async () => '/Users/me/Desktop/New Bot 备份 2026-11-18 2305'),
+    exportData: vi.fn(async () => '/Users/me/Desktop/NewBot 备份 2026-11-18 2305'),
     importData: vi.fn(async () => {}),
     getBackup: vi.fn(async () => ({
       localDir: '/Users/me/.new-bot/backups',
@@ -691,7 +691,7 @@ describe('App on a scripted bridge', () => {
     await act(() => user.click(screen.getByRole('button', { name: '数据' })))
     expect(await screen.findByText('/Users/me/.new-bot/data')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '导出…' }))
-    expect(await screen.findByText('已导出到 /Users/me/Desktop/New Bot 备份 2026-11-18 2305')).toBeInTheDocument()
+    expect(await screen.findByText('已导出到 /Users/me/Desktop/NewBot 备份 2026-11-18 2305')).toBeInTheDocument()
   })
 
   it('links to the official website from the community page with just the short label', async () => {
@@ -699,7 +699,7 @@ describe('App on a scripted bridge', () => {
     renderApp()
     await user.click(screen.getByRole('button', { name: '设置' }))
     await user.click(screen.getByRole('button', { name: '社区与反馈' }))
-    const website = screen.getByRole('link', { name: 'New Bot 官网' })
+    const website = screen.getByRole('link', { name: 'NewBot 官网' })
     expect(website).toHaveTextContent(/^官网$/)
     expect(website).toHaveAttribute('href', 'https://newbot.app/')
     expect(website).toHaveAttribute('target', '_blank')
@@ -735,7 +735,7 @@ describe('App on a scripted bridge', () => {
     const user = userEvent.setup()
     renderApp()
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^New Bot \d+\.\d+\.\d+(-[\w.]+)? · 更新记录$/ }))
+    await user.click(screen.getByRole('button', { name: /^NewBot \d+\.\d+\.\d+(-[\w.]+)? · 更新记录$/ }))
     expect(screen.getByRole('heading', { name: '更新记录' })).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: /^放大：/ })[0])
     expect(screen.getByRole('button', { name: '缩小' })).toBeInTheDocument()
@@ -1111,7 +1111,7 @@ describe('updates', () => {
   }
   const openReleaseNotes = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^New Bot \d+\.\d+\.\d+(-[\w.]+)? · / }))
+    await user.click(screen.getByRole('button', { name: /^NewBot \d+\.\d+\.\d+(-[\w.]+)? · / }))
   }
 
   it('offers a newer version found after launch, and downloads it only when asked', async () => {
@@ -1184,7 +1184,7 @@ describe('updates', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: '发现新版本 9.0.0' })).not.toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: '设置' }))
-    await user.click(screen.getByRole('button', { name: /^New Bot .* · 有新版本$/ }))
+    await user.click(screen.getByRole('button', { name: /^NewBot .* · 有新版本$/ }))
     expect(screen.getByRole('status')).toHaveTextContent('发现新版本 9.0.0（12月1日发布）')
     expect(screen.getByRole('button', { name: '立即更新' })).toBeInTheDocument()
   })
@@ -2356,7 +2356,7 @@ describe('新手指引', () => {
       await user.click(pending)
       expect(bridge.openRepository).toHaveBeenCalledTimes(1)
       await act(async () => opened.resolve())
-      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(screen.getByText('谢谢你来看看 NewBot！')).toBeInTheDocument()
     })
 
     it('remembers the optional GitHub visit without counting it toward graduation', async () => {
@@ -2364,13 +2364,13 @@ describe('新手指引', () => {
       await user.click(guideTab())
       expect(guideTab()).toHaveTextContent('6/7')
       await user.click(screen.getByRole('link', { name: '去 GitHub' }))
-      expect(await screen.findByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(await screen.findByText('谢谢你来看看 NewBot！')).toBeInTheDocument()
       expect(guideTab()).toHaveTextContent('6/7')
 
       unmount()
       const reopened = renderDemoApp(bridge)
       await reopened.user.click(guideTab())
-      expect(screen.getByText('谢谢你来看看 New Bot！')).toBeInTheDocument()
+      expect(screen.getByText('谢谢你来看看 NewBot！')).toBeInTheDocument()
       expect(guideTab()).toHaveTextContent('6/7')
       expect(bridge.openRepository).toHaveBeenCalledTimes(1)
     })

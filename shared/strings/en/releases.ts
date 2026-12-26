@@ -1,3 +1,4 @@
+import { APP_NAME, LEGACY_NAME } from '../../appIdentity'
 import type { Strings } from '../../strings'
 
 export const releases: Strings['releases'] = {
@@ -10,7 +11,7 @@ export const releases: Strings['releases'] = {
         'After a restore or data import, follow-ups waiting for a trigger need your approval again to avoid running twice. Restarting the app or moving the data folder keeps your approvals',
         'If moving the data folder, importing or exporting fails, the error appears below the relevant buttons',
         'A slim scrollbar helps you find your place in long chats',
-        'Choose Website in Settings → Community & feedback to open the New Bot website in your browser',
+        `Choose Website in Settings → Community & feedback to open the ${APP_NAME} website in your browser`,
       ],
     },
     '1.0.2': {
@@ -28,7 +29,7 @@ export const releases: Strings['releases'] = {
       title: 'Bot settings, archives and Tavily',
       others: [
         'During setup, change the Base URL on the Connect a model screen to use an OpenAI-compatible service and choose your main model. Changing the URL clears any API key you just typed',
-        'Check your usage replaces the theme step in the guide. If you already completed that step, you keep your progress. Starring New Bot on GitHub is optional and doesn’t affect graduation',
+        `Check your usage replaces the theme step in the guide. If you already completed that step, you keep your progress. Starring ${APP_NAME} on GitHub is optional and doesn’t affect graduation`,
         'Open Settings → Community & feedback to follow us on WeChat or report and track issues on GitHub',
         'If you press Esc or click outside a dialog while setting up a model account, Tavily or a connector, reopen the same form on that settings page to pick up where you left off',
         'When you drag to select text in a dialog, releasing the mouse outside it keeps the dialog open',
@@ -39,9 +40,9 @@ export const releases: Strings['releases'] = {
       ],
     },
     '1.0.0': {
-      title: 'New Bot’s first stable release',
+      title: `${APP_NAME}’s first stable release`,
       others: [
-        'Nengyong Bot is now New Bot. When you upgrade, the app copies data from the old default folder to the new one, verifies the copy and keeps the original. If both folders contain data, you choose which one to open',
+        `${LEGACY_NAME} is now ${APP_NAME}. When you upgrade, the app copies data from the old default folder to the new one, verifies the copy and keeps the original. If both folders contain data, you choose which one to open`,
         'You can upgrade directly from the beta and restore older backups. After upgrading, you’ll only get updates for stable releases',
         'Send “Stop” or “Do not write files” on its own in the chat that started a task. When it’s clear which task you mean, the bot prioritizes the request. Changing or stopping a task from another chat requires your confirmation',
         'Stop a running or queued task from its card in chat. Click a completed or failed task to read the full result, even offline',
@@ -118,7 +119,7 @@ export const releases: Strings['releases'] = {
     '1.0.0-beta.2': {
       title: 'New avatars, new outfits',
       others: [
-        'Only one copy of Nengyong Bot can open an app folder at a time. A second one says so and quits, so the background tasks of the first are not taken as interrupted and their results still come back',
+        `Only one copy of ${APP_NAME} can open an app folder at a time. A second one says so and quits, so the background tasks of the first are not taken as interrupted and their results still come back`,
         'One command in a background task runs for at most 5 minutes; past that the command is stopped and the task carries on. In debug mode, change it under Command timeout in Settings · Limits',
         'Stopping a task from the panel just as it ends no longer shows an error',
       ],
@@ -306,7 +307,7 @@ export const releases: Strings['releases'] = {
     phone: {
       title: 'Connect a phone or tablet and use the bots on your computer',
       text: 'Turn on LAN access under Settings · Devices, then scan the code with the camera of a phone or tablet on the same Wi-Fi, or open the address on the page in its browser. The phone shows a 4-digit pairing code; enter it in the box that pops up on the computer and you are connected. From there you can chat with your bots, check their panels, switch routines on and off, stop tasks and open mini apps, and add the page to the home screen to open it like an app. Chat history, keys and the library stay on the computer, and settings and the sidebar are still changed only there. The Devices page lists every paired device and whether it is online, and you can remove one at any time; turning LAN access off disconnects every device at once.',
-      alt: 'Nengyong Bot on a phone: on the left the list of bots, marking the ones at work and the one whose task failed; on the right an open chat',
+      alt: `${APP_NAME} on a phone: on the left the list of bots, marking the ones at work and the one whose task failed; on the right an open chat`,
     },
     models: {
       title: 'Model services: connect many providers, switch models by asking',

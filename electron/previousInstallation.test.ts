@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { app, shell } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { findPreviousInstallation, isPreviousRunning } from './previousInstallation'
+import { findPreviousInstallation, runningPreviousName } from './previousInstallation'
 
 const run = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', async () => {
@@ -34,13 +34,13 @@ function bundleAt(bundle: string, name: string) {
 
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'previous-install-')))
-  current = path.join(root, 'Applications', 'New Bot.app')
+  current = path.join(root, 'Applications', 'NewBot.app')
   previous = path.join(root, 'Applications', 'Nengyong Bot.app')
-  bundleAt(current, 'New Bot')
+  bundleAt(current, 'NewBot')
   bundleAt(previous, 'Nengyong Bot')
   vi.spyOn(os, 'platform').mockReturnValue('darwin')
   vi.spyOn(os, 'homedir').mockReturnValue(root)
-  vi.mocked(app.getPath).mockReturnValue(executable(current, 'New Bot'))
+  vi.mocked(app.getPath).mockReturnValue(executable(current, 'NewBot'))
   running = ''
   previousSigner = 'TeamIdentifier=A123456789'
   currentSigner = previousSigner
@@ -85,6 +85,24 @@ it('supports a pair of local ad hoc builds', async () => {
   expect((await findPreviousInstallation())?.path).toBe(previous)
 })
 
+it('checks the spaced bundle name and executable when upgrading from New Bot', async () => {
+  previous = path.join(root, 'Applications', 'New Bot.app')
+  bundleAt(previous, 'New Bot')
+  const offer = await findPreviousInstallation()
+  expect(offer?.path).toBe(previous)
+  expect(run).toHaveBeenCalledWith(
+    '/usr/bin/codesign',
+    expect.arrayContaining([
+      previous,
+      expect.stringMatching(/info\[CFBundleExecutable\] = "New Bot".*info\[CFBundleName\] = "New Bot"/),
+    ]),
+    expect.anything(),
+  )
+  running = executable(previous, 'New Bot')
+  await expect(offer?.trash()).rejects.toThrow()
+  expect(shell.trashItem).not.toHaveBeenCalled()
+})
+
 it('does not offer an app signed by a different team', async () => {
   previousSigner = 'TeamIdentifier=B123456789'
   expect(await findPreviousInstallation()).toBeNull()
@@ -96,13 +114,13 @@ it('leaves a bundle with an invalid seal or user files alone', async () => {
 })
 
 it('ignores an app on a mounted disk or in Downloads', async () => {
-  vi.mocked(app.getPath).mockReturnValue(executable(path.join(root, 'Downloads', 'New Bot.app'), 'New Bot'))
+  vi.mocked(app.getPath).mockReturnValue(executable(path.join(root, 'Downloads', 'NewBot.app'), 'NewBot'))
   expect(await findPreviousInstallation()).toBeNull()
   expect(run).not.toHaveBeenCalled()
 })
 
 it('ignores another copy that retained the former bundle name', async () => {
-  vi.mocked(app.getPath).mockReturnValue(executable(previous, 'New Bot'))
+  vi.mocked(app.getPath).mockReturnValue(executable(previous, 'NewBot'))
   expect(await findPreviousInstallation()).toBeNull()
 })
 
@@ -142,20 +160,22 @@ it('leaves the previous app in place if it is running at confirmation', async ()
 })
 
 it('detects only the full path of the old main executable', async () => {
-  running = [executable(previous, 'New Bot'), executable(previous, 'Nengyong Bot Helper'), 'Nengyong Bot'].join('\n')
-  expect(await isPreviousRunning()).toBe(false)
+  running = [executable(previous, 'NewBot'), executable(previous, 'Nengyong Bot Helper'), 'Nengyong Bot'].join('\n')
+  expect(await runningPreviousName()).toBeUndefined()
   running += '\n/Applications/Nengyong Bot.app/Contents/MacOS/Nengyong Bot'
-  expect(await isPreviousRunning()).toBe(true)
+  expect(await runningPreviousName()).toBe('Nengyong Bot')
+  running = '/Applications/New Bot.app/Contents/MacOS/New Bot'
+  expect(await runningPreviousName()).toBe('New Bot')
 })
 
 it('does not claim the previous app is running when a process check fails', async () => {
   run.mockRejectedValueOnce(new Error('unavailable'))
-  expect(await isPreviousRunning()).toBe(false)
+  expect(await runningPreviousName()).toBeUndefined()
 })
 
 it('skips process and installation checks off macOS', async () => {
   vi.spyOn(os, 'platform').mockReturnValue('linux')
-  expect(await isPreviousRunning()).toBe(false)
+  expect(await runningPreviousName()).toBeUndefined()
   expect(await findPreviousInstallation()).toBeNull()
   expect(run).not.toHaveBeenCalled()
 })

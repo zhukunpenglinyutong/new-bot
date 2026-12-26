@@ -2,7 +2,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, it } from 'vitest'
+import { APP_ID, APP_NAME, APP_SLUG } from './shared/appIdentity'
 
+const BUILDER_CONFIG = fs.readFileSync('electron-builder.yml', 'utf8').replaceAll('\r\n', '\n')
 const LICENSE_FILES = [
   'LICENSE',
   'TRADEMARKS.md',
@@ -40,8 +42,7 @@ it.each(['', '.zh-CN'])('links the matching license documents from README%s.md',
 })
 
 it('packs every license document with self-contained links into the installer resources', () => {
-  const builder = fs.readFileSync('electron-builder.yml', 'utf8')
-  const block = builder.match(/to: licenses\n\s+filter:\n((?:\s+- [^\n]+\n?)+)/)?.[1] ?? ''
+  const block = BUILDER_CONFIG.match(/to: licenses\n\s+filter:\n((?:\s+- [^\n]+\n?)+)/)?.[1] ?? ''
   const packed = [...block.matchAll(/^\s+- ([^\s#]+)/gm)].map((match) => match[1])
   expect(packed).toEqual(LICENSE_FILES)
   for (const file of LICENSE_FILES) {
@@ -329,6 +330,29 @@ function chineseOutsideComments(source: string): number[] {
   return offsets
 }
 
+it('uses the same product name in the browser, phone home screen and desktop installers', () => {
+  const page = fs.readFileSync('index.html', 'utf8')
+  expect(APP_NAME).toBe('NewBot')
+  expect(page).toContain(`<title>${APP_NAME}</title>`)
+  expect(page).toContain(`name="apple-mobile-web-app-title" content="${APP_NAME}"`)
+  expect(BUILDER_CONFIG).toContain(`productName: ${APP_NAME}\n`)
+  expect(BUILDER_CONFIG).toContain(`shortcutName: ${APP_NAME}\n`)
+})
+
+it('keeps the installed app ID and package name stable across display name changes', () => {
+  const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  expect(APP_ID).toBe('com.nengyongbot.app')
+  expect(APP_SLUG).toBe('new-bot')
+  expect(BUILDER_CONFIG).toContain(`appId: ${APP_ID}\n`)
+  expect(manifest.name).toBe(APP_SLUG)
+  expect(manifest.desktopName).toBe('nengyong-bot.desktop')
+})
+
+it('takes the product name in both languages from APP_NAME', () => {
+  const hardcoded = sourceFiles('shared/strings').filter((file) => /\bNew ?Bot\b/.test(fs.readFileSync(file, 'utf8')))
+  expect(hardcoded, 'Interpolate APP_NAME from shared/appIdentity.ts in product copy.').toEqual([])
+})
+
 // AGENTS.md「启动」: old names are durable contracts, or text about the upgrade itself.
 it('keeps the former name at the boundaries that still read it', () => {
   const compatibility = new Set([
@@ -342,8 +366,6 @@ it('keeps the former name at the boundaries that still read it', () => {
     'shared/appIdentity.ts',
     'shared/backup.ts',
     'shared/miniAppPage.ts',
-    'shared/strings/en/main.ts',
-    'shared/strings/zh/main.ts',
     'shared/strings/en/releases.ts',
     'shared/strings/zh/releases.ts',
     'src/settings/WhatsNewLink.tsx',

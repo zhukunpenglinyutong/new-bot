@@ -76,7 +76,7 @@ it('opens a running task live from the feed, stops it after confirming, and list
   await user.click(within(running).getByRole('button', { name: '查看任务 写同步方案草稿' }))
   const live = within(panel).getByRole('region', { name: '写同步方案草稿' })
   await user.click(within(live).getByRole('button', { name: '停下' }))
-  expect(within(live).getByText('停下 New Bot？已经写的文件会留着。')).toBeInTheDocument()
+  expect(within(live).getByText('停下 NewBot？已经写的文件会留着。')).toBeInTheDocument()
   await user.click(within(live).getByRole('button', { name: '停下' }))
   expect(await within(live).findAllByText('已停下')).not.toHaveLength(0)
   await user.click(within(live).getByRole('button', { name: '近况' }))

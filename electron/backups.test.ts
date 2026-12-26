@@ -491,6 +491,20 @@ function chooseFolder(parent: string) {
   return path.join(parent, strings().backup.folderName)
 }
 
+it('keeps using an existing backup folder whose name contains the old space', async () => {
+  const first = computer('旧版备份')
+  await first.handlers.runBackup()
+  const previous = path.join(cloud.root, 'New Bot 自动备份')
+  fs.renameSync(first.handlers.getBackup().localDir, previous)
+  const file = path.join(first.home, 'backup.json')
+  const settings = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify({ ...settings, localDir: previous }))
+  const { handlers } = first.reopen()
+  expect(handlers.getBackup().localDir).toBe(previous)
+  expect(await handlers.backupSnapshots(LOCAL_BACKUP)).toHaveLength(1)
+  first.store.close()
+})
+
 it('moves local snapshots and leaves unrelated files in the old folder', async () => {
   const first = computer('备份')
   const { handlers } = first

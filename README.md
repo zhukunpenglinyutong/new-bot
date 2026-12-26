@@ -1,15 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/01-hero-en-dark.webp" />
-  <img alt="New Bot screenshot: the sidebar lists a team of bots in groups; the main bot hands three jobs to different bots, and the island at the top shows a background task" src="./assets/illustrations/01-hero-en-light.webp" />
+  <img alt="NewBot screenshot: the sidebar lists a team of bots in groups; the main bot hands three jobs to different bots, and the island at the top shows a background task" src="./assets/illustrations/01-hero-en-light.webp" />
 </picture>
 
 ---
 
 <div align="center"><a name="readme-top"></a>
 
-<img width="120" alt="New Bot icon" src="./build/icon-1024.png" />
+<img width="120" alt="NewBot icon" src="./build/icon-1024.png" />
 
-# New Bot
+# NewBot
 
 **A team of AI assistants on your desktop: the main bot takes the work and hands it out, every other bot owns one job**
 
@@ -23,7 +23,7 @@ English · [简体中文](./README.zh-CN.md)
 
 </div>
 
-New Bot is a desktop app that runs on your own computer. You keep a team of bots in the sidebar, each with one job. Hands-on work goes to background tasks, scheduled work runs as routines, a way of doing things that worked is saved as a flow, results can become mini apps you can tap, and every conclusion comes back to the chat.
+NewBot is a desktop app that runs on your own computer. You keep a team of bots in the sidebar, each with one job. Hands-on work goes to background tasks, scheduled work runs as routines, a way of doing things that worked is saved as a flow, results can become mini apps you can tap, and every conclusion comes back to the chat.
 
 ---
 
@@ -40,7 +40,7 @@ New Bot is a desktop app that runs on your own computer. You keep a team of bots
 </tr>
 </table>
 
-> Want to appear here? For sponsorship, contact [kz298@nau.edu](mailto:kz298@nau.edu?subject=New%20Bot%20Sponsorship)
+> Want to appear here? For sponsorship, contact [kz298@nau.edu](mailto:kz298@nau.edu?subject=NewBot%20Sponsorship)
 
 ---
 
@@ -52,17 +52,21 @@ Get it from [Releases][release-link]: the `.dmg` for macOS (`arm64` for Apple si
 
 On a fresh install, the app walks you through setup. You can name the main bot, tell it what to call you, connect a model service (DeepSeek, for example, needs only an API key), then hire a few bots based on what you do.
 
-### Upgrading from Nengyong Bot
+### Upgrading from an earlier release
+
+If your installed app has a space in its name, update as usual. NewBot uses the same app folder, chats, accounts and backups. Leave any existing data folders in place, even if their names still contain the space. For a manual Mac install, quit the old app with ⌘Q and open `NewBot.app` from Applications. Check the path before agreeing to move the old copy to the Trash.
+
+#### Upgrading from Nengyong Bot
 
 You can update directly from an installed beta to `1.0.0`. Open Updates in Settings, click **Check for updates**, then **Update now** when the release appears. Once you’re on a stable release, you’ll only get updates for newer stable releases.
 
-Connect any drive that holds your data before updating. For a manual install, quit the old app completely first. On first launch, New Bot automatically migrates the default app folder from `~/.nengyongbot` to `~/.new-bot`. After verification, it keeps the original folder at `~/.new-bot.before-upgrade` for recovery. If both app folders already contain data, choose which one to open. The other stays untouched.
+Connect any drive that holds your data before updating. For a manual install, quit the old app completely first. On first launch, NewBot automatically migrates the default app folder from `~/.nengyongbot` to `~/.new-bot`. After verification, it keeps the original folder at `~/.new-bot.before-upgrade` for recovery. If both app folders already contain data, choose which one to open. The other stays untouched.
 
-If you moved the data directory outside the app folder, it stays where you put it. New Bot creates `app.db` there and keeps the old database alongside it.
+If you moved the data directory outside the app folder, it stays where you put it. NewBot creates `app.db` there and keeps the old database alongside it.
 
-If you install from a Mac disk image, press ⌘Q to quit Nengyong Bot and open New Bot from Applications. After migration, New Bot can offer to move a verified copy of the old app in the same folder to the Trash. If you pinned the old icon, remove it from the Dock, then right-click New Bot and choose Options → Keep in Dock.
+If you install from a Mac disk image, press ⌘Q to quit Nengyong Bot and open NewBot from Applications. After migration, NewBot can offer to move a verified copy of the old app in the same folder to the Trash. If you pinned the old icon, remove it from the Dock, then right-click NewBot and choose Options → Keep in Dock.
 
-Keep the small file left at `~/.nengyongbot` after migration. It stops older versions from creating an empty database. If an older version reports that the folder already exists, quit it and open New Bot. If you set a custom app folder through an environment variable, use only New Bot to avoid writing to the old database.
+Keep the small file left at `~/.nengyongbot` after migration. It stops older versions from creating an empty database. If an older version reports that the folder already exists, quit it and open NewBot. If you set a custom app folder through an environment variable, use only NewBot to avoid writing to the old database.
 
 ### Run from source
 
@@ -159,10 +163,10 @@ A background task can write a page the size of a phone screen and put data in it
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/illustrations/05-badge-en-dark.webp" />
-  <img alt="Screenshot: the badge of Max, the main bot, with days on the job, chats, flows and staff number; next to it, tilted, Release helper's desk, where it sits at the computer with headphones on running a task" src="./assets/illustrations/05-badge-en-light.webp" />
+  <img alt="Max’s badge shows days on the job, chats, abilities and a staff number. Beside it, Release helper wears headphones while working at its desk." src="./assets/illustrations/05-badge-en-light.webp" />
 </picture>
 
-A badge hangs at the top of each bot's panel: days on the job, number of chats, flows and a staff number. Chatting, learning a new flow and finishing a task by a flow all earn experience. Levels go from Lv.1 to Lv.99, and the badge header changes color with the rank. Click the barcode to swipe the badge and see the desk on the back: the bot works there when it is busy and slacks off when idle (watching short dramas, gaming, gazing out the window, napping). Folders on the shelf are flows, sticky notes are routines, and the plant grows with days on the job.
+A badge hangs at the top of each bot's panel. It shows days on the job, number of chats, abilities and a staff number. Chatting, learning a new flow and finishing a task by a flow all earn experience. Levels go from Lv.1 to Lv.99, and the badge header changes color with the rank. Click the barcode to swipe the badge and see the desk on the back: the bot works there when it is busy and slacks off when idle (watching short dramas, gaming, gazing out the window, napping). Folders on the shelf are flows, sticky notes are routines, and the plant grows with days on the job.
 
 ### Also included
 
@@ -235,11 +239,11 @@ The standalone mobile app is in planning. The [mobile implementation and handove
 
 ## License
 
-New Bot is available under the [New Bot Community License 1.0](LICENSE). [Read the license guide](docs/licenseGuide.md).
+NewBot is available under the [NewBot Community License 1.0](LICENSE). [Read the license guide](docs/licenseGuide.md).
 
 Personal use, internal deployment and internal customization are free at any scale. You may also share original or modified versions for noncommercial purposes under the license.
 
-Get [written commercial permission](COMMERCIAL.md) before offering New Bot, a modified version or access to its functionality to others as a product or service for direct or indirect commercial benefit. This applies even if you distribute it unchanged, publish the source or use AI to help develop it.
+Get [written commercial permission](COMMERCIAL.md) before offering NewBot, a modified version or access to its functionality to others as a product or service for direct or indirect commercial benefit. This applies even if you distribute it unchanged, publish the source or use AI to help develop it.
 
 [Brand rules](TRADEMARKS.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
@@ -251,7 +255,7 @@ Trademarks mentioned here belong to their respective owners.
 
 [release-shield]: https://img.shields.io/github/v/release/zhukunpenglinyutong/new-bot?include_prereleases&label=version&color=white&labelColor=black&style=flat-square
 [release-link]: https://github.com/zhukunpenglinyutong/new-bot/releases
-[license-shield]: https://img.shields.io/badge/license-New%20Bot%20Community%201.0-white?labelColor=black&style=flat-square
+[license-shield]: https://img.shields.io/badge/license-NewBot%20Community%201.0-white?labelColor=black&style=flat-square
 [license-link]: ./docs/licenseGuide.md
 [platform-shield]: https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-white?labelColor=black&style=flat-square
 [stars-shield]: https://img.shields.io/github/stars/zhukunpenglinyutong/new-bot?color=ffcb47&labelColor=black&style=flat-square

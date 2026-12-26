@@ -1,22 +1,22 @@
-# New Bot commercial licensing
+# NewBot commercial licensing
 
 [简体中文](docs/licenseGuide.zh-CN.md#如何申请商业授权) · [License guide](docs/licenseGuide.md) · [Full license](LICENSE)
 
-If you plan to offer New Bot, a modified version or access to its functionality to others as a product or service for direct or indirect commercial benefit, get written commercial permission before distribution, delivery or launch.
+If you plan to offer NewBot, a modified version or access to its functionality to others as a product or service for direct or indirect commercial benefit, get written commercial permission before distribution, delivery or launch.
 
 ## Who needs to apply?
 
 | No application needed | Application required |
 | --- | --- |
-| A company deploying New Bot for its own personnel | A provider charging the company for a custom New Bot deployment |
-| Delivering independent software developed with New Bot | Selling software that embeds New Bot or its components |
-| Selling a compatible model API on its own | Distributing New Bot with that API preconfigured and earning money from its use |
+| A company deploying NewBot for its own personnel | A provider charging the company for a custom NewBot deployment |
+| Delivering independent software developed with NewBot | Selling software that embeds NewBot or its components |
+| Selling a compatible model API on its own | Distributing NewBot with that API preconfigured and earning money from its use |
 
 The requirement depends on what you offer customers. The same rules apply if AI makes the changes, you publish all the source code or the download is free.
 
 ## What to include
 
-Email [kz298@nau.edu](mailto:kz298@nau.edu?subject=New%20Bot%20Licensing) with a brief description of your plans.
+Email [kz298@nau.edu](mailto:kz298@nau.edu?subject=NewBot%20Licensing) with a brief description of your plans.
 
 1. **Applicant** — Your name or organization, product name and contact details.
 2. **Delivery** — For example, a white-label client, preinstalled software, a customer deployment or a hosted service. Identify the components, modifications and distributors.

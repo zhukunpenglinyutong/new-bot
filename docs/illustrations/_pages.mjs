@@ -117,12 +117,12 @@ const PAGES = [
     zh: {
       eyebrow: '工牌 · 工位',
       headline: '每个 Bot<br />都有个工位',
-      lede: '工牌上写着入职天数、对话次数和流程数，等级随经验涨。刷一下工牌翻到背面，看 Bot 正在忙什么，没活时它会摸鱼。',
+      lede: '工牌上写着入职天数、对话次数和能力数，等级随经验涨。刷一下工牌翻到背面，看 Bot 正在忙什么，没活时它会摸鱼。',
     },
     en: {
       eyebrow: 'Badge · Desk',
       headline: 'Every bot<br />gets a desk',
-      lede: 'The badge shows days on the job, chats, flows and a level that grows with experience. Swipe it to see the desk: what the bot is working on, or how it slacks off when idle.',
+      lede: 'The badge shows days on the job, chats, abilities and a level that grows with experience. Swipe it to see the desk: what the bot is working on, or how it slacks off when idle.',
     },
   },
 ]

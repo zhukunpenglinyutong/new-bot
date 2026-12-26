@@ -67,6 +67,11 @@ const swipe = async () => {
   return screen.getByRole('button', { name: '翻回工牌' })
 }
 
+it('prints the product name with its original capitalization on the badge', () => {
+  renderBadge(createdBot)
+  expect(screen.getByText('NewBot')).toBeInTheDocument()
+})
+
 it('counts the days on the team from the creation time in the bot id, with the last of the id as its number', () => {
   renderBadge(createdBot)
   expect(screen.getByText('第 20 天')).toBeInTheDocument()
